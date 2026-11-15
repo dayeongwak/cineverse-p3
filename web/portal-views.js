@@ -20,7 +20,7 @@ const WORLD_SKIES = {
   spirit: '#29203b',
   emotion: '#302451',
   animal: '#7db5c4',
-  food: '#94c6ee'
+  frozen: '#94c6ee'
 };
 
 export function createPortalViews({

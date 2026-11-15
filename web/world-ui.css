@@ -1,0 +1,57 @@
+.world-dialogue, .world-places {
+  box-sizing: border-box;
+  color: #fff2da;
+  background: linear-gradient(150deg, #242531, #1a1b22 75%);
+  border: 1px solid #d1b98690;
+  box-shadow: 0 12px 35px #11131c86;
+  border-radius: 16px;
+  font-family: system-ui, "Malgun Gothic", sans-serif;
+  position: fixed;
+  z-index: 30;
+}
+.world-dialogue[hidden], .world-places[hidden], .world-dialogue-choice[hidden] { display: none; }
+.world-dialogue {
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  width: min(490px, calc(100vw - 32px));
+  padding: 14px 16px 12px;
+}
+#world-dialogue-speaker { color: #ffe1a2; font-size: 13px; font-weight: 750; }
+.world-dialogue p { font-size: 15px; line-height: 1.56; margin: 6px 0 12px; }
+.world-dialogue-choice {
+  margin-top: 8px;
+  color: #ddc89c;
+  font-size: 12px;
+  border-left: 2px solid #b5a47b;
+  padding-left: 7px;
+}
+.world-dialogue-buttons { display: grid; gap: 5px; }
+.world-dialogue-buttons button {
+  display: flex; gap: 9px; align-items: center; width: 100%;
+  border: 1px solid #ffffff27; background: #ffffff0a; color: #fdf4e3;
+  padding: 6px 9px; border-radius: 7px; text-align: left; cursor: pointer;
+  font: 500 13px/1.34 system-ui, "Malgun Gothic", sans-serif;
+}
+.world-dialogue-buttons button:hover, .world-dialogue-buttons button:focus-visible {
+  background: #dbb97624; border-color: #dbb976; outline: none;
+}
+.world-dialogue-buttons kbd {
+  min-width: 17px; text-align: center; font-family: inherit;
+  border: 1px solid #d5bc8d45; border-radius: 4px; color: #e9d4aa;
+}
+.world-places {
+  right: 16px;
+  top: 16px;
+  width: min(260px, calc(100vw - 32px));
+  padding: 11px 12px;
+  pointer-events: none;
+}
+.world-places h2 { margin: 0 0 7px; font-size: 14px; color: #ffe1a2; }
+.world-places ul { margin: 0; padding: 0; list-style: none; }
+.world-places li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 12px; }
+.world-places li span:last-child { color: #d9c498; white-space: nowrap; }
+@media (max-width: 600px) {
+  .world-dialogue { bottom: 65px; }
+  .world-dialogue p { font-size: 13px; }
+}

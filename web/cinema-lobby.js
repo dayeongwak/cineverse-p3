@@ -4,11 +4,11 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // 다른 파일에서 이 포털 정보와 위치를 사용한다.
 export const CINEMA_PORTALS = [
-    { id: 'wizard', label: '마법 학교', x: -17.2, z: -17.6, color: '#a99bea' },
-    { id: 'spirit', label: '영혼의 목욕탕', x: -8.6, z: -17.6, color: '#eda88e' },
-    { id: 'emotion', label: '감정의 세계', x: 0, z: -17.6, color: '#efd17c' },
-    { id: 'animal', label: '동물 도시', x: 8.6, z: -17.6, color: '#90cdb6' },
-    { id: 'food', label: '음식 날씨 마을', x: 17.2, z: -17.6, color: '#90c7eb' }
+    { id: 'wizard', label: '해리 포터', x: -17.2, z: -17.6, color: '#a99bea' },
+    { id: 'spirit', label: '센과 치히로의 행방불명', x: -8.6, z: -17.6, color: '#eda88e' },
+    { id: 'emotion', label: '인사이드 아웃', x: 0, z: -17.6, color: '#efd17c' },
+    { id: 'animal', label: '주토피아', x: 8.6, z: -17.6, color: '#90cdb6' },
+    { id: 'frozen', label: '겨울왕국', x: 17.2, z: -17.6, color: '#90c7eb' }
 ];
 
 export function createCinemaLobby(scene, ground, sun, colliders) {
@@ -369,11 +369,11 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
     }
 
     counter(-15.5, 'BOX OFFICE', [
-        ['마법 학교', '10:30'],
-        ['영혼의 목욕탕', '12:20'],
-        ['감정의 세계', '14:10'],
-        ['동물 도시', '16:00'],
-        ['음식 날씨 마을', '18:10']
+        ['해리 포터', '10:30'],
+        ['센과 치히로의 행방불명', '12:20'],
+        ['인사이드 아웃', '14:10'],
+        ['주토피아', '16:00'],
+        ['겨울왕국', '18:10']
     ]);
 
     counter(15.5, 'CONCESSIONS', [

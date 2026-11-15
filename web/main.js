@@ -9,6 +9,7 @@ import { Animator, Dog, Player } from './actors.js';
 import { Ball, makeCollider, mouseRay, rayAABB, rayGround } from './physics.js';
 import { Minimap, RANGE, SIZE } from './minimap.js';
 import { Sound } from './sound.js';
+import { createCinemaLobby } from './cinema-lobby.js';
 
 const MODELS = '../assets/models/';
 const params = new URLSearchParams(location.search);   // test options: cam, demo, t
@@ -87,10 +88,15 @@ async function place(desc) {
   return { obj, clips: gltf.animations };
 }
 
-const props = await Promise.all(data.props.map(place));
+const props = await Promise.all(
+  (params.get('cinema') === '1' ? [] : data.props).map(place)
+);
 // world-space AABBs (rest pose): picking, and ground-plane colliders (see physics.js)
 for (const p of props) { p.obj.updateMatrixWorld(true); p.box = new THREE.Box3().setFromObject(p.obj); }
 const colliders = props.map((p) => makeCollider(p.obj.name, p.box, p.obj.position)).filter(Boolean);
+const cinema = params.get('cinema') === '1'
+  ? createCinemaLobby(scene, ground, sun, colliders)
+  : null;
 
 const p = await place(data.player);
 const player = new Player(p.obj, new Animator(p.obj, p.clips), colliders);
@@ -192,8 +198,10 @@ function click(mx, my) {
 }
 
 // ------------------------------------------------------------ follow camera
-const cam = { yaw: THREE.MathUtils.degToRad(data.camera?.yaw ?? 0), pitch: 0.35, dist: 9,
-              target: player.pos.clone().add(new THREE.Vector3(0, 1.4, 0)) };
+const cam = {
+  yaw: THREE.MathUtils.degToRad(data.camera?.yaw ?? 0), pitch: 0.35, dist: 9,
+  target: player.pos.clone().add(new THREE.Vector3(0, 1.4, 0))
+};
 if (params.get('cam')) {
   const [y, pt, r] = params.get('cam').split(',').map(Number);
   Object.assign(cam, { yaw: THREE.MathUtils.degToRad(y), pitch: pt, dist: r });
@@ -299,6 +307,7 @@ let simT = 0;
 if (params.get('soundlog')) sound.log = [];
 function step(dt) {
   simT += dt;
+  cinema?.update(simT);
   sound.time = simT;
   if (demo) demoStep(simT, dt);
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');

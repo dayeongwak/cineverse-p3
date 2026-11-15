@@ -1,6 +1,6 @@
 
-// P3 Starter Pack + Movie Worlds Project 3
-// 기본 마을 모드와 영화관 포털 모드를 지원한다.
+// Movie Worlds P3
+// Three.js Starter Pack + Cinema + 360 Camera + Portal Views
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -11,16 +11,19 @@ import { Animator, Dog, Player } from './actors.js';
 import { Ball, makeCollider, mouseRay, rayAABB, rayGround } from './physics.js';
 import { Minimap, RANGE, SIZE } from './minimap.js';
 import { Sound } from './sound.js';
+
 import { createCinemaLobby } from './cinema-lobby.js';
 import { createPortalTravel } from './portal-travel.js';
+import { createPortalViews } from './portal-views.js';
 
 const MODELS = '../assets/models/';
 const params = new URLSearchParams(location.search);
+const IS_CINEMA = params.get('cinema') === '1';
 const CLICK_PIXELS = 5;
 
-// ------------------------------------------------------------
-// 렌더러와 3D 장면
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Renderer and scene
+// -------------------------------------------------------
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
@@ -35,12 +38,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-
 const camera = new THREE.PerspectiveCamera(
-  50,
-  innerWidth / innerHeight,
-  0.1,
-  300
+  50, innerWidth / innerHeight, 0.1, 300
 );
 
 addEventListener('resize', () => {
@@ -49,36 +48,33 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// ------------------------------------------------------------
-// 장면 데이터
-// ------------------------------------------------------------
+const response = await fetch(
+  '../' + (params.get('scene') ?? 'scene.json')
+);
 
-const data = await (
-  await fetch('../' + (params.get('scene') ?? 'scene.json'))
-).json();
+if (!response.ok) {
+  throw new Error('scene.json을 불러오지 못했습니다.');
+}
+
+const data = await response.json();
 
 const sky = new THREE.Color('#b8d6f7');
-
 scene.background = sky;
 scene.fog = new THREE.FogExp2(sky, 0.012);
 
-// HDRI 환경 조명
+// HDR environment
 const hdr = await new RGBELoader().loadAsync(
   '../assets/hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr'
 );
 
 const pmrem = new THREE.PMREMGenerator(renderer);
-
 scene.environment = pmrem.fromEquirectangular(hdr).texture;
 scene.environmentIntensity = 0.6;
-
 hdr.dispose();
+pmrem.dispose();
 
-// 태양광과 그림자
-const sunDir = new THREE.Vector3(
-  ...data.sun.direction
-).normalize();
-
+// Sun
+const sunDir = new THREE.Vector3(...data.sun.direction).normalize();
 const sun = new THREE.DirectionalLight(
   new THREE.Color(...data.sun.color),
   data.sun.intensity * 1.2
@@ -86,7 +82,6 @@ const sun = new THREE.DirectionalLight(
 
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-
 Object.assign(sun.shadow.camera, {
   left: -24,
   right: 24,
@@ -95,18 +90,13 @@ Object.assign(sun.shadow.camera, {
   near: 1,
   far: 140
 });
-
 sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.02;
-
 scene.add(sun, sun.target);
 
-// 기본 지면
+// Ground
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(
-    data.ground.size,
-    data.ground.size
-  ),
+  new THREE.PlaneGeometry(data.ground.size, data.ground.size),
   new THREE.MeshStandardMaterial({
     color: data.ground.color,
     roughness: 1
@@ -116,101 +106,76 @@ const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.02;
 ground.receiveShadow = true;
-
 scene.add(ground);
 
-// ------------------------------------------------------------
-// 3D 모델 로딩
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Model loading
+// -------------------------------------------------------
 
 const loader = new GLTFLoader();
 const cache = new Map();
 
-function loadGLB(rel) {
-  if (!cache.has(rel)) {
-    cache.set(rel, loader.loadAsync(MODELS + rel));
+function loadGLB(path) {
+  if (!cache.has(path)) {
+    cache.set(path, loader.loadAsync(MODELS + path));
   }
-
-  return cache.get(rel);
+  return cache.get(path);
 }
 
 async function place(desc) {
   const gltf = await loadGLB(desc.model);
-
   const kit = desc.model.split('/')[0];
-
   const obj = SkeletonUtils.clone(gltf.scene);
 
-  obj.name = desc.model
-    .split('/')
-    .pop()
-    .replace('.glb', '');
+  obj.name = desc.model.split('/').pop().replace('.glb', '');
 
   obj.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
+    if (!o.isMesh) return;
 
-      if (o.material.map) {
-        o.material.map.magFilter = THREE.NearestFilter;
-      }
+    o.castShadow = true;
+    o.receiveShadow = true;
+
+    if (o.material.map) {
+      o.material.map.magFilter = THREE.NearestFilter;
     }
   });
 
   obj.position.set(...(desc.pos ?? [0, 0, 0]));
-
-  obj.rotation.y = THREE.MathUtils.degToRad(
-    desc.rotY ?? 0
-  );
-
+  obj.rotation.y = THREE.MathUtils.degToRad(desc.rotY ?? 0);
   obj.scale.setScalar(
     (desc.scale ?? 1) * (data.kitScale[kit] ?? 1)
   );
 
   scene.add(obj);
-
-  return {
-    obj,
-    clips: gltf.animations
-  };
+  return { obj, clips: gltf.animations };
 }
 
-// ------------------------------------------------------------
-// 마을 또는 영화관 생성
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Starter town / Cinema lobby
+// -------------------------------------------------------
 
 const props = await Promise.all(
-  (
-    params.get('cinema') === '1'
-      ? []
-      : data.props
-  ).map(place)
+  (IS_CINEMA ? [] : data.props).map(place)
 );
 
-// 월드 좌표계 AABB 계산
-for (const p of props) {
-  p.obj.updateMatrixWorld(true);
-
-  p.box = new THREE.Box3().setFromObject(p.obj);
+for (const prop of props) {
+  prop.obj.updateMatrixWorld(true);
+  prop.box = new THREE.Box3().setFromObject(prop.obj);
 }
 
 const colliders = props
-  .map((p) =>
-    makeCollider(p.obj.name, p.box, p.obj.position)
-  )
+  .map((prop) => makeCollider(prop.obj.name, prop.box, prop.obj.position))
   .filter(Boolean);
 
-// cinema=1인 경우에만 영화관 생성
-const cinema = params.get('cinema') === '1'
+const cinema = IS_CINEMA
   ? createCinemaLobby(scene, ground, sun, colliders)
   : null;
 
-// ------------------------------------------------------------
-// 플레이어와 강아지
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Player, dog and ball
+// -------------------------------------------------------
 
 const p = await place(data.player);
-
 const player = new Player(
   p.obj,
   new Animator(p.obj, p.clips),
@@ -218,7 +183,6 @@ const player = new Player(
 );
 
 const d = await place(data.dog);
-
 const dog = new Dog(
   d.obj,
   new Animator(d.obj, d.clips),
@@ -226,10 +190,6 @@ const dog = new Dog(
   data.dog.wanderRadius ?? 4,
   colliders
 );
-
-// ------------------------------------------------------------
-// 공 생성
-// ------------------------------------------------------------
 
 const ballMesh = new THREE.Mesh(
   new THREE.SphereGeometry(Ball.RADIUS, 24, 16),
@@ -244,47 +204,47 @@ scene.add(ballMesh);
 
 const ball = new Ball(ballMesh);
 
-// ------------------------------------------------------------
-// 영화 포털 이동 시스템
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Movie world travel and portal previews
+// -------------------------------------------------------
 
-const portalTravel = cinema
+const portalTravel = IS_CINEMA
   ? createPortalTravel({
-    scene,
-    player,
-    dog,
-    ballMesh,
-    colliders,
-    ground
-  })
+      scene,
+      player,
+      dog,
+      ballMesh,
+      colliders,
+      ground
+    })
   : null;
 
-// ------------------------------------------------------------
-// 이벤트 연결
-// ------------------------------------------------------------
+const portalViews = IS_CINEMA
+  ? createPortalViews({
+      scene,
+      player,
+      dog,
+      ballMesh,
+      ground
+    })
+  : null;
 
 dog.onGreet.push((dg) => player.wave(dg.pos));
+player.onThrow.push((pl) => dog.ballThrown(ball, pl.pos));
 
-player.onThrow.push((pl) =>
-  dog.ballThrown(ball, pl.pos)
-);
-
-// ------------------------------------------------------------
-// 사운드 시스템
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Sound
+// -------------------------------------------------------
 
 const sound = new Sound(scene);
-
-sound.load().catch((e) =>
-  console.warn('sound off:', e)
-);
+sound.load().catch((error) => console.warn('Sound off:', error));
 
 const hardGround = props
-  .filter((p) =>
-    p.obj.name.includes('road') ||
-    p.obj.name.includes('tile')
+  .filter((prop) =>
+    prop.obj.name.includes('road') ||
+    prop.obj.name.includes('tile')
   )
-  .map((p) => p.box);
+  .map((prop) => prop.box);
 
 const surface = (q) => (
   hardGround.some((b) =>
@@ -292,50 +252,38 @@ const surface = (q) => (
     q.x <= b.max.x &&
     q.z >= b.min.z &&
     q.z <= b.max.z
-  )
-    ? 'hard'
-    : 'grass'
+  ) ? 'hard' : 'grass'
 );
 
-const up = (q, h) =>
-  q.clone().add(new THREE.Vector3(0, h, 0));
+const up = (q, h) => q.clone().add(new THREE.Vector3(0, h, 0));
 
 player.onStep.push((pl) =>
-  sound.play(
-    'step_' + surface(pl.pos),
-    pl.pos.clone()
-  )
+  sound.play('step_' + surface(pl.pos), pl.pos.clone())
 );
 
 player.onThrow.push((pl) =>
-  sound.play(
-    'throw',
-    up(pl.pos, 1.2)
-  )
+  sound.play('throw', up(pl.pos, 1.2))
 );
 
-ball.onHit.push((b, kind, v) =>
+ball.onHit.push((b, kind, velocity) =>
   sound.play(
     kind === 'ground' ? 'bounce' : 'wall',
     b.pos.clone(),
-    Math.min(1, v / 5)
+    Math.min(1, velocity / 5)
   )
 );
 
 dog.onBark.push((dg) =>
-  sound.play(
-    'bark',
-    up(dg.pos, 0.5)
-  )
+  sound.play('bark', up(dg.pos, 0.5))
 );
 
-for (const ev of ['pointerdown', 'keydown']) {
-  addEventListener(ev, () => sound.resume());
+for (const eventName of ['pointerdown', 'keydown']) {
+  addEventListener(eventName, () => sound.resume());
 }
 
-// ------------------------------------------------------------
-// 충돌 영역 디버그 표시
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Collider debug
+// -------------------------------------------------------
 
 const colliderView = new THREE.Group();
 colliderView.visible = false;
@@ -343,40 +291,22 @@ colliderView.visible = false;
 for (const c of colliders) {
   const box = c.type === 'box'
     ? new THREE.Box3(
-      new THREE.Vector3(
-        c.lo[0],
-        0,
-        c.lo[1]
-      ),
-      new THREE.Vector3(
-        c.hi[0],
-        c.height,
-        c.hi[1]
+        new THREE.Vector3(c.lo[0], 0, c.lo[1]),
+        new THREE.Vector3(c.hi[0], c.height, c.hi[1])
       )
-    )
     : new THREE.Box3(
-      new THREE.Vector3(
-        c.c[0] - c.r,
-        0,
-        c.c[1] - c.r
-      ),
-      new THREE.Vector3(
-        c.c[0] + c.r,
-        c.height,
-        c.c[1] + c.r
-      )
-    );
+        new THREE.Vector3(c.c[0] - c.r, 0, c.c[1] - c.r),
+        new THREE.Vector3(c.c[0] + c.r, c.height, c.c[1] + c.r)
+      );
 
-  colliderView.add(
-    new THREE.Box3Helper(box, 0xff4433)
-  );
+  colliderView.add(new THREE.Box3Helper(box, 0xff4433));
 }
 
 scene.add(colliderView);
 
-// ------------------------------------------------------------
-// 마우스 선택과 클릭 이동
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Picking and click-to-move
+// -------------------------------------------------------
 
 let selected = null;
 let walkTarget = null;
@@ -384,14 +314,11 @@ let stuck = 0;
 
 const marker = new THREE.Mesh(
   new THREE.RingGeometry(0.18, 0.3, 24),
-  new THREE.MeshBasicMaterial({
-    color: 0x33ff66
-  })
+  new THREE.MeshBasicMaterial({ color: 0x33ff66 })
 );
 
 marker.rotation.x = -Math.PI / 2;
 marker.visible = false;
-
 scene.add(marker);
 
 function setHighlight(obj, on) {
@@ -401,11 +328,7 @@ function setHighlight(obj, on) {
     if (on) {
       o.userData.baseMaterial ??= o.material;
       o.material = o.material.clone();
-      o.material.emissive = new THREE.Color(
-        0.55,
-        0.42,
-        0.05
-      );
+      o.material.emissive = new THREE.Color(0.55, 0.42, 0.05);
     } else if (o.userData.baseMaterial) {
       o.material.dispose();
       o.material = o.userData.baseMaterial;
@@ -414,69 +337,53 @@ function setHighlight(obj, on) {
 }
 
 function select(obj) {
-  if (selected) {
-    setHighlight(selected, false);
-  }
+  if (selected) setHighlight(selected, false);
 
   selected = obj;
 
-  if (selected) {
-    setHighlight(selected, true);
-  }
+  if (selected) setHighlight(selected, true);
 
-  document.getElementById('selected').textContent =
-    selected ? selected.name : '-';
+  const label = document.getElementById('selected');
+  if (label) label.textContent = selected ? selected.name : '-';
 }
 
 const minimap = new Minimap(scene);
 
 function click(mx, my) {
-  // 영화관에서는 기존 마을 미니맵을 사용하지 않음
-  if (!cinema && minimap.contains(mx, my)) {
+  if (!IS_CINEMA && minimap.contains(mx, my)) {
     walkTarget = minimap.toWorld(mx, my);
     stuck = 0;
     sound.play('move');
     return;
   }
 
-  const ray = mouseRay(
-    mx,
-    my,
-    innerWidth,
-    innerHeight,
-    camera
-  );
-
+  const ray = mouseRay(mx, my, innerWidth, innerHeight, camera);
   let best = null;
   let bestT = Infinity;
 
-  // 영화 세계에서는 숨겨진 강아지를 선택하지 않음
   const pickable = portalTravel?.inWorld
     ? []
     : [
-      ...props,
-      {
-        obj: d.obj,
-        box: new THREE.Box3().setFromObject(d.obj)
-      }
-    ];
+        ...props,
+        {
+          obj: d.obj,
+          box: new THREE.Box3().setFromObject(d.obj)
+        }
+      ];
 
-  for (const it of pickable) {
-    const t = rayAABB(ray, it.box);
+  for (const item of pickable) {
+    const t = rayAABB(ray, item.box);
 
     if (t !== null && t < bestT) {
-      best = it.obj;
+      best = item.obj;
       bestT = t;
     }
   }
 
-  const tg = rayGround(ray);
+  const groundT = rayGround(ray);
 
-  if (tg !== null && tg < bestT) {
-    walkTarget = ray
-      .at(tg, new THREE.Vector3())
-      .setY(0);
-
+  if (groundT !== null && groundT < bestT) {
+    walkTarget = ray.at(groundT, new THREE.Vector3()).setY(0);
     stuck = 0;
     select(null);
     sound.play('move');
@@ -486,50 +393,53 @@ function click(mx, my) {
   }
 }
 
-// ------------------------------------------------------------
-// 플레이어 추적 카메라
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Camera: full 360-degree horizontal orbit
+// -------------------------------------------------------
+
+const DEFAULT_CAMERA = {
+  yaw: THREE.MathUtils.degToRad(data.camera?.yaw ?? 0),
+  pitch: 0.35,
+  dist: 9
+};
 
 const cam = {
-  yaw: THREE.MathUtils.degToRad(
-    data.camera?.yaw ?? 0
-  ),
-  pitch: 0.35,
-  dist: 9,
-  target: player.pos
-    .clone()
-    .add(new THREE.Vector3(0, 1.4, 0))
+  ...DEFAULT_CAMERA,
+  target: player.pos.clone().add(new THREE.Vector3(0, 1.4, 0))
 };
 
 if (params.get('cam')) {
-  const [y, pt, r] = params
-    .get('cam')
-    .split(',')
-    .map(Number);
+  const [yaw, pitch, dist] = params.get('cam').split(',').map(Number);
 
-  Object.assign(cam, {
-    yaw: THREE.MathUtils.degToRad(y),
-    pitch: pt,
-    dist: r
-  });
+  if (
+    Number.isFinite(yaw) &&
+    Number.isFinite(pitch) &&
+    Number.isFinite(dist)
+  ) {
+    cam.yaw = THREE.MathUtils.degToRad(yaw);
+    cam.pitch = THREE.MathUtils.clamp(pitch, -1.3, 1.45);
+    cam.dist = THREE.MathUtils.clamp(dist, 3, 30);
+  }
 }
 
-const camForward = () =>
-  new THREE.Vector3(
+function camForward() {
+  return new THREE.Vector3(
     -Math.sin(cam.yaw),
     0,
     -Math.cos(cam.yaw)
   );
+}
+
+function resetCamera() {
+  cam.yaw = DEFAULT_CAMERA.yaw;
+  cam.pitch = DEFAULT_CAMERA.pitch;
+  cam.dist = DEFAULT_CAMERA.dist;
+}
 
 function updateCamera(dt) {
-  const goal = player.pos
-    .clone()
-    .add(new THREE.Vector3(0, 1.4, 0));
+  const goal = player.pos.clone().add(new THREE.Vector3(0, 1.4, 0));
 
-  cam.target.lerp(
-    goal,
-    1 - Math.exp(-10 * dt)
-  );
+  cam.target.lerp(goal, 1 - Math.exp(-10 * dt));
 
   const cp = Math.cos(cam.pitch);
 
@@ -542,248 +452,195 @@ function updateCamera(dt) {
     .multiplyScalar(cam.dist)
     .add(cam.target);
 
+  camera.position.y = Math.max(0.45, camera.position.y);
+
   camera.lookAt(cam.target);
   camera.updateMatrixWorld();
 
   sun.target.position.copy(player.pos);
-
-  sun.position
-    .copy(player.pos)
-    .addScaledVector(sunDir, -60);
+  sun.position.copy(player.pos).addScaledVector(sunDir, -60);
 }
 
-// ------------------------------------------------------------
-// 키보드 입력
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Keyboard controls
+// -------------------------------------------------------
 
 const keys = new Set();
+
+function afterWorldTravel() {
+  walkTarget = null;
+  stuck = 0;
+  select(null);
+  colliderView.visible = false;
+  cam.target.copy(player.pos).add(new THREE.Vector3(0, 1.4, 0));
+}
 
 addEventListener('keydown', (e) => {
   keys.add(e.code);
 
-  // B: 충돌 영역 표시
-  if (
-    e.code === 'KeyB' &&
-    !e.repeat &&
-    !portalTravel?.inWorld
-  ) {
+  if (e.code === 'KeyB' && !e.repeat && !portalTravel?.inWorld) {
     colliderView.visible = !colliderView.visible;
   }
 
-  // F: 기존 공 던지기
-  // 영화 세계에 있는 동안에는 실행하지 않음
-  if (
-    e.code === 'KeyF' &&
-    !e.repeat &&
-    !portalTravel?.inWorld
-  ) {
+  if (e.code === 'KeyF' && !e.repeat && !portalTravel?.inWorld) {
     player.throw(ball, camForward());
   }
 
-  // E: 영화관에서는 포털 입장 또는 복귀
-  // 일반 마을에서는 기존 손 흔들기
   if (e.code === 'KeyE' && !e.repeat) {
     if (portalTravel) {
-      if (portalTravel.interact()) {
-        walkTarget = null;
-
-        cam.target.copy(player.pos).add(
-          new THREE.Vector3(0, 1.4, 0)
-        );
-
-        colliderView.visible = false;
-      }
+      if (portalTravel.interact()) afterWorldTravel();
     } else {
       player.wave();
     }
   }
 
-  // R: 영화 세계에서 영화관 복귀
-  if (
-    e.code === 'KeyR' &&
-    !e.repeat &&
-    portalTravel?.inWorld
-  ) {
-    if (portalTravel.returnToCinema()) {
-      walkTarget = null;
-
-      cam.target.copy(player.pos).add(
-        new THREE.Vector3(0, 1.4, 0)
-      );
-
-      colliderView.visible = false;
-    }
+  if (e.code === 'KeyR' && !e.repeat && portalTravel?.inWorld) {
+    if (portalTravel.returnToCinema()) afterWorldTravel();
   }
 
-  // M: 소리 켜기 / 끄기
+  if (e.code === 'KeyC' && !e.repeat) {
+    resetCamera();
+  }
+
   if (e.code === 'KeyM' && !e.repeat) {
     sound.toggleMute();
   }
 
-  // F12: 실행 화면 저장
   if (e.code === 'F12') {
     e.preventDefault();
 
     const a = document.createElement('a');
-
-    a.href = renderer.domElement.toDataURL(
-      'image/png'
-    );
-
+    a.href = renderer.domElement.toDataURL('image/png');
     a.download = `shot_${Date.now()}.png`;
     a.click();
   }
 });
 
-addEventListener('keyup', (e) =>
-  keys.delete(e.code)
-);
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
 
-// ------------------------------------------------------------
-// 마우스 카메라 조작
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Mouse controls
+// -------------------------------------------------------
 
 let dragged = 0;
 
-renderer.domElement.addEventListener(
-  'pointerdown',
-  () => {
-    dragged = 0;
+renderer.domElement.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+});
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  dragged = 0;
+
+  if (e.button === 0 || e.button === 2) {
+    renderer.domElement.setPointerCapture(e.pointerId);
   }
-);
+});
 
-renderer.domElement.addEventListener(
-  'pointermove',
-  (e) => {
-    if (!(e.buttons & 1)) return;
+renderer.domElement.addEventListener('pointermove', (e) => {
+  const rotating = (e.buttons & 1) !== 0 || (e.buttons & 2) !== 0;
+  if (!rotating) return;
 
-    dragged +=
-      Math.abs(e.movementX) +
-      Math.abs(e.movementY);
+  dragged += Math.abs(e.movementX) + Math.abs(e.movementY);
+  if (dragged < CLICK_PIXELS) return;
 
-    if (dragged >= CLICK_PIXELS) {
-      cam.yaw -= e.movementX * 0.005;
+  // No left/right limitation: full 360 degrees.
+  cam.yaw -= e.movementX * 0.006;
+  cam.yaw = THREE.MathUtils.euclideanModulo(cam.yaw, Math.PI * 2);
 
-      cam.pitch = THREE.MathUtils.clamp(
-        cam.pitch + e.movementY * 0.005,
-        0.05,
-        1.35
-      );
-    }
+  // Wider vertical orbit while protecting the floor.
+  cam.pitch = THREE.MathUtils.clamp(
+    cam.pitch + e.movementY * 0.005,
+    -1.3,
+    1.45
+  );
+});
+
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (e.button === 0 && dragged < CLICK_PIXELS) {
+    click(e.clientX, e.clientY);
   }
-);
 
-renderer.domElement.addEventListener(
-  'pointerup',
-  (e) => {
-    if (
-      e.button === 0 &&
-      dragged < CLICK_PIXELS
-    ) {
-      click(e.clientX, e.clientY);
-    }
+  if (renderer.domElement.hasPointerCapture(e.pointerId)) {
+    renderer.domElement.releasePointerCapture(e.pointerId);
   }
-);
+});
 
-addEventListener('wheel', (e) => {
+renderer.domElement.addEventListener('wheel', (e) => {
+  e.preventDefault();
+
   cam.dist = THREE.MathUtils.clamp(
     cam.dist * 0.9 ** (-Math.sign(e.deltaY)),
     3,
     30
   );
-});
+}, { passive: false });
 
-// ------------------------------------------------------------
-// 이동 입력 계산
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Movement input
+// -------------------------------------------------------
 
 function moveInput() {
   const fwd = camForward();
+  const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
 
-  const right = new THREE.Vector3(
-    -fwd.z,
-    0,
-    fwd.x
-  );
-
-  const m = new THREE.Vector3()
+  const direction = new THREE.Vector3()
     .addScaledVector(
       fwd,
-      (keys.has('KeyW') ? 1 : 0) -
-      (keys.has('KeyS') ? 1 : 0)
+      (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0)
     )
     .addScaledVector(
       right,
-      (keys.has('KeyD') ? 1 : 0) -
-      (keys.has('KeyA') ? 1 : 0)
+      (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0)
     );
 
-  if (m.lengthSq() > 0) {
+  if (direction.lengthSq() > 0) {
     walkTarget = null;
   } else if (walkTarget) {
-    m.subVectors(
-      walkTarget,
-      player.pos
-    ).setY(0);
+    direction.subVectors(walkTarget, player.pos).setY(0);
 
-    if (m.length() < 0.2) {
+    if (direction.length() < 0.2) {
       walkTarget = null;
-      m.set(0, 0, 0);
+      direction.set(0, 0, 0);
     }
   }
 
-  return m.lengthSq() > 0
-    ? m.normalize()
-    : m;
+  return direction.lengthSq() > 0
+    ? direction.normalize()
+    : direction;
 }
 
-// ------------------------------------------------------------
-// 기존 Starter Pack 데모 기능
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Original Starter Pack demo support
+// -------------------------------------------------------
 
 let demo = null;
 let camGoal = null;
 
 if (params.get('demo')) {
   demo = (
-    await (
-      await fetch(params.get('demo'))
-    ).json()
+    await (await fetch(params.get('demo'))).json()
   ).sort((a, b) => a.t - b.t);
 }
 
 function demoStep(t, dt) {
-  while (
-    demo.length &&
-    demo[0].t <= t
-  ) {
-    const e = demo.shift();
+  while (demo.length && demo[0].t <= t) {
+    const event = demo.shift();
 
-    if (e.walk) {
-      walkTarget = new THREE.Vector3(
-        e.walk[0],
-        0,
-        e.walk[1]
-      );
-
+    if (event.walk) {
+      walkTarget = new THREE.Vector3(event.walk[0], 0, event.walk[1]);
       stuck = 0;
     }
 
-    if (e.throw) {
+    if (event.throw && !portalTravel?.inWorld) {
       player.throw(
         ball,
-        new THREE.Vector3(
-          e.throw[0],
-          0,
-          e.throw[1]
-        )
+        new THREE.Vector3(event.throw[0], 0, event.throw[1])
       );
     }
 
-    if (e.click) {
-      const c = new THREE.Vector3(
-        ...e.click
-      ).project(camera);
+    if (event.click) {
+      const c = new THREE.Vector3(...event.click).project(camera);
 
       click(
         (c.x + 1) / 2 * innerWidth,
@@ -791,70 +648,50 @@ function demoStep(t, dt) {
       );
     }
 
-    if (e.mapclick) {
+    if (event.mapclick && !IS_CINEMA) {
       const r = minimap.rect();
-      const [x, z] = e.mapclick;
+      const [x, z] = event.mapclick;
 
       click(
-        r.left +
-        (x - player.pos.x + RANGE) /
-        (2 * RANGE) * SIZE,
-        r.top +
-        (z - player.pos.z + RANGE) /
-        (2 * RANGE) * SIZE
+        r.left + (x - player.pos.x + RANGE) / (2 * RANGE) * SIZE,
+        r.top + (z - player.pos.z + RANGE) / (2 * RANGE) * SIZE
       );
     }
 
-    if (e.cam) {
+    if (event.cam) {
       camGoal = [
-        THREE.MathUtils.degToRad(e.cam[0]),
-        e.cam[1],
-        e.cam[2]
+        THREE.MathUtils.degToRad(event.cam[0]),
+        event.cam[1],
+        event.cam[2]
       ];
 
-      if (e.cut) {
-        [
-          cam.yaw,
-          cam.pitch,
-          cam.dist
-        ] = camGoal;
+      if (event.cut) {
+        [cam.yaw, cam.pitch, cam.dist] = camGoal;
       }
     }
 
-    if ('boxes' in e) {
-      colliderView.visible = e.boxes;
+    if ('boxes' in event && !portalTravel?.inWorld) {
+      colliderView.visible = event.boxes;
     }
 
-    if (e.deselect) {
-      select(null);
-    }
+    if (event.deselect) select(null);
   }
 
   if (camGoal) {
     const k = 1 - Math.exp(-2.5 * dt);
 
-    let dy =
-      (camGoal[0] - cam.yaw + Math.PI) %
-      (2 * Math.PI);
+    let dy = (camGoal[0] - cam.yaw + Math.PI) % (2 * Math.PI);
+    if (dy < 0) dy += 2 * Math.PI;
 
-    if (dy < 0) {
-      dy += 2 * Math.PI;
-    }
-
-    cam.yaw +=
-      (dy - Math.PI) * k;
-
-    cam.pitch +=
-      (camGoal[1] - cam.pitch) * k;
-
-    cam.dist +=
-      (camGoal[2] - cam.dist) * k;
+    cam.yaw += (dy - Math.PI) * k;
+    cam.pitch += (camGoal[1] - cam.pitch) * k;
+    cam.dist += (camGoal[2] - cam.dist) * k;
   }
 }
 
-// ------------------------------------------------------------
-// 게임 업데이트
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Game loop
+// -------------------------------------------------------
 
 let simT = 0;
 
@@ -865,29 +702,18 @@ if (params.get('soundlog')) {
 function step(dt) {
   simT += dt;
 
-  // 영화관 포털 애니메이션
   if (!portalTravel?.inWorld) {
     cinema?.update(simT);
   }
 
   sound.time = simT;
 
-  if (demo) {
-    demoStep(simT, dt);
-  }
+  if (demo) demoStep(simT, dt);
 
-  const sprint =
-    keys.has('ShiftLeft') ||
-    keys.has('ShiftRight');
-
+  const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const before = player.pos.clone();
 
-  player.update(
-    dt,
-    moveInput(),
-    sprint
-  );
-
+  player.update(dt, moveInput(), sprint);
   portalTravel?.update(simT);
 
   if (walkTarget) {
@@ -896,39 +722,25 @@ function step(dt) {
       player.pos.z - before.z
     );
 
-    stuck =
-      moved < 0.3 * Player.WALK * dt
-        ? stuck + dt
-        : 0;
+    stuck = moved < 0.3 * Player.WALK * dt
+      ? stuck + dt
+      : 0;
 
-    if (stuck > 0.6) {
-      walkTarget = null;
-    }
+    if (stuck > 0.6) walkTarget = null;
   }
 
-  // 영화 세계에서는 기존 강아지와 공 업데이트 중지
   if (!portalTravel?.inWorld) {
     dog.update(dt, player.pos);
     ball.update(dt, colliders);
   }
 
   marker.visible = walkTarget !== null;
-
-  if (walkTarget) {
-    marker.position
-      .copy(walkTarget)
-      .setY(0.02);
-  }
+  if (walkTarget) marker.position.copy(walkTarget).setY(0.02);
 
   updateCamera(dt);
+  sound.setListener(up(player.pos, 1.4), camera.quaternion);
 
-  sound.setListener(
-    up(player.pos, 1.4),
-    camera.quaternion
-  );
-
-  // 미니맵은 기존 마을에서만 사용
-  if (!cinema) {
+  if (!IS_CINEMA) {
     minimap.update({
       player,
       dog,
@@ -940,45 +752,46 @@ function step(dt) {
   }
 }
 
-// ------------------------------------------------------------
-// 화면 렌더링
-// ------------------------------------------------------------
-
 function renderFrame() {
+  portalViews?.render(renderer, camera);
   renderer.render(scene, camera);
 
-  if (!cinema) {
+  if (!IS_CINEMA) {
     minimap.render(renderer);
   }
 }
 
-// ------------------------------------------------------------
-// 영화관 HUD
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// Cinema HUD
+// -------------------------------------------------------
 
-if (cinema) {
+if (IS_CINEMA) {
   const hud = document.getElementById('hud');
 
-  hud.style.top = 'auto';
-  hud.style.bottom = '12px';
-  hud.style.maxWidth = '370px';
+  if (hud) {
+    hud.style.top = 'auto';
+    hud.style.bottom = '12px';
+    hud.style.maxWidth = '420px';
 
-  hud.innerHTML = `
-    WASD 이동 · Shift 달리기 · 마우스 드래그 카메라<br>
-    <b>E</b> 포털 입장 / 복귀 · <b>R</b> 복귀 · M 소리<br>
-    <span style="display:none" id="dogstate">-</span>
-    <span style="display:none" id="selected">-</span>
-    <span id="fps"></span>
-  `;
+    hud.innerHTML = `
+      <strong>스크린 너머의 세계들</strong><br>
+      WASD 이동 · Shift 달리기<br>
+      마우스 드래그: 360° 카메라 · 휠: 확대/축소<br>
+      E 포털 입장 · R 영화관 복귀 · C 시점 초기화<br>
+      M 소리
+      <span id="dogstate" style="display:none">-</span>
+      <span id="selected" style="display:none">-</span>
+      <span id="fps"></span>
+    `;
+  }
 }
 
-// ------------------------------------------------------------
-// FPS 및 애니메이션 루프
-// ------------------------------------------------------------
+// -------------------------------------------------------
+// FPS and animation
+// -------------------------------------------------------
 
 const hudDog = document.getElementById('dogstate');
 const hudFps = document.getElementById('fps');
-
 const clock = new THREE.Clock();
 
 let frames = 0;
@@ -987,9 +800,7 @@ let fpsTime = 0;
 updateCamera(0);
 
 if (params.get('t')) {
-  const n = Math.round(
-    Number(params.get('t')) * 60
-  );
+  const n = Math.round(Number(params.get('t')) * 60);
 
   for (let i = 0; i < n; i++) {
     step(1 / 60);
@@ -997,37 +808,31 @@ if (params.get('t')) {
 
   renderer.setAnimationLoop(renderFrame);
 
-  hudDog.textContent = dog.state;
+  if (hudDog) hudDog.textContent = dog.state;
 
   if (sound.log) {
-    document.body.dataset.sounds =
-      JSON.stringify(
-        sound.log.map(([t, r]) => [
-          Math.round(t * 100) / 100,
-          r
-        ])
-      );
+    document.body.dataset.sounds = JSON.stringify(
+      sound.log.map(([t, r]) => [Math.round(t * 100) / 100, r])
+    );
   }
 
   document.title = 'READY';
 } else {
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(
-      clock.getDelta(),
-      0.05
-    );
+    const dt = Math.min(clock.getDelta(), 0.05);
 
     step(dt);
     renderFrame();
 
-    hudDog.textContent = dog.state;
+    if (hudDog) hudDog.textContent = dog.state;
 
     frames++;
     fpsTime += dt;
 
     if (fpsTime > 0.5) {
-      hudFps.textContent =
-        `${Math.round(frames / fpsTime)} fps`;
+      if (hudFps) {
+        hudFps.textContent = `${Math.round(frames / fpsTime)} fps`;
+      }
 
       frames = 0;
       fpsTime = 0;

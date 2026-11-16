@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { CINEMA_PORTALS } from './cinema-lobby.js';
 import { createPortalVortex } from './portal-vortex.js';
 import { createLocation } from './worlds/architecture.js';
+import { applyFilmLighting } from './worlds/film-lighting.js';
 import { createConversationPanel } from './worlds/conversation-panel.js';
 import { gateAt } from './worlds/layout-model.js';
-import { findTrainBoard, createBoarding, advanceBoarding, lookAtBoarding } from './worlds/train-boarding.js';
+import { nearbyTrain, planTrainBoarding, createBoarding, advanceBoarding, lookAtBoarding } from './worlds/train-boarding.js';
 import { hogwartsLayout } from './worlds/layout-hogwarts.js';
 import { spiritedLayout } from './worlds/layout-spirited.js';
 import { emotionLayout } from './worlds/layout-emotion.js';
@@ -56,11 +57,11 @@ function buildWorld(scene,portal) {
   const world={...portal,group,layout,majorByArea,rooms:new Map(),seen:new Set(),dusk:false};
   world.entry=getRoom(world,layout.entry);
   world.entry.group.visible=true;
-  const {area,theme,screen}=world.entry;
+  const {area,screen,lighting}=world.entry;
   group.userData.preview={
     position:area.camera??[0,3.5,7.3],
     look:area.cameraLook??[area.spawn?.[0]??0,2.75,-Math.min(12,area.depth/2-1.4)],
-    sky:theme.sky, screen,
+    sky:lighting.grade.horizon, reflections:lighting.grade.reflection, screen,
   };
   return world;
 }
@@ -95,6 +96,7 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
   const lobbyColliders=colliders.slice();
   const lobbySky=scene.background;
   const lobbyFog=scene.fog;
+  const lobbyReflections=scene.environmentIntensity;
   const groundVisible=ground.visible;
   const dogVisible=dog.obj.visible;
   const ballVisible=ballMesh.visible;
@@ -152,14 +154,11 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
   }
 
   function setEnvironment() {
-    const { theme, sun, hemisphere,area }=room;
-    const dusk=active.dusk;
-    const color=dusk?'#a68387':theme.sky;
-    scene.background=new THREE.Color(color);
-    scene.fog=new THREE.FogExp2(color,dusk?.019:theme.fog);
-    sun.intensity=theme.brightness*(dusk?.91:area.indoor?.61:.83);
-    hemisphere.intensity=theme.brightness*(dusk?1.15:1);
-    if(librarySun)librarySun.intensity=area.indoor?.20:.36;
+    const profile=applyFilmLighting(room,active.dusk);
+    scene.background=new THREE.Color(profile.horizon);
+    scene.fog=new THREE.FogExp2(profile.horizon,active.dusk?.016:room.theme.fog);
+    scene.environmentIntensity=profile.reflection;
+    if(librarySun)librarySun.intensity=room.area.indoor?.20:.33;
   }
 
   function setFloor(nextFloor) {
@@ -230,6 +229,7 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
     colliders.splice(0,colliders.length,...lobbyColliders);
     scene.background=lobbySky;
     scene.fog=lobbyFog;
+    scene.environmentIntensity=lobbyReflections;
     if(librarySun)librarySun.intensity=lobbySun;
     player.pos.set(0,0,6);
     player.obj.rotation.y=Math.PI;
@@ -256,6 +256,7 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
     scene.add(journey.group);
     scene.background=journey.sky;
     scene.fog=journey.fog;
+    scene.environmentIntensity=journey.reflections;
     if(librarySun)librarySun.intensity=.29;
     player.lookAt=null;
     journey.update(0,1/60,player);
@@ -267,9 +268,11 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
     setPrompt('');
   }
 
-  function boardTrain(board){
+  function boardTrain(route){
+    const plan=planTrainBoarding(route,player.pos,room.area,colliders);
+    if(!plan)return;
     const departure={pos:player.pos.clone(),obj:{rotation:{y:player.obj.rotation.y}}};
-    boarding={...createBoarding(board,player.pos),departure};
+    boarding={...createBoarding(plan,player.pos),departure};
     player.lookAt=null;
     cover.dataset.effect='arrive';
     cover.textContent='';
@@ -415,8 +418,8 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
       const description=stairs.stair.swing===0?'계단':'움직이는 대계단';
       return {label:'E '+description+' · '+name+(stairs.up?' 올라가기':' 내려가기'),run:()=>startStair(stairs)};
     }
-    const board=findTrainBoard(room.trainBoards,player.pos,floor,colliders);
-    if(board)return {label:'E 키로 탑승 · '+board.gate.label,run:()=>boardTrain(board)};
+    const train=nearbyTrain(room.trainRoutes,player.pos,floor);
+    if(train)return {label:'E 키로 탑승 · '+train.gate.label,run:()=>boardTrain(train)};
     const ride=room.area.gates.find(g=>g.mode==='ride' && g.effect!=='train' && gateAt(g,player.pos,floor,2.55));
     if(ride)return {label:'E '+ride.label,run:()=>startPassage(ride)};
     return null;
@@ -542,7 +545,7 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
       const name=getFloorName(room.area,floor);
       const route=active.id==='wizard'?{
         kingsCross:'9번과 10번 사이의 벽으로 걸어가세요',
-        platform:'빨간 객차의 금색 테두리가 있는 문으로 이동',
+        platform:'빨간 열차 옆으로 걸어가세요',
         station:'등불을 든 해그리드를 따라 역 북쪽으로',
         launch:'선착장 끝에서 E로 신입생과 나룻배 타기',
         lake:'따뜻한 불빛을 따라 성 입구로',

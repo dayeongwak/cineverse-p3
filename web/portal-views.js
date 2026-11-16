@@ -292,6 +292,7 @@ export function createPortalViews({
 
     const oldBackground = scene.background;
     const oldFog = scene.fog;
+    const oldReflections = scene.environmentIntensity;
 
     const oldLobbyVisible = lobby.visible;
     const oldGroundVisible = ground.visible;
@@ -365,6 +366,7 @@ export function createPortalViews({
       const sky = preview?.sky ?? entry.sky;
       scene.background = new THREE.Color(sky);
       scene.fog = new THREE.FogExp2(sky, .011);
+      scene.environmentIntensity = preview?.reflections ?? oldReflections;
       preview?.screen?.render(renderer, elapsed);
 
       renderer.setRenderTarget(entry.target);
@@ -389,6 +391,7 @@ export function createPortalViews({
 
       scene.background = oldBackground;
       scene.fog = oldFog;
+      scene.environmentIntensity = oldReflections;
 
       renderer.setRenderTarget(oldTarget);
     }

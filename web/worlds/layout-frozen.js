@@ -37,7 +37,7 @@ function market(ctx) {
   water(ctx,13.1,0,10.12,area.depth,'#7eacbd');
   paving(ctx,0,-.5,5.52,area.depth,'#b8aa8d');
   for(const [i,z] of [-10.7,-4.1,2.6,9.4].entries()){
-    house(ctx,-8.44,z,4.82,4.45,5.28-i*.17,{wall:['#b17c6e','#d0ad83','#8aa699','#8b9aa9'][i],roof:copper,texture:'wood'});
+    house(ctx,-8.44,z,4.82,4.45,5.28-i*.17,{wall:['#b17c6e','#d0ad83','#8aa699','#8b9aa9'][i],roof:copper,texture:'wood',gable:true});
     pole(ctx,-3.77,z,3.13);
     if(i%2)continue;
     table(ctx,4.50,z,2.75,1.17,1.02,'#9b785e');

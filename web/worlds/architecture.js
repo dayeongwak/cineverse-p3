@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createStage } from './stage.js';
-import { createTrainBoards } from './train-boarding.js';
+import { floorFinish, wallFinish, finishMaterial } from './film-surfaces.js';
+import { createFilmLighting } from './film-lighting.js';
+import { decorateFilm } from './film-design.js';
+import { createTrainBoards, collectTrainRoutes } from './train-boarding.js';
 
 const palette = (sky, ground, wall, trim, wood, lamp, fog, brightness, sheet) =>
   ({ sky, ground, wall, trim, wood, lamp, fog, brightness, sheet });
@@ -38,82 +41,12 @@ export const THEMES = {
 
 const faceGeometry = new THREE.PlaneGeometry(1,1);
 const archCache = new Map();
-const texturedWall = new Map();
 const wetGlass = new THREE.MeshPhysicalMaterial({
   color:'#a1c5d5', metalness:.19, roughness:.28, clearcoat:.72, side:THREE.DoubleSide,
 });
 
-function wallPattern(kind) {
-  if (texturedWall.has(kind)) return texturedWall.get(kind);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  const r = canvas.getContext('2d');
-  r.fillStyle = '#f8f7f3';
-  r.fillRect(0,0,256,256);
-  if (kind === 'wood') {
-    for (let i=0;i<56;i++) {
-      const x=i*13.151%256;
-      r.fillStyle = i%8===0 ? '#c1b9a8' : i%2===0 ? '#ded7c9' : '#ece4d5';
-      r.fillRect(x,0,.58+(i%4)*.49,256);
-    }
-    for(let x=0;x<256;x+=51.2) {
-      r.fillStyle='#b8ad99';
-      r.fillRect(x,0,1.4,256);
-    }
-  } else if (kind === 'brick' || kind === 'stone') {
-    const height=kind==='brick'?32:51.2;
-    for(let row=0;row*height<256;row++) {
-      r.fillStyle='#c0b9af';
-      r.fillRect(0,row*height,256,1.1);
-      for(let column=-1;column<5;column++){
-        const span=kind==='brick'?64:85.33;
-        const x=(column+.5*(row%2))*span;
-        r.fillStyle=(column+row)%3===0?'#e7e3db':'#f1ece5';
-        r.fillRect(x+1,row*height+1.15,span-2,height-1.55);
-        r.fillStyle='#c8c2b7';
-        r.fillRect(x,row*height,1.12,height);
-      }
-    }
-  } else if(kind==='wallpaper') {
-    r.fillStyle='#b4a9a2';
-    r.fillRect(0,0,256,256);
-    r.strokeStyle='#ede2cf';
-    r.fillStyle='#e6d9c4';
-    r.lineWidth=2.5;
-    for(const y of [64,192])for(const x of [64,192]){
-      r.beginPath();
-      r.moveTo(x,y+52);
-      r.bezierCurveTo(x-13,y+19,x+15,y-13,x,y-48);
-      r.stroke();
-      for(const side of [-1,1])for(const level of [-23,9,34]){
-        r.beginPath();
-        r.moveTo(x,y+level);
-        r.bezierCurveTo(x+side*15,y+level-23,x+side*29,y+level-19,x+side*35,y+level-12);
-        r.bezierCurveTo(x+side*25,y+level-7,x+side*16,y+level+1,x,y+level);
-        r.fill();
-      }
-      r.beginPath();
-      r.arc(x,y-47,6,0,Math.PI*2);
-      r.fill();
-    }
-  }
-  for(let i=0;i<1900;i++){
-    const x=(i*137.508)%256, y=(i*91.317)%256;
-    r.fillStyle=i%3===0?'#beb7ae24':'#ffffff24';
-    r.fillRect(x,y,1+(i%3)*.77,1.35);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texturedWall.set(kind,texture);
-  return texture;
-}
-
 export function surfaceMaterial(ctx,color,size,kind=ctx.theme.sheet) {
-  if(kind==='smooth') return ctx.s.paint(color);
-  const map=wallPattern(kind).clone();
-  map.repeat.set(Math.max(1,size[0]/(kind==='wood'?2.8:4.0)),Math.max(1,size[1]/3.45));
-  return new THREE.MeshStandardMaterial({ color, map, roughness:.88 });
+  return kind==='smooth'?ctx.s.paint(color):finishMaterial(color,size,kind);
 }
 
 export function planks(ctx, color=ctx.theme.ground, width=ctx.area.width - .6, depth=ctx.area.depth - .6) {
@@ -128,6 +61,7 @@ export function carpet(ctx,x,z,w,d,color,border='#c9ad7d') {
   const outer=s.box(border,x,.035,z,w,.031,d);
   const center=s.box(color,x,.054,z,w-.20,.021,d-.20);
   outer.castShadow=center.castShadow=false;
+  center.material=finishMaterial(color,[w,d],'fabric');
 }
 
 export function panel(ctx,{ x=0, y=3.3, z=0, w=3, h=4.6, face=0, view=false, color=ctx.theme.trim }) {
@@ -246,7 +180,7 @@ export function roomBoundary(ctx) {
           const wall=s.box(theme.wall,x,floorY+height/2,z,width,height,depth);
           wall.material=area.theme==='royals'
             ? surfaceMaterial(ctx,'#975966',[length,height],'wallpaper')
-            : surfaceMaterial(ctx,theme.wall,[length,height]);
+            : surfaceMaterial(ctx,theme.wall,[length,height],wallFinish(area.theme,theme.sheet));
           const foot=s.box(theme.trim,x,floorY+.20,z,width+.06,.30,depth+.08);
           const top=s.box(theme.trim,x,floorY+height-.22,z,width+.07,.20,depth+.10);
           foot.castShadow=top.castShadow=false;
@@ -323,6 +257,7 @@ export function table(ctx,x,z,width,depth,height=.92,base=ctx.theme.wood) {
 export function paving(ctx,x,z,width,depth,color=ctx.theme.trim) {
   const path=ctx.s.box(color,x,.024,z,width,.039,depth);
   path.castShadow=false;
+  path.material=finishMaterial(color,[width,depth],floorFinish(ctx.area.theme));
 }
 
 export function house(ctx,x,z,w,d,h,palette={}) {
@@ -330,7 +265,25 @@ export function house(ctx,x,z,w,d,h,palette={}) {
   const wall=palette.wall??theme.wall, roof=palette.roof??theme.wood;
   const base=s.wall(wall,x,h/2,z,w,h,d);
   if(palette.texture) base.material=surfaceMaterial(ctx,wall,[w,h],palette.texture);
-  s.roof(roof,x,h+h*.226,z,w*1.14,h*.51,d*1.125);
+  if (palette.gable) {
+    const eave=w*.57, ridge=h*.42, span=d*1.15;
+    const slope=Math.hypot(eave,ridge), tile=finishMaterial(roof,[slope,span],'shingle');
+    for (const side of [-1,1]) {
+      const slopeMesh=s.box(roof,x+side*eave*.5,h+ridge*.5,z,slope,.12,span);
+      slopeMesh.rotation.z=-side*Math.atan2(ridge,eave);
+      slopeMesh.material=tile;
+    }
+    const end=new THREE.Shape();
+    end.moveTo(-eave,0);
+    end.lineTo(0,ridge);
+    end.lineTo(eave,0);
+    end.closePath();
+    const triangle=new THREE.ShapeGeometry(end);
+    for (const side of [-1,1]) {
+      const gable=s.mesh(triangle,s.paint(wall),x,h,z+side*d*.51,1,1,1);
+      gable.rotation.y=side>0?0:Math.PI;
+    }
+  } else s.roof(roof,x,h+h*.226,z,w*1.14,h*.51,d*1.125);
   for(const dx of [-.26,.26]){
     panel(ctx,{x:x+dx*w,y:h*.58,z:z+d/2+.052,w:w*.18,h:h*.41,view:true,color:theme.trim});
   }
@@ -381,9 +334,8 @@ export function tree(ctx,x,z,size=2,snow=false) {
 }
 
 export function water(ctx, x,z,w,d, color='#668c9e') {
-  const sea=new THREE.MeshPhysicalMaterial({
-    color, roughness:.24, metalness:.21, clearcoat:.65,
-  });
+  const sea=finishMaterial(color,[w,d],'water');
+  ctx.s.effects.push(t=>{sea.map.offset.set(t*.011,t*.007);});
   const shape=ctx.s.mesh(faceGeometry,sea,x,.025,z,w,d,1);
   shape.rotation.x=-Math.PI/2;
   shape.castShadow=false;
@@ -417,17 +369,15 @@ export function createLocation(group, spec, world) {
   const colliders=[];
   const s=createStage(group,colliders);
   const theme=THEMES[spec.theme];
-  const ctx={ area:spec, theme, s, features:[], interactables:[], stairs:null, screen:null };
+  const ctx={ area:spec, theme, s, features:[], interactables:[], stairs:null, screen:null, trainBodies:[] };
   const floor=s.box(theme.ground,0,(spec.groundY??0)-.123,0,spec.width+.3,.245,spec.depth+.3);
   floor.castShadow=false;
-  if(spec.indoor)floor.material=surfaceMaterial(ctx,theme.ground,[spec.width,spec.depth],
-    spec.theme==='spiritInside'||spec.theme==='oaken'?'wood':(theme.sheet==='smooth'?'smooth':'stone'));
-  const hemisphere=new THREE.HemisphereLight(theme.lamp,theme.ground,theme.brightness);
-  const sun=new THREE.DirectionalLight(theme.lamp,theme.brightness*(spec.indoor?.61:.83));
-  sun.position.set(-8,13,7);
-  group.add(hemisphere,sun);
+  floor.material=finishMaterial(theme.ground,[spec.width,spec.depth],floorFinish(spec.theme));
+  const lighting=createFilmLighting(group,spec,theme);
   roomBoundary(ctx);
   spec.build(ctx);
   const trainBoards=createTrainBoards(ctx,world);
-  return { ...ctx, group, colliders, sun, hemisphere, trainBoards };
+  decorateFilm(ctx,world);
+  const trainRoutes=collectTrainRoutes(trainBoards,ctx.trainBodies);
+  return { ...ctx, group, colliders, lighting, trainBoards, trainRoutes };
 }

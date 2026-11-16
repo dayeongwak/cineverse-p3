@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { finishMaterial } from './film-surfaces.js';
 
 const boxGeometry=new THREE.BoxGeometry(1,1,1);
 const sphere=new THREE.SphereGeometry(1,20,12);
@@ -28,10 +29,10 @@ function hills(s,x,y,z,xSize,height,zSize,colors){
 }
 
 function water(s,color,x,z,w,d,y=-.22) {
-  const sheet=s.mesh(boxGeometry,new THREE.MeshPhysicalMaterial({
-    color,roughness:.29,metalness:.26,clearcoat:.76,
-  }),x,y,z,w,.16,d);
+  const material=finishMaterial(color,[w,d],'water');
+  const sheet=s.mesh(boxGeometry,material,x,y,z,w,.16,d);
   sheet.castShadow=false;
+  s.effects.push(t=>material.map.offset.set(t*.014,-t*.008));
   return sheet;
 }
 

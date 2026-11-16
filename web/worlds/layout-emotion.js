@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { trainBody } from './train-boarding.js';
 import { area, end as gate, link, layout, stop } from './layout-model.js';
 import { bridge, cabinet, chandelier, facade, panel, paving, pole,
   propMarker, round, table } from './architecture.js';
@@ -189,6 +190,7 @@ function thoughtTrain(ctx) {
     const x=-5.41;
     round(ctx,'#b68cbd',x,1.50,z,5.43,2.65,2.34,.29);
     s.solid(x,z,5.43,2.34,2.82);
+    trainBody(ctx,x,z,5.43,2.34);
     for(let i=0;i<4;i++)s.box('#eedbe8',x-1.76+i*1.14,1.85,z+1.19,.72,.71,.053).material=s.paint('#e8bdd9',true);
     s.box('#d0a5c8',x,2.91,z,4.86,.23,2.29);
   }

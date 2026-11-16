@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createStage } from './stage.js';
+import { rideLighting } from './film-lighting.js';
 import { makeLandscape } from './journey-landscapes.js';
 import { makeVehicle } from './journey-vehicles.js';
 
@@ -109,6 +110,7 @@ export function createJourney(definition,source,destination){
   group.name='Journey-'+kind;
   group.userData.kind=kind;
   const s=createStage(group,[]);
+  const {dome,profile}=rideLighting(group,kind);
   const skyA=new THREE.Color(spec.startSky),skyB=new THREE.Color(spec.endSky),sky=skyA.clone();
   const fog=new THREE.FogExp2(sky,spec.fog);
   const curve=makeCurve(kind,spec.far);
@@ -172,6 +174,8 @@ export function createJourney(definition,source,destination){
     const blend=THREE.MathUtils.smoothstep(time,.14,.94);
     sky.copy(skyA).lerp(skyB,blend);
     fog.color.copy(sky);
+    dome.position.set(p.x,0,p.z);
+    dome.material.color.setScalar(kind==='spiritTrain'?1-blend*.39:1);
     if(track)for(const [tie,beam,t,rails] of track){
       const show=reverse?t>=time-.22:t<=time+.20;
       tie.visible=beam.visible=show;
@@ -223,7 +227,7 @@ export function createJourney(definition,source,destination){
     return parts[3-index];
   }
 
-  return {group,sky,fog,reset,update,poseCamera,label,
+  return {group,sky,fog,reflections:profile.reflection,reset,update,poseCamera,label,
     get duration(){return spec.duration;},get boarding(){return boarding;},
     get type(){return type;},get progress(){return Math.min(clock/spec.duration,1);},
     get shot(){return userShot;},choose(shot){userShot=shot;},

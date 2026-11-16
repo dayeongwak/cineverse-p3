@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { trainBody } from './train-boarding.js';
 import { area, end as gate, link, layout, stop } from './layout-model.js';
 import { archFrame, archShape, cabinet, carpet, chandelier, facade, house,
   panel, paving, pole, propMarker, round, table, tree, water } from './architecture.js';
@@ -80,6 +81,7 @@ function train(ctx, engine=true) {
     const boiler=s.column('#993a3e',-7.18,1.66,z,1.14,4.79);
     boiler.rotation.z=Math.PI/2;
     s.solid(-7.18,z,4.79,2.43,2.8);
+    trainBody(ctx,-7.18,z,4.79,2.43);
     s.column('#3b383e',-8.33,2.88,z,.33,1.28);
     s.particles({color:'#f3e2d9',count:30,size:.23,opacity:.29,origin:[-8.33,3.32,z],span:[1.4,2.51,1.23],speed:.16,up:true});
   }
@@ -104,6 +106,7 @@ function enchantedPlatform(ctx) {
   train(ctx);
   const {s}=ctx;
   s.wall('#802f36',11.11,1.59,-5.2,4.82,2.56,2.43);
+  trainBody(ctx,11.11,-5.2,4.82,2.43);
   s.box('#5b4651',11.11,2.96,-5.2,4.94,.24,2.6);
   for(const x of [9.75,10.72,11.69,12.66])s.box('#e7bb91',x,1.91,-3.979,.58,.64,.044).material=s.paint('#cfaa7e',true);
   s.label('9¾',0,4.26,-5.55,3.34);

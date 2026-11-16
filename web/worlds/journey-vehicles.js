@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { makeModel } from './people.js';
 import { CAST } from './cast.js';
 import { pet, suitcase } from './journey-props.js';
+import { finishMaterial } from './film-surfaces.js';
+import { softGlow } from './film-props.js';
 
 const TRAIN={
-  wizardTrain:['#9a4546','#4e4449','#a56b55','#ac7c64','#d5b386','#e1b784'],
+  wizardTrain:['#913241','#4b404a','#9b604b','#aa6866','#d5b386','#ffd39b'],
   spiritTrain:['#9c594f','#53515e','#8e695d','#977968','#dbc4a3','#f4bc95'],
   thoughtTrain:['#b284b8','#817496','#d09ab9','#b2a0c1','#e1c3dc','#f5d2e4'],
   animalTrain:['#6d9b9d','#536b75','#a8bbb1','#729693','#d0d6c2','#ebdabb'],
@@ -67,13 +69,17 @@ function cabin(s,parent,z,colors,full,wheels){
     for(const side of [-1,1])s.box(paint,side*w*.355,1.75,end*d/2,w*.29,2.14,.13,carriage);
   }
   if(full){
+    const upholstery=finishMaterial(seat,[1.20,1.20],'fabric');
     for(const side of [-1,1])for(const z of [-2.70,-.31,2.11]){
-      s.box(seat,side*1.27,.91,z,1.08,.34,1.20,carriage);
-      s.box(seat,side*1.70,1.43,z,.26,1.20,1.20,carriage);
+      s.box(seat,side*1.27,.91,z,1.08,.34,1.20,carriage).material=upholstery;
+      s.box(seat,side*1.70,1.43,z,.26,1.20,1.20,carriage).material=upholstery;
       s.box(brass,side*1.45,2.61,z,.74,.09,1.37,carriage);
       s.glow(lamp,side*1.65,2.42,z,.12,carriage);
     }
-    for(const z of [-2.55,0,2.55])s.glow(lamp,0,2.93,z,.14,carriage);
+    for(const z of [-2.55,0,2.55]) {
+      s.glow(lamp,0,2.93,z,.14,carriage);
+      softGlow(s,lamp,0,2.90,z,.88,.45,carriage);
+    }
   } else {
     s.box(wood,0,1.78,-d/2+.02,w*.41,2.08,.15,carriage);
     s.box(wood,0,1.78,d/2-.02,w*.41,2.08,.15,carriage);

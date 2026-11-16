@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { finishMaterial } from './film-surfaces.js';
 
 const GREEN='#4f685c';
 const GARLAND='#5c705d';
@@ -57,7 +58,7 @@ export function decorateHogwarts(room){
   if(!area.indoor){
     if(area.id!=='lake'&&area.id!=='launch'){
       const floor=room.group.children.find(object=>object.isMesh);
-      if(floor)floor.material=s.paint('#b3c7cf');
+      if(floor)floor.material=finishMaterial('#b3c7cf',[area.width,area.depth],'snow');
     }
     s.particles({color:'#edf6fa',count:Math.round(area.width*area.depth*.166),size:.087,opacity:.75,
       origin:[0,.13,0],span:[area.width+3,10,area.depth+3],speed:.095});

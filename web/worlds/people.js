@@ -18,7 +18,13 @@ function joint(parent, x, y, z) {
 }
 
 export function makeModel(s, id, species, colors, height, traits = {}) {
-  const face = FACES[id] || {};
+  const style = traits.style;
+  const face = style ? {
+    width:{round:.312,soft:.275,slim:.241}[style.face],
+    length:style.face==='slim'?.359:.322,
+    iris:style.eyeColor,
+    eyes:style.eyes==='wide'?1.16:1,
+  } : FACES[id] || {};
   const [outfit, skin, hair] = colors;
   const root = new THREE.Group();
   root.name = 'NPC position';
@@ -27,6 +33,8 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
   figure.scale.setScalar(size);
   const torso = joint(figure, 0, .95, 0);
   const head = joint(torso, 0, .84, 0);
+  const eyes = [], brows = [];
+  let mouth = null;
   const shoulders = [];
   const legs = [];
   const workProps = new Map();
@@ -121,7 +129,8 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     }
     box('#764b46',0,0,.22,.72,.80,.18,torso);
   } else {
-    const headWidth = face.width || (traits.largeHead ? .43 : animal ? width*.9 : .275);
+    const baseWidth=traits.largeHead?.43:animal?width*.9:.275;
+    const headWidth=style&&animal?baseWidth*face.width/.275:face.width||baseWidth;
     if (species === 'anger') {
       box(outfit,0,.06,0,.86,.82,.47,torso);
       box(skin,0,.11,0,.88,.62,.59,head);
@@ -133,6 +142,15 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
         ball(hair,0,.218,-.062,headWidth*1.035,.231,headWidth*.94,head);
         const fringe=ball(hair,-headWidth*.52,.222,.145,.154,.135,.12,head);
         fringe.rotation.z=.61;
+        if(style?.hair==='bob'){
+          for(const x of [-1,1])ball(hair,x*headWidth*.89,.056,-.029,.082,.262,.193,head);
+        }
+        if(style?.hair==='twin'){
+          for(const x of [-1,1])ball(hair,x*headWidth*.75,.353,-.119,.127,.133,.121,head);
+        }
+        if(style?.hair==='braid'){
+          for(let i=0;i<5;i++)ball(hair,.22-i*.013,.072-i*.088,-.207,.076-i*.008,.081,.087,head);
+        }
       }
     }
 
@@ -142,12 +160,17 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     const eye = face.eyes || 1;
     const irisSize = face.irisSize || 1;
     for(const x of [-eyeSpace, eyeSpace]) {
-      ball('#fff8ef',x,.126,eyeFront,.065*eye,.082*eye,.040,head);
-      ball(iris,x+.006,.127,eyeFront+.034,.032*eye*irisSize,.046*eye*irisSize,.020,head);
-      ball(INK,x+.010,.126,eyeFront+.050,.017*eye,.029*eye,.015,head);
-      ball('#fffaf2',x-.001,.147,eyeFront+.062,.010*eye,.012*eye,.006,head);
-      const brow=box(animal?skin:hair,x,.199+.045*eye,eyeFront+.008,.095*eye,.018,.032,head);
-      brow.rotation.z=x>0?.108:-.135;
+      const gaze=joint(head,x,.126,eyeFront);
+      const aperture=style?.eyes==='almond'?.73:1;
+      ball('#fff8ef',0,0,0,.065*eye,.082*eye*aperture,.040,gaze);
+      ball(iris,.006,.001,.034,.032*eye*irisSize,.046*eye*irisSize*aperture,.020,gaze);
+      ball(INK,.010,0,.050,.017*eye,.029*eye*aperture,.015,gaze);
+      ball('#fffaf2',-.001,.021,.062,.010*eye,.012*eye,.006,gaze);
+      eyes.push(gaze);
+      const brow=box(animal&&!style?skin:hair,x,.199+.045*eye,eyeFront+.008,.095*eye,style?.eyebrows==='defined'?.027:.018,.032,head);
+      const incline=style?.eyebrows==='straight'?0:style?.eyebrows==='defined'?.22:.12;
+      brow.rotation.z=Math.sign(x)*incline;
+      brows.push({node:brow,angle:brow.rotation.z,y:brow.position.y});
       if (traits.glasses) {
         const rim = new THREE.TorusGeometry(.086*eye,.010,7,20);
         s.mesh(rim,s.paint('#393541'),x,.126,eyeFront+.052,1,1,1,head);
@@ -162,6 +185,7 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
       const noseZ = species === 'fox' ? .46 : eyeFront + .16;
       ball(hair,0,-.028,eyeFront+.042,species === 'fox' ? .21 : .16,.115,noseZ-eyeFront,head);
       ball('#4d3540',0,.016,noseZ,.066,.039,.055,head);
+      if(style)mouth=ball('#6b4351',0,-.071,noseZ-.035,.057,.015,.026,head);
       for(const side of [-1,1]) {
         const longEars = species==='rabbit';
         const ex=side*width*.66;
@@ -199,7 +223,7 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     } else {
       const nose = face.nose || 1;
       ball(skin,0,.040,eyeFront+.025,.044*nose,.063*nose,.042*nose,head);
-      ball('#965b65',0,-.082,eyeFront+.029,.065,.016,.023,head);
+      mouth=ball('#965b65',0,-.082,eyeFront+.029,.065,.016,.023,head);
       if(face.freckles) for(const side of [-1,1]) {
         for(let i=0;i<5;i++) ball('#ab7060',side*(.092+i*.018),.043+Math.sin(i*2)*.011,
           eyeFront-.007-i*.010,.007,.006,.006,head);
@@ -236,6 +260,16 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     }
     if(traits.badge) ball('#d5b267',.155,.43,.218,.055,.064,.026,torso);
     if(traits.apron) box(traits.apron,0,.095,.217,.29,.49,.086,torso);
+    if(style&&traits.vest){
+      for(const side of [-1,1]){
+        const panel=box(traits.vest,side*.112,.178,.211,.205,.544,.107,torso);
+        panel.rotation.z=side*.06;
+      }
+    }
+    if(style&&traits.trim&&!traits.vest){
+      box(traits.trim,0,.152,.244,.037,.782,.034,torso);
+      for(const x of [-.13,.13])box(traits.trim,x,-.013,.222,.104,.042,.057,torso);
+    }
   }
 
   if (!['snake','sven'].includes(species)) {
@@ -256,7 +290,7 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
         legs.push(leg);
         const trousers = id === 'nick' ? '#7f6e5c' : id === 'judy' ? '#435a76' : '#34353e';
         ball(species==='olaf'?skin:trousers,0,-.29,0,.095,.351,.104,leg);
-        box(species==='olaf'?skin:'#353039',0,-.66,.05,.19,.15,.29,leg);
+        box(style?.shoeColor??(species==='olaf'?skin:'#353039'),0,-.66,.05,.19,.15,.29,leg);
       }
     }
   }
@@ -266,6 +300,7 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
   const hand = shoulders[1] || torso;
   const handSocket = joint(hand,.017,shoulders.length ? -.51:.19,.118);
   function prop(action, build) {
+    if(style)return;
     const g=joint(hand,.017,shoulders.length ? -.51:.19,.118);
     build(g);
     g.visible=false;
@@ -295,7 +330,7 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
 
   let visibleProp = null;
 
-  function pose(dt, action, time, stride, holding=false) {
+  function pose(dt, action, time, stride, holding=false, mood='calm') {
     const beat = Math.sin(time * 4.9);
     const turn = TURN_BLEND(dt);
     let arm = 0;
@@ -304,9 +339,13 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     switch(action) {
       case 'wand': arm=-.94-beat*.27; break;
       case 'ice': arm=-1.08-beat*.23; lift=Math.max(0,beat)*.019; break;
-      case 'book': arm=-1.12; lean=.16; break;
+      case 'book': arm=-1.26; lean=.16; break;
+      case 'reach': arm=-.97; lean=.58; lift=-.10; break;
+      case 'pour': arm=-1.37; lean=.18; break;
+      case 'drink': arm=-2.02; lean=-.06; break;
+      case 'throw': arm=-1.83+beat*.34; lean=.09; break;
       case 'write': arm=-.94+beat*.13; lean=.26; break;
-      case 'eat': arm=-1.29+beat*.20; lean=.11; break;
+      case 'eat': arm=(style?-1.96:-1.29)+beat*.15; lean=.11; break;
       case 'scrub': arm=-.75+beat*.43; lean=.54; break;
       case 'stoke': arm=-.45+beat*.53; lean=.36; break;
       case 'lever': arm=-1.20+beat*.22; lean=.09; break;
@@ -334,7 +373,8 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     shoulders.forEach((shoulder,i) => {
       const pushing=traits.equipment&&(action==='carry'||action==='walk');
       const swing=pushing?arm:(i ? arm : arm*.46)+(i ? walk*.41:-walk*.41);
-      shoulder.rotation.x=lerpTo(shoulder.rotation.x,holding&&i===1?-.86:swing);
+      shoulder.rotation.x=lerpTo(shoulder.rotation.x,
+        holding&&i===1&&(action==='idle'||action==='walk')?-.86:swing);
       shoulder.rotation.z=lerpTo(shoulder.rotation.z,(i ? 1:-1)*(.10+(action==='greet' ? .23:0)));
     });
     torso.rotation.x=lerpTo(torso.rotation.x,lean);
@@ -342,6 +382,21 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     head.rotation.x=lerpTo(head.rotation.x,(action==='look' ? beat*.081:lean*.16));
     head.rotation.y=lerpTo(head.rotation.y, action==='look' ? Math.sin(time*1.4)*.36 : 0);
     figure.position.y=lift+Math.abs(walk)*.040*size;
+
+    const blink=Math.max(.13,1-.91*Math.exp(-((time%4.17-.23)**2)*980));
+    const emotion=style?mood:'calm';
+    const alarm=emotion==='nervous'||emotion==='excited';
+    const joy=emotion==='happy'||emotion==='excited';
+    for(const gaze of eyes)gaze.scale.y=blink*(alarm?1.20:emotion==='sad'?.79:1);
+    for(const [index,{node,angle,y}] of brows.entries()){
+      const expressive=emotion==='angry'?-.33:emotion==='sad'?-.13:alarm?.14:0;
+      node.rotation.z=lerpTo(node.rotation.z,angle+(index?1:-1)*expressive);
+      node.position.y=lerpTo(node.position.y,y+(alarm?.024:joy?.009:0));
+    }
+    if(style&&mouth){
+      mouth.scale.x=lerpTo(mouth.scale.x,joy?.094:alarm?.041:.063);
+      mouth.scale.y=lerpTo(mouth.scale.y,action==='eat'?.026+Math.abs(beat)*.02:joy?.026:alarm?.039:.012);
+    }
 
     const propNow=workProps.get(action);
     if(propNow!==visibleProp) {

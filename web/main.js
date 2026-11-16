@@ -14,7 +14,7 @@ import { Sound } from './sound.js';
 import { CINEMA_HOME, createCinemaLobby } from './cinema-lobby.js';
 import { createPortalTravel } from './portal-travel.js';
 import { createPortalViews } from './portal-views.js';
-import { createAnimalPlayer, mountPlayerModel } from './worlds/animal-player.js';
+import { createPlayerAvatar, mountPlayerModel } from './worlds/player-avatar.js';
 
 // ============================================================
 // 기본 설정
@@ -227,7 +227,7 @@ const player = new Player(
   colliders
 );
 
-const animalPlayer = IS_CINEMA ? createAnimalPlayer(player, p.obj) : null;
+const avatar = IS_CINEMA ? createPlayerAvatar(player, p.obj) : null;
 const d = await place(data.dog);
 
 const dog = new Dog(
@@ -263,7 +263,7 @@ const portalTravel = IS_CINEMA
     ballMesh,
     colliders,
     ground,
-    animalPlayer
+    avatar
   })
   : null;
 
@@ -617,6 +617,10 @@ addEventListener('keydown', (e) => {
     afterWorldTravel();
     updateCamera(0);
     e.preventDefault();
+    return;
+  }
+  if (portalTravel?.editorOpen) {
+    if (portalTravel.handleKey(e)) e.preventDefault();
     return;
   }
   if (portalTravel?.handleKey(e)) {
@@ -1053,6 +1057,7 @@ function renderFrame() {
 
   renderer.render(scene, camera);
   portalTravel?.renderTransition(renderer, camera);
+  portalTravel?.renderAvatarEditor(simT);
 
   if (!IS_CINEMA) {
     minimap.render(renderer);
@@ -1077,7 +1082,7 @@ if (IS_CINEMA) {
       WASD 이동 · Shift 달리기<br>
       마우스 드래그 360° 회전 · 휠 확대/축소<br>
       E 상호작용 · Tab 지도 · J 활동 · R 영화관<br>
-      Q 주토피아 변신
+      Q 동물 변신 · I 소품 · F 사용 · G 내려놓기 · V 기분
       <span id="dogstate" style="display:none">-</span>
       <span id="selected" style="display:none">-</span>
       <span id="fps"></span>

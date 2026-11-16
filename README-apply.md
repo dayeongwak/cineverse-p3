@@ -1,31 +1,31 @@
-# 영화관 복귀와 영화별 활동 업데이트
+# 영화별 꾸미기, 소품, 날씨 업데이트
 
-이 버전에는 다섯 세계 87개 구역의 미술 개선, 열차 가까이에서 시작하는 문 탑승, 로비 복귀 안정화와 영화별 선택형 활동이 들어 있다.
+영화관과 다섯 세계에서 외형을 꾸미고, 세계별 소품을 집고 사용할 수 있다. 주토피아의 구역별 색과 조명을 다듬고 겨울왕국 실외와 탈것에 계속 내리는 눈을 추가했다.
 
 ## 새 작업 폴더에서 적용하기
 
-`movie-worlds-stability.zip`을 다운로드한다. `package.json`과 `.git`이 있는 기존 영화 프로젝트 폴더의 PowerShell에서 실행한다. Git 번들은 기존 프로젝트의 `15cc284` 이후 커밋을 담았다. 아래 명령은 기존 폴더 옆에 검토용 작업 폴더와 브랜치를 만든다.
+`movie-worlds-wardrobe.zip`을 다운로드한다. `package.json`과 `.git`이 있는 기존 영화 프로젝트 폴더의 PowerShell에서 실행한다. Git 번들은 기존 프로젝트의 `15cc284` 이후 커밋을 담았다. 아래 명령은 기존 폴더 옆에 검토용 작업 폴더와 브랜치를 만든다. 기존 실행 서버가 켜져 있으면 해당 터미널에서 Ctrl+C를 누른다. 기존 저장을 이어가려면 이전과 같은 브라우저 주소와 포트로 연다.
 
 ```powershell
 & {
     if (!(Test-Path -LiteralPath '.\package.json')) { throw 'movie-worlds 폴더에서 실행해 주세요.' }
 
-    $zip = Get-ChildItem -LiteralPath "$env:USERPROFILE\Downloads" -Filter 'movie-worlds-stability*.zip' -File |
+    $zip = Get-ChildItem -LiteralPath "$env:USERPROFILE\Downloads" -Filter 'movie-worlds-wardrobe*.zip' -File |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if (!$zip) { throw '다운로드 폴더에 movie-worlds-stability ZIP을 저장해 주세요.' }
+    if (!$zip) { throw '다운로드 폴더에 movie-worlds-wardrobe ZIP을 저장해 주세요.' }
 
     $temp = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
     Expand-Archive -LiteralPath $zip.FullName -DestinationPath $temp -ErrorAction Stop
-    $bundle = Join-Path $temp 'movie-worlds-stability.bundle'
+    $bundle = Join-Path $temp 'movie-worlds-wardrobe.bundle'
 
     git bundle verify $bundle
     if ($LASTEXITCODE -ne 0) { throw '15cc284가 포함된 기존 movie-worlds Git 폴더인지 확인해 주세요.' }
 
-    git fetch $bundle 'refs/heads/work/movie-worlds-stability'
+    git fetch $bundle 'refs/heads/work/movie-worlds-wardrobe'
     if ($LASTEXITCODE -ne 0) { throw '업데이트 커밋을 가져오지 못했어요.' }
 
-    $review = Join-Path (Split-Path -Parent $PWD.Path) 'movie-worlds-stability-check'
-    git worktree add -b work/movie-worlds-stability $review FETCH_HEAD
+    $review = Join-Path (Split-Path -Parent $PWD.Path) 'movie-worlds-wardrobe-check'
+    git worktree add -b work/movie-worlds-wardrobe $review FETCH_HEAD
     if ($LASTEXITCODE -ne 0) { throw '같은 이름의 검토 폴더나 브랜치가 있는지 확인해 주세요.' }
 
     Set-Location $review
@@ -60,6 +60,11 @@
 | Q | 주토피아에서 여우, 토끼, 곰 외형 전환. 마지막 모습은 저장됨 |
 | J | 선택형 활동 창 숨기기 또는 다시 표시 |
 | N | 센과 치히로 세계에서 밤과 황혼 전환 |
+| E · 거울 또는 옷장 | 외형 꾸미기, 3D 미리보기, 프리셋 저장과 불러오기 |
+| V | 현재 기분 선택 |
+| E · 소품 가까이 | 소품을 집어서 손에 들기 |
+| I | 현재 세계에서 손에 든 소품 확인 |
+| F / G | 손에 든 소품 사용 / 내려놓기 |
 
 호그와트에서 9번과 10번 사이의 벽은 E를 누르지 않아도 앞으로 걸으면 통과한다. 대계단은 층마다 출입구와 계단의 시작점이 다르다. 계단 앞에서 하단 안내에 표시된 층을 확인한 뒤 E를 누른다.
 
@@ -77,15 +82,15 @@
 
 ## GitHub에 검토 브랜치 올리기
 
-게임 확인을 끝냈으면 Ctrl+C로 개발 서버를 종료한 뒤, 새 `movie-worlds-stability-check` 폴더의 PowerShell에서 실행한다.
+게임 확인을 끝냈으면 Ctrl+C로 개발 서버를 종료한 뒤, 새 `movie-worlds-wardrobe-check` 폴더의 PowerShell에서 실행한다.
 
 ```powershell
 git status -sb
 git --no-pager log -3 --oneline
-git push -u origin HEAD:refs/heads/work/movie-worlds-stability
+git push -u origin HEAD:refs/heads/work/movie-worlds-wardrobe
 ```
 
-GitHub의 브랜치 선택 목록에서 `work/movie-worlds-stability`를 열면 된다. 기존 `main`이나 작업 폴더에 있는 별도 수정은 이후 브랜치 비교 화면에서 함께 검토한다. Starter Pack 최초 커밋의 해시는 `6830b75`다.
+GitHub의 브랜치 선택 목록에서 `work/movie-worlds-wardrobe`를 열면 된다. 기존 `main`이나 작업 폴더에 있는 별도 수정은 이후 브랜치 비교 화면에서 함께 검토한다. Starter Pack 최초 커밋의 해시는 `6830b75`다.
 
 ## 선택형 활동
 
@@ -98,6 +103,19 @@ GitHub의 브랜치 선택 목록에서 `work/movie-worlds-stability`를 열면 
 | 겨울왕국 | 호그와트에서 부유 마법을 배운 뒤 얼음 채집 호수의 얼음 조각에 사용한다. 실제 얼음 조각이 올라갔다가 내려온다. |
 
 활동을 열려면 화면 왼쪽 위의 제목을 클릭한다. 민트색 활동 표시를 보려면 지도에서 해당 장소의 평면도를 확인한다. 활동 진행, 부유 마법, 주토피아 외형과 운반 중인 짐은 브라우저에 저장된다.
+
+## 세계별 거울과 소품
+
+| 세계 | 외형 변경 | 사용해 볼 소품 |
+|---|---|---|
+| 영화관 | 중앙 카펫 옆 왼쪽 드레스룸 | 스낵바에서 팝콘 먹기, 과일 음료 마시기 |
+| 해리 포터 | 호그와트 입구 홀의 교복 거울 | 도서관에서 마법책 펼치기, 마법 주문 교실에서 연습용 지팡이 휘두르기 |
+| 센과 치히로의 행방불명 | 3층 직원 숙소의 탈의실 | 2층 약탕에서 물통으로 물 붓기 |
+| 인사이드 아웃 | 통제실의 감정 변환 장치 | 통제실에서 휴대용 기억 구슬의 빛 켜기 |
+| 주토피아 | 사바나 센트럴 광장의 의상 거울 | 점보의 아이스크림 가게에서 딸기 아이스크림 먹기 |
+| 겨울왕국 | 아렌델 성 중앙 현관의 옷장 | 시장의 눈덩이 집고 던진 뒤 다시 집기 |
+
+반영할 외형을 고르고 `적용`을 누른다. 슬롯 1~3에 외형을 저장하고 불러올 수 있다. 로비와 각 영화의 외형을 따로 저장하고 주토피아에서는 동물별로 저장한다. 기분은 세계를 오가며 이어지고 새 캐릭터의 눈, 눈썹, 입에 반영된다. 소품의 손 장착 상태, 내려놓은 위치와 소비 여부는 세계별로 저장된다. 앞 단계의 활동과 배송 진행도 같은 브라우저 주소에서 이어진다.
 
 ## 배치와 색감 참고 자료
 
@@ -129,15 +147,14 @@ GitHub의 브랜치 선택 목록에서 `work/movie-worlds-stability`를 열면 
 - 탑승 중에는 Catmull–Rom 곡선으로 차량의 위치와 방향을 계산한다. 주변에 고정된 3D 배경이 먼저 보이고 시점을 바꾸면 다른 각도에서 같은 이동을 본다.
 - 지도에서 출발지와 도착지를 연결하는 점을 누르면 해당 구역의 입구로 이동한다. 자동으로 현재 층의 충돌과 카메라 기준을 바꾼다.
 
-## 확인 결과와 다음 작업
+## 확인 결과
 
-- `npm run build`가 Vite 8.3.8에서 완료됐다. 배포용 HTML과 자산을 Chromium WebGL 2에서 열었다.
-- Chromium에서 다섯 세계 입장·복귀, 자동문, 기관차 옆에서 시작하는 문 탑승, 이동 중 복귀, 지도 열린 상태의 복귀, 등불과 황혼, 감정 파동, 주토피아 변신과 배송, 새로고침 후 상태 복원을 확인했다. ZIP의 `browser-check.jpg`에 해당 플레이 화면을 넣었다.
-- 별도의 장면·입력 검사에서 87개 구역의 양방향 이동 174건과 지도 순간이동 82건, 오브젝트 위치 43곳에서의 탑승 계획, 17번의 실제 탑승 흐름, 세 체형의 상하좌우 이동 방향, 모든 활동의 완료 및 얼음 조각의 상승과 착지를 확인했다.
-- 기존 포털 미리보기, 움직이는 계단, 주요 NPC 지도, 선택지 대화, 라일리 화면과 탑승 시점 전환도 검사했다.
-- 카메라 충돌은 `web/camera-collision.js`, 세계 전환은 `web/portal-travel.js`, 동물 변신은 `web/worlds/animal-player.js`가 담당한다. 영화별 활동과 저장은 `web/worlds/film-missions.js`, `web/worlds/world-save.js`에 있다. `web/worlds/world-effects.js`에서 정점 셰이더로 물결과 감정 파동 높이를 바꾼다.
+- Vite 8.3.8 운영 빌드와 Chromium WebGL 2 실행을 확인했다. 로비 외형의 3D 미리보기와 프리셋 저장·불러오기, 영화별 외형, 손 장착과 사용·낙하, 로비로 돌아온 뒤 새로고침했을 때의 복원을 검사했다.
+- 주토피아 광장의 청록색과 석재색, 야자수와 화단을 확인했다. 아렌델 시장과 야외에서 눈 애니메이션을 확인했다. 눈 입자의 하강과 바람은 `web/worlds/snowfall.js` 정점 셰이더에서 계산한다.
+- 87개 구역의 양방향 이동 174건, 지도 순간이동 82건과 기존 활동 및 열차 탑승의 회귀 검사를 수행했다. 결과 화면은 ZIP 안의 `browser-check.jpg`에 있다.
+- 공통 외형은 `web/worlds/player-avatar.js`와 `avatar-style.js`, 입력과 3D 미리보기는 `wardrobe-panel.js`, 아이템 모델과 행동은 `item-models.js` 및 `player-items.js`에서 구현한다.
 
-다음 개발 단위는 공통 캐릭터 꾸미기, 세계별 외형 프리셋과 저장, 손에 장착하는 소품의 사용이다. 고정 세트와 절차형 캐릭터의 일부는 제작용 모델로 교체해야 한다. 주요 인물의 지역 간 일정과 친밀도, 일반 소품의 집기와 놓기, 직접 조작하는 탈것, 원작과 동일 구도의 비교와 실기기 프레임 측정이 남아 있다.
+현재 캐릭터는 게임 내에서 조립하는 3D 모델이다. 원작과 동일 구도 비교, 영화급 리깅과 정밀 모델, NPC 교대 일정·물건 사용, 직접 조작하는 탈것과 실기기 프레임 측정은 이어서 진행할 수 있다.
 
 ## 과제 제출
 

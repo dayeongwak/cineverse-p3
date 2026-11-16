@@ -152,6 +152,10 @@ function pickup(room,parcel,index,context){
   const open=()=>!state.deliveries.includes(parcel.id)&&state.parcel!==parcel.id;
   s.effects.push(()=>{box.visible=open();});
   objective(room,{...parcel,x,z},'pickup','E · '+parcel.name+' 받기',()=>{
+    if(context.handBusy?.()){
+      context.message('손에 든 소품을 G로 내려놓은 뒤 짐을 받아.');
+      return;
+    }
     if(validParcel(state)){
       context.message('이미 짐을 들었어. 지도에서 '+PARCELS.find(item=>item.id===state.parcel)?.destination+' 배송대로 가.');
       return;

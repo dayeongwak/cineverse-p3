@@ -64,3 +64,23 @@ npm run dev
 | `scene.json`, `assets/` | 로비 플레이어와 강아지 모델, 환경광, 효과음 |
 
 포털은 영화 세계를 WebGLRenderTarget에 그려 거울에 입힌다. 열차와 배는 Catmull–Rom 곡선으로 움직인다. 레인보우 로드는 같은 종류의 곡선에서 띠 모양 메시를 만들고 UV로 도로 색과 빛의 움직임을 계산한다. 통제실 창은 라일리의 카메라에서 렌더링하고, 아렌델의 눈은 정점 셰이더에서 움직인다. 활성 에셋과 출처는 [ASSETS.md](ASSETS.md)에 적었다.
+
+## 4단계 — 세계별 소품 모듈 및 상호작용 반응
+
+- `web/worlds/hogwarts/fixtures.js` — 해리 포터의 소품 데이터
+- `web/worlds/spirited/fixtures.js` — 목욕탕 소품 데이터
+- `web/worlds/inside-out/fixtures.js` — 인사이드 아웃 소품 데이터
+- `web/worlds/mario/fixtures.js` — 슈퍼 마리오 소품 데이터
+- `web/worlds/frozen/fixtures.js` — 겨울왕국 소품 데이터
+- `web/worlds/fixture-catalog.js` — 공통으로 다섯 세계의 소품 등록
+- `web/worlds/fixture-effects.js` — 마법 수정·증기·감정 구슬·마리오 깃발·얼음 결정의 실제 3D 반응
+
+마법 실습실, 보일러실, 감정 본부, 콩 경기장, 얼음 궁전에서는 지정 레버/버튼을 `E`로 작동시키면 그 장소에 맞는 3D 효과가 나타난다. 소품의 켜짐/꺼짐 상태는 기존 저장 공간에 유지된다. 카트 주행 및 미션 데이터는 변경하지 않는다.
+
+```powershell
+npm.cmd run build
+npm.cmd run test:smoke
+npm.cmd run dev
+```
+
+위 스모크 테스트는 소품 설정의 무결성, 실제 3D 메시 생성, 장치 상태와 저장·복원을 검사한다. 전체 브라우저와 GPU 렌더링 검증을 대체하지는 않는다.

@@ -6,14 +6,15 @@
     "start": "node start-game.mjs --open",
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "test:smoke": "node --test tests/*.test.mjs"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/dayeongwak/movie-worlds-p3.git"
   },
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "bugs": {
     "url": "https://github.com/dayeongwak/movie-worlds-p3/issues"
   },

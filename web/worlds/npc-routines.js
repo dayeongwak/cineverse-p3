@@ -106,6 +106,9 @@ function sample(record, time) {
   const progress = (clock % SHIFT_SECONDS) * plan.rate;
   if (shift === 0 || progress >= plan.time) return target;
   const step = plan.steps.find(step => progress < step.end);
+  // 같은 좌표의 일과에는 이동 구간이 없을 수 있다.
+  // 이때 undefined.ride 접근으로 전체 게임이 멈추지 않도록 보호한다.
+  if (!step) return target;
   if (step.ride) {
     return { area: step.area, ride: true, activity: '승강기로 ' + record.layout.byId[step.target].name + ' 이동 중' };
   }

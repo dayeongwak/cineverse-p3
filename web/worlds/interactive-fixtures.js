@@ -1,157 +1,6 @@
-
 import * as THREE from 'three';
-
-// 영화별 직접 조작 가능한 소품 목록
-const FIXTURES = {
-    wizard: [
-        {
-            id: 'kings-locker',
-            area: 'kingsCross',
-            kind: 'cabinet',
-            x: -5.2,
-            z: 5.9,
-            name: '승강장 여행 보관함',
-            color: '#766b70',
-            inside: '여행용 트렁크'
-        },
-        {
-            id: 'library-chest',
-            area: 'library',
-            kind: 'chest',
-            x: 4.6,
-            z: 4.9,
-            name: '마법 도서관의 비밀 상자',
-            color: '#70535e',
-            inside: '오래된 마법 두루마리'
-        },
-        {
-            id: 'charms-lever',
-            area: 'charms',
-            kind: 'lever',
-            x: -4.1,
-            z: 4.1,
-            name: '마법 실습실의 수정 스위치',
-            color: '#b59dd9'
-        }
-    ],
-
-    spirit: [
-        {
-            id: 'tunnel-cabinet',
-            area: 'tunnel',
-            kind: 'cabinet',
-            x: 3.0,
-            z: 4.7,
-            name: '붉은 터널의 나무 보관함',
-            color: '#945e4e',
-            inside: '낡은 손전등'
-        },
-        {
-            id: 'bath-drawer',
-            area: 'baths',
-            kind: 'drawer',
-            x: -4.1,
-            z: 4.7,
-            name: '약탕의 수건 서랍',
-            color: '#ae8565',
-            inside: '깨끗한 수건'
-        },
-        {
-            id: 'boiler-lever',
-            area: 'boiler',
-            kind: 'lever',
-            x: 2.9,
-            z: 2.6,
-            name: '보일러실의 증기 조절 레버',
-            color: '#c17e56'
-        }
-    ],
-
-    emotion: [
-        {
-            id: 'emotion-panel',
-            area: 'headquarters',
-            kind: 'button',
-            x: 2.3,
-            z: 5.4,
-            name: '감정 본부의 반응 버튼',
-            color: '#e7a8ed'
-        },
-        {
-            id: 'memory-cabinet',
-            area: 'longterm',
-            kind: 'cabinet',
-            x: 4.4,
-            z: 4.3,
-            name: '기억 보관함',
-            color: '#9e9cd9',
-            inside: '빛나는 기억'
-        }
-    ],
-
-    mario: [
-        {
-            id: 'mario-question',
-            area: 'mushroom',
-            kind: 'question',
-            x: -4.5,
-            z: 7.0,
-            name: '물음표 블록',
-            color: '#f2c45e'
-        },
-        {
-            id: 'peach-chest',
-            area: 'peachCastle',
-            kind: 'chest',
-            x: 7.2,
-            z: 5.6,
-            name: '피치 성의 보물 상자',
-            color: '#e2a7ba',
-            inside: '왕국의 별 문장'
-        },
-        {
-            id: 'jungle-lever',
-            area: 'jungle',
-            kind: 'lever',
-            x: -3.4,
-            z: 5.3,
-            name: '콩 경기장의 장치 레버',
-            color: '#79c48b'
-        }
-    ],
-
-    frozen: [
-        {
-            id: 'arendelle-chest',
-            area: 'market',
-            kind: 'chest',
-            x: 4.5,
-            z: 6.5,
-            name: '아렌델의 나무 보물 상자',
-            color: '#8c6a5b',
-            inside: '겨울 장갑'
-        },
-        {
-            id: 'royal-cabinet',
-            area: 'foyer',
-            kind: 'cabinet',
-            x: 4.3,
-            z: 3.3,
-            name: '왕궁의 장식장',
-            color: '#a8b3d2',
-            inside: '아렌델의 왕실 문장'
-        },
-        {
-            id: 'ice-switch',
-            area: 'iceHall',
-            kind: 'lever',
-            x: 3.7,
-            z: 5.6,
-            name: '얼음 궁전의 결정 스위치',
-            color: '#9ddfeb'
-        }
-    ]
-};
+import { FIXTURES } from './fixture-catalog.js';
+import { installFixtureEffects } from './fixture-effects.js';
 
 function buildFixture(
     room,
@@ -558,6 +407,9 @@ function buildFixture(
     }
 
     pose();
+
+    // 장치를 조작하면 원작 세계에 어울리는 3D 효과가 반응한다.
+    installFixtureEffects(room, spec, root, () => amount);
 
     const lampMaterial = light?.material;
 

@@ -541,8 +541,8 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
 
     poster('MAGIC', '#67568d', -23.62, -7, true);
     poster('EMOTIONS', '#995b7c', -23.62, 2, true);
-    poster('ANIMAL CITY', '#4a8277', 23.62, -7, false);
-    poster('FOOD STORM', '#9b7850', 23.62, 2, false);
+    poster('SUPER MARIO', '#c55a51', 23.62, -7, false);
+    poster('FROZEN', '#80aeca', 23.62, 2, false);
 
     // ============================================================
     // 입구 자동문: 플레이어 접근 감지

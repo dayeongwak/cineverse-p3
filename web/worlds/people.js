@@ -5,6 +5,7 @@ import { luggage, suitcase } from './journey-props.js';
 import { makeMarioCharacter } from './mario-people.js';
 import { polishNpcModel } from './npc-surface-polish.js';
 import { addHeroCharacterArt } from './hero-character-art.js';
+import { addHeroSilhouette } from './hero-silhouettes.js';
 
 const INK = '#282230';
 const WALK_DIST = 2.25;
@@ -236,6 +237,7 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
   addCharacterDetails(s, id, { figure, torso, head, shoulders, width, skin });
   // Per-film recognizable silhouettes and authored physical costume details.
   addHeroCharacterArt(id, { figure, torso, head });
+  addHeroSilhouette(id, { figure, torso, head });
 
   const hand = shoulders[1] || torso;
   const handSocket = joint(hand,.017,shoulders.length ? -.51:.19,.118);

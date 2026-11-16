@@ -12,7 +12,7 @@ export default defineConfig({
         outDir: 'dist',
         emptyOutDir: true,
         rolldownOptions: {
-            input: [resolve(ROOT, 'index.html'), resolve(ROOT, 'web/index.html')],
+            input: [resolve(ROOT, 'index.html'), resolve(ROOT, 'web/index.html'), resolve(ROOT, 'character-studio.html')],
         },
     },
 

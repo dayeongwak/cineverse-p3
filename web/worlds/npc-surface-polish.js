@@ -3,11 +3,12 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // Optional non-destructive material/geometry pass. Does not replace face rigs,
 // pose animation or per-film clothing; improves highlights and sharp box edges.
+// Important: authored MeshPhysicalMaterial (silk/ice/gems) must NOT be overwritten.
 const rounded = new RoundedBoxGeometry(1, 1, 1, 2, .085);
 const cache = new Map();
 
 function materialFor(old) {
-  if (!old?.isMeshStandardMaterial || old.transparent || old.map) return old;
+  if (!old?.isMeshStandardMaterial || old.isMeshPhysicalMaterial || old.transparent || old.map) return old;
   const key = old.uuid;
   if (cache.has(key)) return cache.get(key);
   const col = old.color;

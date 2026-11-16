@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>스크린 너머의 세계들</title>
+  <link rel="stylesheet" href="./web/world-ui.css">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #161a23; font-family: system-ui, sans-serif; }
+    canvas { display: block; }
+    #hud { position: fixed; bottom: 12px; left: 12px; max-width: 435px; padding: 8px 12px; border-radius: 8px;
+           background: rgba(20, 30, 40, .55); color: #fff; font-size: 13px; line-height: 1.5; pointer-events: none; }
+    #startup { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center;
+               padding: 1.5rem; text-align: center; background: #161a23; color: #fff; }
+    #startup[hidden] { display: none; }
+    #startup-error { color: #ffb1a2; }
+  </style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head>
+<body>
+  <div id="hud">
+    <strong>스크린 너머의 세계들</strong><br>
+    ↑↓ 전진·후진 / ←→ 방향과 시선 회전<br>
+    WASD 이동 · Shift 달리기<br>
+    마우스 드래그 회전 · 휠 확대/축소<br>
+    E 상호작용 · Tab 지도 · J 활동 · R 영화관<br>
+    I 소품 · F 사용 · G 내려놓기 · V 기분<br>P 펫 선택·이름 · H 펫 탐색
+    <span id="fps"></span>
+  </div>
+  <div id="startup">
+    <p id="startup-message" role="status">영화관 불러오는 중…</p>
+    <p id="startup-error" role="alert" hidden></p>
+  </div>
+  <script>
+    function showStartupError(message) {
+      const startup = document.getElementById('startup');
+      if (startup.hidden) return;
+      const notice = document.getElementById('startup-error');
+      document.getElementById('startup-message').hidden = true;
+      notice.textContent = '실행 오류 · ' + message;
+      notice.hidden = false;
+    }
+    if (location.protocol === 'file:') {
+      showStartupError('START-MOVIE-WORLDS.cmd를 실행해 영화관을 열어 주세요.');
+    } else {
+      addEventListener('error', event => showStartupError(event.message));
+      addEventListener('unhandledrejection', event => showStartupError(event.reason?.message ?? event.reason));
+    }
+  </script>
+  <script type="module">
+    if (location.protocol !== 'file:') {
+      import('./web/main.js').catch(error => showStartupError(error.message));
+    }
+  </script>
+</body>
+</html>

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { contactShade, emblem, mushroomCrown } from './mario-props.js';
 import { addHeroCharacterArt } from './hero-character-art.js';
+import { addHeroSilhouette } from './hero-silhouettes.js';
 
 const glove='#fff3db';
 const gold='#f5c452';
@@ -196,6 +197,7 @@ export function makeMarioCharacter(s,id,height,style){
   }
   // Film-specific fine costume details (without disturbing original joints).
   addHeroCharacterArt(id, { figure: body, torso, head });
+  addHeroSilhouette(id, { figure: body, torso, head });
   const tool=joint(handSocket,0,0,0);
   box('#edca92',0,.033,.033,.18,.025,.23,tool);
   box('#98633c',.032,.057,.082,.034,.018,.13,tool);

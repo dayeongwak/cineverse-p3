@@ -37,11 +37,11 @@ function station(ctx) {
     s.solid(x,-5.39,4.1,2.60,2.1);
     s.label(x<0?'철도 안내':'구역별 대중교통',x,2.68,-5.34,3.36,'#dceae0');
     for(const z of [3.4,8.2]) {
-      s.wall('#869781',x,.48,z,3.22,.93,.74);
+      s.wall('#4ca596',x,.48,z,3.22,.93,.74);
       s.box('#a0aa93',x,.982,z,3.21,.18,.28);
     }
   }
-  paving(ctx,0,1.47,6.4,19.41,'#c8beaa');
+  paving(ctx,0,1.47,6.4,19.41,'#e4c49c');
   const track=ctx.area.gates.find(g=>g.target==='farm');
   propMarker(ctx,'유리 천장과 중앙 홀',0,-9.40);
   propMarker(ctx,'동물 크기별 승차구',track.x,track.z);
@@ -49,30 +49,30 @@ function station(ctx) {
 
 function plaza(ctx) {
   const {s}=ctx;
-  paving(ctx,0,0,7.00,ctx.area.depth,'#b4b9ad');
-  paving(ctx,0,0,ctx.area.width,6.50,'#adb1a9');
-  s.column('#c0bda8',0,.38,0,3.89,.76);
-  s.column('#8bb9ba',0,.80,0,3.56,.09);
-  s.column('#a2afa5',0,1.69,0,.68,2.12);
-  s.ball('#a2afa5',0,2.68,0,1.06,.39,1.06);
+  paving(ctx,0,0,7.00,ctx.area.depth,'#d5b68d');
+  paving(ctx,0,0,ctx.area.width,6.50,'#d9c6a6');
+  s.column('#d5ba92',0,.38,0,3.89,.76);
+  s.column('#28a9ca',0,.80,0,3.56,.09);
+  s.column('#538a92',0,1.69,0,.68,2.12);
+  s.ball('#538a92',0,2.68,0,1.06,.39,1.06);
   s.solid(0,0,7.21,7.25,2.25);
   s.particles({color:'#d6f1e8',count:31,size:.09,opacity:.66,origin:[0,.8,0],span:[4.48,2.45,4.48],speed:.51});
-  for(const side of [-1,1])for(const z of [-8.35,7.3])tree(ctx,side*7.6,z,2.0);
-  const zpd=facade(ctx,'zpd',{width:12.4,height:7.7,levels:2,color:'#929e99',roof:'#647f83'});
+  for(const side of [-1,1])for(const z of [-8.35,7.3])s.solid(side*7.6,z,.59,.59,2.1);
+  const zpd=facade(ctx,'zpd',{width:12.4,height:7.7,levels:2,color:'#a7c4bc',roof:'#357f8b'});
   s.box('#abbbb0',0,6.10,.31,2.58,1.76,.15,zpd);
   const angle=ctx.area.gates.find(g=>g.target==='zpd');
   s.label('ZPD',angle.x-angle.dx*.64,5.8,angle.z-angle.dz*.64,1.85,'#e8dab1');
-  facade(ctx,'cityhall',{width:12.4,height:7.7,color:'#aba695',roof:'#827f73'});
-  facade(ctx,'cafe',{width:8.15,height:5.5,levels:1,color:'#bd9f8c',roof:'#86767d'});
+  facade(ctx,'cityhall',{width:12.4,height:7.7,color:'#e1b88b',roof:'#827f73'});
+  facade(ctx,'cafe',{width:8.15,height:5.5,levels:1,color:'#d38d71',roof:'#86767d'});
   propMarker(ctx,'사바나 센트럴 분수',0,0);
 }
 
 function reception(ctx) {
   const {s}=ctx;
-  const counter=s.column('#7d8f8c',0,.612,-1.75,3.24,1.225);
+  const counter=s.column('#3e838d',0,.612,-1.75,3.24,1.225);
   counter.name='ZPD 원형 접수대';
-  s.column('#a8ab9d',0,1.225,-1.75,3.38,.14);
-  s.column('#637b80',0,.41,-1.75,3.28,.155);
+  s.column('#d6b781',0,1.225,-1.75,3.38,.14);
+  s.column('#285e75',0,.41,-1.75,3.28,.155);
   s.solid(0,-1.75,5.8,5.8,1.3);
   s.label('ZPD · 접수',0,2.1,-1.75,3.8,'#d9e9de');
   for(const x of [-1.4,1.3,2.15])s.box('#d3c1a9',x,1.35,-1.20,.44,.043,.30);
@@ -148,10 +148,10 @@ function cafe(ctx) {
 
 function rodentia(ctx) {
   const {s,area}=ctx;
-  paving(ctx,0,0,5.34,area.depth,'#b9a098');
+  paving(ctx,0,0,5.34,area.depth,'#d3a59a');
   for(let i=0;i<7;i++)for(const side of [-1,1]) {
     const x=side*(4.58+(i%2)*.2),z=-9.9+i*3.24;
-    house(ctx,x,z,1.88,1.62,1.46+.26*(i%3),{wall:['#c69b8d','#a4aabe','#d5bb98','#98ada4'][i%4],roof:'#7e7277'});
+    house(ctx,x,z,1.88,1.62,1.46+.26*(i%3),{wall:['#de8c7a','#8ca9d4','#f5c382','#78b9a1'][i%4],roof:'#914f64'});
     s.solid(side*7.85,z,5.18,1.80,1.45);
     for(const a of [-.87,0,.87])s.box('#9d918a',side*7.80,.18,z+a,5.14,.36,.082);
     const door=s.box('#80adb1',x,.57,z+.847,.45,.75,.063);
@@ -166,7 +166,7 @@ function rodentia(ctx) {
 function dmv(ctx) {
   const {s}=ctx;
   s.wall('#839890',0,.61,-3.40,12.58,1.22,1.46);
-  s.box('#c3cbb4',0,1.25,-3.40,12.75,.13,1.55);
+  s.box('#c5ddce',0,1.25,-3.40,12.75,.13,1.55);
   for(let i=0;i<5;i++){
     const x=-4.91+i*2.45;
     s.box('#c2ccbc',x,1.91,-3.48,.063,1.18,1.38);
@@ -182,7 +182,7 @@ function dmv(ctx) {
 
 function farm(ctx) {
   const {s}=ctx;
-  paving(ctx,0,0,5.00,22,'#b6a77f');
+  paving(ctx,0,0,5.00,22,'#d7b87e');
   house(ctx,-8.32,-4.61,6.82,4.12,4.6,{wall:'#a56f5b',roof:'#786d64',texture:'wood'});
   house(ctx,7.89,-5.26,5.62,4.12,4.4,{wall:'#ac9681',roof:'#876e66'});
   for(const side of [-1,1])for(const z of [2.86,5.40,7.94]) {
@@ -202,7 +202,7 @@ function snowDistrict(ctx) {
   const {s}=ctx;
   paving(ctx,0,0,5.5,26,'#c6d5de');
   for(const side of [-1,1])for(const [i,z] of [-8.7,1.4,8.25].entries()){
-    house(ctx,side*9.7,z,5,4.26,4.94+i*.56,{wall:'#a7bfca',roof:'#778e9c'});
+    house(ctx,side*9.7,z,5,4.26,4.94+i*.56,{wall:'#a5cfe7',roof:'#637bb0'});
     tree(ctx,side*5.35,z,1.62,true);
   }
   s.particles({color:'#eef6f8',count:136,size:.083,opacity:.8,origin:[0,.22,0],span:[32,9,25],speed:.12});

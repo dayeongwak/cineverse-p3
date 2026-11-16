@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createStage } from './stage.js';
+import { createSnowfall } from './snowfall.js';
 import { rideLighting } from './film-lighting.js';
 import { makeLandscape } from './journey-landscapes.js';
 import { makeVehicle } from './journey-vehicles.js';
@@ -116,6 +117,7 @@ export function createJourney(definition,source,destination){
   const curve=makeCurve(kind,spec.far);
   const track=makeLandscape(s,kind,curve,branch||source,destination==='terminal'?'terminal':branch||destination);
   const vehicle=makeVehicle(s,kind);
+  const snow=kind==='sleigh'||kind==='fjord'?createSnowfall(group,27,32):null;
   const boat=kind==='wizardBoat'||kind==='fjord';
   const type=boat?'boat':kind==='sleigh'||kind==='gondola'?kind:'train';
   const lamp=new THREE.DirectionalLight(boat?'#bdc9ef':'#ffecd6',boat?.58:1.06);
@@ -161,6 +163,10 @@ export function createJourney(definition,source,destination){
     const yaw=Math.atan2(-tangent.x,-tangent.z);
     const amount=Math.min(1,speed*.16);
     vehicle.root.position.copy(p);
+    if(snow){
+      snow.points.position.copy(p);
+      snow.update(clock);
+    }
     vehicle.root.position.y+=boat?Math.sin(clock*1.83)*.058:Math.sin(clock*(4.65+amount))*amount*.031;
     vehicle.root.rotation.set(boat?Math.sin(clock*1.7)*.025:0,yaw,Math.sin(clock*(boat?1.83:4.52))*(boat?.028:.012)*amount);
     for(const {node,radius} of vehicle.wheelNodes)node.rotation.x-=speed*dt/radius;

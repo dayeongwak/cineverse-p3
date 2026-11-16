@@ -171,10 +171,6 @@ function docks(ctx) {
   propMarker(ctx,'성 전용 선착장',0,0);
 }
 
-function snowfall(ctx,count=108) {
-  ctx.s.particles({color:'#eff7fc',count,size:.082,opacity:.73,
-    origin:[0,.13,0],span:[ctx.area.width,8.3,ctx.area.depth],speed:.093});
-}
 
 function snowForest(ctx) {
   const {s,area}=ctx;
@@ -185,7 +181,6 @@ function snowForest(ctx) {
     tree(ctx,x,z,1.42+(i%4)*.36,true);
     s.ball('#c1d6de',side*(3.92+i%3),.19,z-.85,1.42,.27,.98);
   }
-  snowfall(ctx);
   propMarker(ctx,'눈 덮인 숲길',0,-2.4);
 }
 
@@ -197,7 +192,6 @@ function tradingPost(ctx) {
   for(const x of [-8.06,8.06])tree(ctx,x,0,2.19,true);
   pole(ctx,-2.26,2.92,3.02,'#edbf8d');
   s.label('WANDERING OAKEN’S',0,4.73,-9.36,4.27,'#ffe5bb');
-  snowfall(ctx,76);
 }
 
 function shop(ctx) {
@@ -229,7 +223,6 @@ function iceField(ctx) {
   const sledge=s.wall('#8d6d68',-3.83,.24,5.24,1.35,.45,3.36);
   sledge.name='얼음 운반 썰매';
   for(const side of [-1,1])s.box('#675b64',-3.83+side*.66,.085,5.24,.103,.104,3.75);
-  snowfall(ctx);
   propMarker(ctx,'얼음 채집 자국',7.5,0);
 }
 
@@ -243,7 +236,6 @@ function trollValley(ctx) {
     s.solid(x,z,1.62+i%4*.27,1.69,1.73);
   }
   paving(ctx,0,.49,4.9,22,'#b6c2bb');
-  snowfall(ctx,65);
   propMarker(ctx,'트롤 바위 원',0,-2.15);
 }
 
@@ -278,7 +270,6 @@ function northMountain(ctx) {
     shard.material=iceMaterial(i%2?'#c6d5ee':'#9ecbe4');
     shard.castShadow=false;
   }
-  snowfall(ctx,150);
   propMarker(ctx,'얼음궁전 정문',0,-13.27);
 }
 
@@ -380,7 +371,6 @@ function ravine(ctx) {
   s.ball('#b3c9d7',-3.94,.59,2.06,1.06,.63,.83);
   s.ball('#c1d8e4',-4.11,1.52,2.04,.91,.67,.77);
   s.ball('#adcadb',-4.1,2.42,2.03,.63,.55,.51);
-  snowfall(ctx);
 }
 
 export const frozenLayout=layout('market',[

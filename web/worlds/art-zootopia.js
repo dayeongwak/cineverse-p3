@@ -5,9 +5,9 @@ import { finishMaterial } from './film-surfaces.js';
 const antGold='#c6a875';
 const green='#6e9386';
 const palettes={
-  city:['#93b1b8','#a7bab9','#8ca9af','#bebcad','#9db6bc'],
-  snow:['#adbfcd','#9cacc2','#c5d2d7','#8ea7c0','#afbed4'],
-  oasis:['#c4a584','#b68d76','#e0c59b','#d2b38d','#ba977d'],
+  city:['#3496a9','#85b7be','#e5ae71','#59b9af','#c06c60'],
+  snow:['#95c6eb','#8298c6','#ece6f9','#6da7be','#a6c1ef'],
+  oasis:['#d9985e','#c3794f','#efc281','#f2ac74','#56a5a2'],
 };
 
 function skyline({s,area},kind='city'){
@@ -34,6 +34,47 @@ function skyline({s,area},kind='city'){
   s.repeatBoxes(kind==='oasis'?'#dfccaa':'#c7d7d7',[.63,.17,.036],fences,true);
 }
 
+function palm(s,x,z) {
+  const trunk=s.mesh(new THREE.CylinderGeometry(.09,.20,3.18,10),s.paint('#aa7857'),x,1.58,z,1,1,1);
+  trunk.rotation.z=.10;
+  for(let i=0;i<4;i++)s.column('#b68762',x-.023*i,.61+i*.60,z,.16-i*.018,.026);
+  for(let index=0;index<9;index++){
+    const turn=index*Math.PI*2/9;
+    const dx=Math.sin(turn),dz=Math.cos(turn);
+    const tip=s.ball(index%2?'#3ea17a':'#6ab280',x-.16+dx*.61,3.16+index%3*.073,z+dz*.61,.205,.116,.83);
+    tip.rotation.order='YXZ';
+    tip.rotation.y=turn;
+    tip.rotation.x=-.27-index%3*.08;
+  }
+}
+
+function plaza(ctx) {
+  skyline(ctx);
+  const {s}=ctx;
+  const blossoms=['#db717e','#efab62','#ae81bc','#efca6a'];
+  for(const side of [-1,1]){
+    for(const z of [-8.35,7.3])palm(s,side*7.6,z);
+    for(const z of [-4.36,4.45]){
+      const x=side*5.99;
+      s.box('#cc9874',x,.15,z,2.34,.30,.86);
+      s.box('#557d58',x,.29,z,2.14,.052,.69);
+      for(let i=0;i<16;i++){
+        const px=x+(i%8-3.5)*.275,pz=z+(Math.floor(i/8)-.5)*.347;
+        const y=.37+(i%3)*.022;
+        s.ball(i%2?'#4b9d70':'#65a670',px,y-.025,pz,.135,.12,.13);
+        s.ball(blossoms[(i+(side>0?1:0))%4],px,y+.117,pz,.089,.056,.084);
+      }
+    }
+  }
+  const beamPaint=s.paint('#dcab68');
+  const metals=s.paint('#5d9093');
+  for(const x of [-10.3,10.3]){
+    s.mesh(new THREE.CylinderGeometry(.047,.089,2.78,8),metals,x,1.40,1.25,1,1,1);
+    s.mesh(new THREE.CylinderGeometry(.12,.20,.20,9),beamPaint,x,2.8,1.25,1,1,1);
+    s.glow('#ffe0a3',x,2.94,1.25,.174);
+  }
+}
+
 function terminal({s,area}){
   const span=area.width*.395;
   for(const side of [-1,1]){
@@ -48,7 +89,7 @@ function terminal({s,area}){
       const width=1.7+i%2*.2;
       const panel=s.box('#a5cbd1',side*(2.1+i*.7),10.83-(i*.19),z,width,.030,2.98);
       panel.material=new THREE.MeshPhysicalMaterial({
-        color:['#adcdd1','#c0d5cb','#bdd3da'][i%3],roughness:.22,metalness:.04,clearcoat:.50,
+        color:['#50bccc','#b2dfc5','#75c7e4'][i%3],roughness:.22,metalness:.04,clearcoat:.50,
         emissive:'#8eb0b8',emissiveIntensity:.24,
       });
       panel.rotation.z=side*-.32;
@@ -61,7 +102,7 @@ function terminal({s,area}){
   }
   s.label('SAVANNA CENTRAL',0,3.06,-12.55,6.42,'#f4e5be');
   s.cylinderLight(-5.76,5.94,-4.64,'#f2d7a9',37,16);
-  s.cylinderLight(4.69,5.44,6.02,'#b7d6e1',32,14);
+  s.cylinderLight(4.69,5.44,6.02,'#8adbf8',25,14);
 }
 
 function badge(s,x,y,z){
@@ -183,5 +224,5 @@ function tundra(ctx){
 }
 
 export const animalArt={
-  terminal,plaza:skyline,zpd:police,rodentia:littleCity,desert,rainforest,tundra,
+  terminal,plaza,zpd:police,rodentia:littleCity,desert,rainforest,tundra,
 };

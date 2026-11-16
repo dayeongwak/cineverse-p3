@@ -1,4 +1,6 @@
+
 import { getConversation } from './conversations.js';
+import { giftOptionFor, receiveNpcGift } from './npc-gifts.js';
 
 export function createConversationPanel() {
   const card = document.createElement('section');
@@ -66,13 +68,25 @@ export function createConversationPanel() {
     name.textContent = actor.name + ' · ' + actor.role;
     card.hidden = false;
     const goodbye = ['다음에 또 얘기해', close];
-    const reopen = () => show(greeting, options);
+    const reopen = () => show(greeting, options.filter(([label]) => !(label.startsWith('선물 받기') || label.startsWith('구매하기')) || giftOptionFor(actor)));
     const options = topics.map(([ask, reply, follow, second]) => [
       ask, () => show(reply, [
         [follow, () => show(second, [['다른 얘기를 할래', reopen], goodbye], follow)],
         ['다른 얘기를 할래', reopen], goodbye,
       ], ask),
     ]);
+    // An actual 3D item is transferred into the player's world inventory.
+    // Gifts are offered only once and never copied into another film world.
+    const gift = giftOptionFor(actor);
+    if (gift) {
+      options.unshift([
+        gift.costCoins ? `구매하기 · ${gift.name} (별 코인 ${gift.costCoins}개)` : `선물 받기 · ${gift.name}`,
+        () => {
+          const result = receiveNpcGift(actor);
+          show(result.message, [['고마워! 다른 얘기도 할래', reopen], goodbye], '선물 교환');
+        },
+      ]);
+    }
     options.push(goodbye);
     reopen();
   }
@@ -80,7 +94,7 @@ export function createConversationPanel() {
   function handleKey(event) {
     if (!onClose) return false;
     const { code } = event;
-    const number = /^(?:Digit|Numpad)([123])$/.exec(code);
+    const number = /^(?:Digit|Numpad)([1-9])$/.exec(code);
     if (number) {
       if (!event.repeat) pick(Number(number[1]) - 1);
       return true;

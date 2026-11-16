@@ -1,6 +1,7 @@
-import { spawn } from 'node:child_process';
+
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { access, readFile } from 'node:fs/promises';
+import { access, readFile, readdir, stat, unlink } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,11 +18,51 @@ const mime = {
   '.glb': 'model/gltf-binary',
 };
 
+// ZIP의 dist는 이전 빌드일 수 있다. 소스가 더 최신이면 시작 전에 자동 빌드한다.
+// 게임을 실행했는데 이전 화면이 나오는 문제를 방지한다.
+const project = fileURLToPath(new URL('./', import.meta.url));
+const sourceRoots = [resolve(project, 'web'), resolve(project, 'index.html'), resolve(project, 'vite.config.mjs')];
+
+async function latestSourceTime(path) {
+  const info = await stat(path);
+  if (!info.isDirectory()) return info.mtimeMs;
+  const children = await readdir(path, { withFileTypes: true });
+  let mostRecent = 0;
+  for (const child of children) {
+    if (!child.isDirectory() && !child.name.endsWith('.js') && !child.name.endsWith('.css') && !child.name.endsWith('.html')) continue;
+    mostRecent = Math.max(mostRecent, await latestSourceTime(resolve(path, child.name)));
+  }
+  return mostRecent;
+}
+
+let buildTime = 0;
+try { buildTime = (await stat(resolve(build, 'index.html'))).mtimeMs; }
+catch { /* 빌드가 처음인 경우 */ }
+
+const sourceTime = Math.max(...await Promise.all(sourceRoots.map(latestSourceTime)));
+const rebuildFlag = resolve(project, '.rebuild-required');
+let rebuildRequested = false;
+try { await access(rebuildFlag); rebuildRequested = true; }
+catch { /* Already built this update */ }
+if (rebuildRequested || sourceTime > buildTime + 1000 || !buildTime) {
+  console.log('소스 코드 변경을 감지했어. 최신 게임을 빌드하고 실행할게.');
+  const command = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const result = spawnSync(command, ['run', 'build'], {
+    cwd: project, stdio: 'inherit', shell: process.platform === 'win32',
+  });
+  if (result.error || result.status !== 0) {
+    console.error('게임 빌드에 실패했어. 터미널에서 npm ci 후 npm run build를 실행해 줘.');
+    process.exit(1);
+  }
+  if (rebuildRequested) {
+    try { await unlink(rebuildFlag); } catch { /* No write access: build again next launch */ }
+  }
+}
+
 try {
   await access(resolve(build, 'index.html'));
 } catch {
-  console.error('게임 파일이 없어요. ZIP 전체를 압축 해제한 뒤 실행해 주세요.');
-  console.error('소스만 내려받았다면 npm ci와 npm run build를 먼저 실행해 주세요.');
+  console.error('게임 빌드가 없어. npm ci, npm run build를 실행해 줘.');
   process.exit(1);
 }
 

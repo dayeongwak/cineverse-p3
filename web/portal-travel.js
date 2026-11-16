@@ -1,3 +1,4 @@
+
 import { createBroomFlight } from './worlds/broom-flight.js';
 import * as THREE from 'three';
 import {
@@ -23,6 +24,7 @@ import {
 import { createMissionPanel } from './worlds/mission-panel.js';
 import { createPortalVortex } from './portal-vortex.js';
 import { createLocation } from './worlds/architecture.js';
+import { installInteractiveFixtures } from './worlds/interactive-fixtures.js';
 import { applyFilmLighting } from './worlds/film-lighting.js';
 import { createConversationPanel } from './worlds/conversation-panel.js';
 import { gateAt } from './worlds/layout-model.js';
@@ -98,6 +100,7 @@ function getRoom(world, id) {
   }
 
   installFilmMissions(room, world.id, world.missions);
+  installInteractiveFixtures(room, world.id, world.missions.progress, world.missions.message, world.missions.focusFixture);
 
   const spot = WARDROBE_SPOTS[world.id];
 
@@ -242,6 +245,7 @@ export function createPortalTravel({
 
   lobby.userData.player = player;
 
+  let fixtureFocus = null;
   const progress = createWorldSave();
   const lobbyColliders = colliders.slice();
   const lobbySky = scene.background;
@@ -261,6 +265,13 @@ export function createPortalTravel({
     progress,
 
     message: text => missionPanel.message(text),
+    focusFixture(root) {
+      if (!root || !active) return;
+      const focus = root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1.05, 0));
+      fixtureFocus = { focus, elapsed: 0, duration: 1.05 };
+      player.lookAt = focus;
+      avatar?.action('reach');
+    },
 
     commit(text) {
       progress.save();
@@ -293,7 +304,8 @@ export function createPortalTravel({
       !climb &&
       !dialogue.openNow &&
       !wardrobe.openNow &&
-      !items.busy,
+      !items.busy &&
+      !fixtureFocus,
     teleportTo
   );
 
@@ -612,6 +624,8 @@ export function createPortalTravel({
       return false;
     }
 
+    fixtureFocus = null;
+    avatar?.action(null);
     vortex.cancel(player);
     dialogue.close();
     wardrobe.close();
@@ -1385,6 +1399,8 @@ export function createPortalTravel({
       return true;
     }
 
+    if (fixtureFocus) return true;
+
     if (wardrobe.openNow) {
       if (event.code === 'Escape') {
         wardrobe.close();
@@ -1588,6 +1604,13 @@ export function createPortalTravel({
 
     timeOfLastUpdate = time;
 
+    if (fixtureFocus) {
+      fixtureFocus.elapsed += dt;
+      if (fixtureFocus.elapsed >= fixtureFocus.duration) {
+        fixtureFocus = null;
+        avatar?.action(null);
+      }
+    }
     missionPanel.update(dt);
 
     if (!ride) {
@@ -1902,6 +1925,19 @@ export function createPortalTravel({
     }
 
     items.cameraPose(camera, adjustCamera);
+    if (fixtureFocus) {
+      const { elapsed, duration, focus } = fixtureFocus;
+      const fadeIn = THREE.MathUtils.smoothstep(elapsed, 0, .22);
+      const fadeOut = 1 - THREE.MathUtils.smoothstep(elapsed, duration - .33, duration);
+      const blend = fadeIn * fadeOut * .68;
+      const normal = player.pos.clone().add(new THREE.Vector3(0, player.cameraHeight, 0));
+      const direction = camera.position.clone().sub(focus).normalize();
+      const shot = focus.clone().addScaledVector(direction, 2.65);
+      shot.y = Math.max(focus.y + 1.03, shot.y);
+      adjustCamera(shot, focus);
+      camera.position.lerp(shot, blend);
+      camera.lookAt(normal.lerp(focus, blend));
+    }
     vortex.poseCamera(camera);
   }
 
@@ -1926,7 +1962,8 @@ export function createPortalTravel({
         dialogue.openNow ||
         map.openNow ||
         wardrobe.openNow ||
-        items.busy
+        items.busy ||
+        !!fixtureFocus
       );
     },
 

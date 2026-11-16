@@ -88,8 +88,8 @@ export class Player {
     for (const f of this.onThrow) f(this);
   }
 
-  update(dt, move, sprint) {
-    let speed = 0;
+  update(dt, move, sprint, guidedWalk = false) {
+    let speed = guidedWalk ? Player.WALK : 0;
     if (move.lengthSq() > 1e-12) {
       speed = sprint ? Player.SPRINT : Player.WALK;
       const bx = this.obj.position.x, bz = this.obj.position.z;

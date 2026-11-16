@@ -127,8 +127,8 @@ export function rayAABB(ray, box) {
   return hit ? hit.distanceTo(ray.origin) : null;
 }
 
-export function rayGround(ray) {
+export function rayGround(ray, height = 0) {
   if (Math.abs(ray.direction.y) < 1e-9) return null;
-  const t = -ray.origin.y / ray.direction.y;
+  const t = (height - ray.origin.y) / ray.direction.y;
   return t > 0 ? t : null;
 }

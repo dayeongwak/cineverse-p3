@@ -1,0 +1,265 @@
+.world-dialogue, .world-places {
+  box-sizing: border-box;
+  color: #fff2da;
+  background: linear-gradient(150deg, #242531, #1a1b22 75%);
+  border: 1px solid #d1b98690;
+  box-shadow: 0 12px 35px #11131c86;
+  border-radius: 16px;
+  font-family: system-ui, "Malgun Gothic", sans-serif;
+  position: fixed;
+  z-index: 30;
+}
+.world-dialogue[hidden], .world-places[hidden], .world-dialogue-choice[hidden] { display: none; }
+.world-dialogue {
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  width: min(490px, calc(100vw - 32px));
+  padding: 14px 16px 12px;
+}
+#world-dialogue-speaker { color: #ffe1a2; font-size: 13px; font-weight: 750; }
+.world-dialogue p { font-size: 15px; line-height: 1.56; margin: 6px 0 12px; }
+.world-dialogue-choice {
+  margin-top: 8px;
+  color: #ddc89c;
+  font-size: 12px;
+  border-left: 2px solid #b5a47b;
+  padding-left: 7px;
+}
+.world-dialogue-buttons { display: grid; gap: 5px; }
+.world-dialogue-buttons button {
+  display: flex; gap: 9px; align-items: center; width: 100%;
+  border: 1px solid #ffffff27; background: #ffffff0a; color: #fdf4e3;
+  padding: 6px 9px; border-radius: 7px; text-align: left; cursor: pointer;
+  font: 500 13px/1.34 system-ui, "Malgun Gothic", sans-serif;
+}
+.world-dialogue-buttons button:hover, .world-dialogue-buttons button:focus-visible {
+  background: #dbb97624; border-color: #dbb976; outline: none;
+}
+.world-dialogue-buttons kbd {
+  min-width: 17px; text-align: center; font-family: inherit;
+  border: 1px solid #d5bc8d45; border-radius: 4px; color: #e9d4aa;
+}
+.world-places {
+  right: 16px;
+  top: 16px;
+  width: min(260px, calc(100vw - 32px));
+  padding: 11px 12px;
+  pointer-events: auto;
+  max-height: min(68vh, 520px);
+  overflow-y: auto;
+}
+.world-places h2 { margin: 0 0 7px; font-size: 14px; color: #ffe1a2; }
+.world-places ul { margin: 0; padding: 0; list-style: none; }
+.world-places li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 12px; }
+.world-places li span:last-child { color: #d9c498; white-space: nowrap; }
+@media (max-width: 600px) {
+  .world-dialogue { bottom: 65px; }
+  .world-dialogue p { font-size: 13px; }
+}
+
+.world-map-compact[hidden], .world-map-backdrop[hidden] { display: none; }
+.world-map-compact {
+  --map-accent: #ecd4a4;
+  position: fixed;
+  z-index: 25;
+  right: max(14px, env(safe-area-inset-right));
+  top: max(14px, env(safe-area-inset-top));
+  display: grid;
+  gap: 5px;
+  justify-items: stretch;
+  width: min(186px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 6px 7px;
+  border: 1px solid var(--map-accent);
+  border-radius: 11px;
+  background: #20242eed;
+  color: #fff2df;
+  cursor: zoom-in;
+  text-align: left;
+  box-shadow: 0 6px 20px #0a0e1566;
+  font: 650 12px/1.35 system-ui, "Malgun Gothic", sans-serif;
+}
+.world-map-location { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.world-map-compact canvas { display: block; width: 100%; border-radius: 5px; }
+.world-map-compact:hover, .world-map-compact:focus-visible, .world-map-close:focus-visible {
+  outline: 2px solid #fff0ce;
+  outline-offset: 2px;
+}
+
+.world-map-backdrop {
+  position: fixed;
+  z-index: 42;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(10px, 3vw, 29px);
+  box-sizing: border-box;
+  background: #111523ad;
+}
+.world-map-dialog {
+  width: min(1130px, 100%);
+  max-height: 90vh;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  color: #f2eddf;
+  background: #222631;
+  border: 1px solid #8e919d;
+  border-radius: 16px;
+  box-shadow: 0 17px 50px #080c189e;
+  font: 500 14px/1.45 system-ui, "Malgun Gothic", sans-serif;
+}
+.world-map-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 15px;
+  border-bottom: 1px solid #ffffff24;
+}
+.world-map-header h2 { margin: 0; font-size: 18px; }
+.world-map-close {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #ffffff38;
+  border-radius: 9px;
+  background: #ffffff0b;
+  color: #fff5e6;
+  cursor: pointer;
+  font: 400 24px/1 system-ui, sans-serif;
+}
+.world-map-close:hover { background: #ffffff22; }
+.world-map-content { padding: 13px 14px; overflow: auto; min-height: 0; }
+.world-map-grids { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(220px, 1fr); gap: 12px; }
+.world-map-pane { min-width: 0; }
+.world-map-pane h3 { margin: 0 0 5px; font-size: 13px; }
+.world-map-pane canvas { display: block; width: 100%; border: 1px solid #b0aabd36; border-radius: 7px; box-sizing: border-box; }
+.world-map-legend { color: #d5cdd6; margin: 5px 0 0; font-size: 11px; }
+.world-map-nearby { margin: 11px 0 1px; font-size: 12px; color: #e5dbcc; }
+@media (max-width: 760px) {
+  .world-map-grids { grid-template-columns: 1fr; }
+  .world-map-grids canvas { max-height: 38vh; object-fit: contain; background: #171d28; }
+  .world-map-compact { width: 137px; right: 8px; top: 8px; }
+}
+.world-passage {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+  opacity: 0;
+  background: #070c16;
+  color: #fff0d9;
+  font: 650 16px/1.48 system-ui, "Malgun Gothic", sans-serif;
+  text-align: center;
+}
+.world-passage[hidden] { display: none; }
+.world-passage[data-effect="magic"] {
+  background: radial-gradient(ellipse at 50% 48%, #38233b, #111521 61%, #090d17);
+}
+.world-passage[data-effect="train"] {
+  background: repeating-linear-gradient(100deg, #17232e 0%, #111923 26%, #20232c 50%);
+  background-size: 170% 100%;
+}
+.world-passage[data-effect="boat"] {
+  background: linear-gradient(#101d30 15%, #294159 60%, #111a2a);
+}
+
+.world-map-route-scroll { overflow: auto; }
+.world-map-route-layer { position: relative; min-width: 518px; }
+.world-map-route-layer canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 898 / 360;
+  max-height: none;
+}
+.world-map-destinations { position: absolute; inset: 0; pointer-events: none; }
+.world-map-destination {
+  position: absolute;
+  height: clamp(22px, 3.3vw, 42px);
+  transform: translate(-50%, -21%);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  padding: 0;
+}
+.world-map-destination:hover, .world-map-destination:focus-visible {
+  background: #fee1b622;
+  border-color: #efd39c;
+  outline: none;
+}
+
+.world-passage[data-effect="map"] { background: radial-gradient(ellipse, #564769, #181929 54%, #0b1222); }
+.journey-hud[hidden] { display: none; }
+.journey-hud {
+  position: fixed;
+  z-index: 26;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  display: grid;
+  gap: 4px;
+  box-sizing: border-box;
+  width: min(386px, calc(100vw - 160px));
+  transform: translateX(-50%);
+  padding: 9px 12px;
+  border: 1px solid #ddca9c75;
+  border-radius: 12px;
+  background: #1a202ae9;
+  color: #fcf1dc;
+  text-align: center;
+  font: 500 12px/1.4 system-ui, "Malgun Gothic", sans-serif;
+  box-shadow: 0 7px 20px #11152261;
+}
+.journey-title { font-size: 13px; }
+.journey-detail { color: #e2d6c4; }
+.journey-progress { width: 100%; height: 5px; accent-color: #e7c287; }
+.journey-views { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
+.journey-camera {
+  padding: 3px 7px;
+  border: 1px solid #f1e0c73f;
+  border-radius: 5px;
+  background: transparent;
+  color: #f4e9d7;
+  cursor: pointer;
+  font: 600 11px/1.2 system-ui, "Malgun Gothic", sans-serif;
+}
+.journey-camera[aria-pressed="true"] { background: #dfb88233; border-color: #e0bc84; }
+.journey-camera:focus-visible { outline: 2px solid #f5dba5; outline-offset: 2px; }
+@media (max-width: 670px) {
+  .journey-hud { left: 8px; transform: none; width: min(350px, calc(100vw - 157px)); }
+  .journey-views { gap: 3px; }
+}
+
+.world-map-npcs { margin-top: 15px; }
+.world-map-npcs h3 { margin: 0 0 7px; font-size: 13px; }
+.world-map-npc-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(155px,1fr));
+  gap: 6px;
+  max-height: 137px;
+  overflow: auto;
+  padding: 2px 4px 4px 2px;
+}
+.world-map-npc-location {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 6px 8px;
+  border: 1px solid #a8946d5e;
+  border-radius: 6px;
+  background: #272835;
+  color: #fff1d9;
+  text-align: left;
+  cursor: pointer;
+  font: 600 11px/1.4 system-ui, "Malgun Gothic", sans-serif;
+}
+.world-map-npc-location span { color: #ffd384; font-weight: 500; }
+.world-map-npc-location:hover,
+.world-map-npc-location:focus-visible {
+  border-color: #ffd384;
+  outline: 1px solid #ffd384;
+}

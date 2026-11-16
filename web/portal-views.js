@@ -19,7 +19,7 @@ const WORLD_SKIES = {
   wizard: '#252d51',
   spirit: '#29203b',
   emotion: '#302451',
-  animal: '#7db5c4',
+  mario: '#a4e0f1',
   frozen: '#94c6ee'
 };
 
@@ -179,8 +179,11 @@ export function createPortalViews({
               edgeX
             );
 
-          worldColor +=
-            uTint * edgeGlow * 0.14;
+          float silver = 1.0 - smoothstep(0.0, 0.095, abs(vUv.x - 0.42 + vUv.y * 0.36));
+          float glassEdge = 1.0 - smoothstep(0.007, 0.03, edgeX);
+          worldColor += uTint * edgeGlow * 0.14
+            + vec3(0.17, 0.20, 0.24) * silver
+            + vec3(0.26, 0.29, 0.32) * glassEdge;
 
           gl_FragColor = vec4(
             worldColor,
@@ -289,6 +292,7 @@ export function createPortalViews({
 
     const oldBackground = scene.background;
     const oldFog = scene.fog;
+    const oldReflections = scene.environmentIntensity;
 
     const oldLobbyVisible = lobby.visible;
     const oldGroundVisible = ground.visible;
@@ -330,17 +334,16 @@ export function createPortalViews({
       16
     );
 
-    previewCamera.position.set(
-      virtualX,
-      virtualY,
-      virtualZ
-    );
-
-    previewCamera.lookAt(
-      virtualX * 0.23,
-      2.2,
-      -12
-    );
+    const preview = entry.world.userData.preview;
+    if (preview) {
+      previewCamera.position.set(...preview.position);
+      previewCamera.position.x += virtualX * .16;
+      previewCamera.position.y += (virtualY - 3) * .15;
+      previewCamera.lookAt(...preview.look);
+    } else {
+      previewCamera.position.set(virtualX, virtualY, virtualZ);
+      previewCamera.lookAt(virtualX * .23, 2.2, -12);
+    }
 
     previewCamera.updateMatrixWorld();
 
@@ -360,8 +363,11 @@ export function createPortalViews({
         item.world.visible = item === entry;
       }
 
-      scene.background = new THREE.Color(entry.sky);
-      scene.fog = new THREE.FogExp2(entry.sky, 0.011);
+      const sky = preview?.sky ?? entry.sky;
+      scene.background = new THREE.Color(sky);
+      scene.fog = new THREE.FogExp2(sky, .011);
+      scene.environmentIntensity = preview?.reflections ?? oldReflections;
+      preview?.screen?.render(renderer, elapsed);
 
       renderer.setRenderTarget(entry.target);
       renderer.clear(true, true, true);
@@ -385,6 +391,7 @@ export function createPortalViews({
 
       scene.background = oldBackground;
       scene.fog = oldFog;
+      scene.environmentIntensity = oldReflections;
 
       renderer.setRenderTarget(oldTarget);
     }

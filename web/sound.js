@@ -1,11 +1,11 @@
-// Sound effects with 3D placement (Web Audio through three.js), same idea as python/sound.py:
+// Sound effects with 3D placement using Web Audio through Three.js:
 //   - THREE.AudioListener sits on an "ears" object at the player's head, turned like the camera
 //   - each placed sound is a THREE.PositionalAudio: 'inverse' distance model, equal-power panning
 //   - roles, files and gains come from assets/sounds/sounds.json; M mutes
 // Browsers start audio only after the first click or key press, so main.js calls resume() then.
 import * as THREE from 'three';
 
-const SOUNDS = '../assets/sounds/';
+const SOUNDS = './assets/sounds/';
 const REF_DISTANCE = 3.0;    // m, full volume inside this distance
 const ROLLOFF = 1.0;
 const MAX_DISTANCE = 40.0;   // m, silent beyond this
@@ -32,8 +32,6 @@ export class Sound {
     this.roles = {};
     this.buffers = {};
     this.muted = false;
-    this.time = 0;           // simulation time, set by main.js
-    this.log = null;         // an array here records every play() call (used by tests)
   }
 
   async load() {
@@ -59,7 +57,6 @@ export class Sound {
   // play one take of `role` at world position `pos` (null = UI sound, no placement)
   play(role, pos = null, volume = 1) {
     const r = this.roles[role], takes = this.buffers[role];
-    if (this.log) this.log.push([this.time, role]);   // test mode: remember what would play
     if (this.muted || !r || !takes || this.listener.context.state !== 'running') return;
     const buffer = takes[Math.floor(Math.random() * takes.length)];
     const gain = (r.gain ?? 1) * volume;

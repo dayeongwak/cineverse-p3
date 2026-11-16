@@ -1,13 +1,17 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { cameraBounds } from './camera-collision.js';
+
+export const CINEMA_HOME = { position: [0, 0, 6], yaw: 0, pitch: .27, distance: 6.4 };
+export const CINEMA_CAMERA_SPACE = cameraBounds([-23.7, 0, -20.2], [23.7, 9.37, 19.37]);
 
 // 다른 파일에서 이 포털 정보와 위치를 사용한다.
 export const CINEMA_PORTALS = [
     { id: 'wizard', label: '해리 포터', x: -17.2, z: -17.6, color: '#a99bea' },
     { id: 'spirit', label: '센과 치히로의 행방불명', x: -8.6, z: -17.6, color: '#eda88e' },
     { id: 'emotion', label: '인사이드 아웃', x: 0, z: -17.6, color: '#efd17c' },
-    { id: 'animal', label: '주토피아', x: 8.6, z: -17.6, color: '#90cdb6' },
+    { id: 'mario', label: '슈퍼 마리오 브라더스', x: 8.6, z: -17.6, color: '#f8736b' },
     { id: 'frozen', label: '겨울왕국', x: 17.2, z: -17.6, color: '#90c7eb' }
 ];
 
@@ -368,13 +372,8 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         addCollision(x, 13.95, 10, 0.4, 5);
     }
 
-    counter(-15.5, 'BOX OFFICE', [
-        ['해리 포터', '10:30'],
-        ['센과 치히로의 행방불명', '12:20'],
-        ['인사이드 아웃', '14:10'],
-        ['주토피아', '16:00'],
-        ['겨울왕국', '18:10']
-    ]);
+    const showtimes = ['10:30','12:20','14:10','16:00','18:10'];
+    counter(-15.5, 'BOX OFFICE', CINEMA_PORTALS.map(({label},index) => [label,showtimes[index]]));
 
     counter(15.5, 'CONCESSIONS', [
         ['POPCORN', '5.0'],

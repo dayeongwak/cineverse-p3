@@ -6,22 +6,20 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 import { Animator, Dog, Player } from './actors.js';
 import {
-  Ball, makeCollider, mouseRay, rayAABB, rayGround
+  Ball, mouseRay, rayAABB, rayGround
 } from './physics.js';
-import { Minimap, RANGE, SIZE } from './minimap.js';
 import { Sound } from './sound.js';
 
-import { createCinemaLobby } from './cinema-lobby.js';
+import { CINEMA_HOME, createCinemaLobby } from './cinema-lobby.js';
 import { createPortalTravel } from './portal-travel.js';
 import { createPortalViews } from './portal-views.js';
+import { createPlayerAvatar, mountPlayerModel } from './worlds/player-avatar.js';
 
 // ============================================================
 // 기본 설정
 // ============================================================
 
-const MODELS = '../assets/models/';
-const params = new URLSearchParams(location.search);
-const IS_CINEMA = params.get('cinema') === '1';
+const MODELS = './assets/models/';
 const CLICK_PIXELS = 5;
 
 // ============================================================
@@ -60,9 +58,7 @@ addEventListener('resize', () => {
 // Starter Pack 장면 데이터
 // ============================================================
 
-const response = await fetch(
-  '../' + (params.get('scene') ?? 'scene.json')
-);
+const response = await fetch('./scene.json');
 
 if (!response.ok) {
   throw new Error('scene.json을 불러오지 못했습니다.');
@@ -76,7 +72,7 @@ scene.fog = new THREE.FogExp2(sky, 0.012);
 
 // 환경 텍스처
 const hdr = await new RGBELoader().loadAsync(
-  '../assets/hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr'
+  './assets/hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr'
 );
 
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -136,18 +132,8 @@ scene.add(ground);
 // ============================================================
 
 const loader = new GLTFLoader();
-const cache = new Map();
-
-function loadGLB(path) {
-  if (!cache.has(path)) {
-    cache.set(path, loader.loadAsync(MODELS + path));
-  }
-
-  return cache.get(path);
-}
-
 async function place(desc) {
-  const gltf = await loadGLB(desc.model);
+  const gltf = await loader.loadAsync(MODELS + desc.model);
   const kit = desc.model.split('/')[0];
 
   const obj = SkeletonUtils.clone(gltf.scene);
@@ -187,44 +173,26 @@ async function place(desc) {
 }
 
 // ============================================================
-// 마을 또는 영화관
+// 영화관
 // ============================================================
 
-const props = await Promise.all(
-  (IS_CINEMA ? [] : data.props).map(place)
-);
-
-for (const prop of props) {
-  prop.obj.updateMatrixWorld(true);
-  prop.box = new THREE.Box3().setFromObject(prop.obj);
-}
-
-const colliders = props
-  .map((prop) =>
-    makeCollider(
-      prop.obj.name,
-      prop.box,
-      prop.obj.position
-    )
-  )
-  .filter(Boolean);
-
-const cinema = IS_CINEMA
-  ? createCinemaLobby(scene, ground, sun, colliders)
-  : null;
+const colliders = [];
+const cinema = createCinemaLobby(scene, ground, sun, colliders);
 
 // ============================================================
 // 플레이어, 강아지, 공
 // ============================================================
 
 const p = await place(data.player);
+const playerRoot = mountPlayerModel(p.obj);
 
 const player = new Player(
-  p.obj,
+  playerRoot,
   new Animator(p.obj, p.clips),
   colliders
 );
 
+const avatar = createPlayerAvatar(player, p.obj);
 const d = await place(data.dog);
 
 const dog = new Dog(
@@ -252,27 +220,8 @@ const ball = new Ball(ballMesh);
 // 영화 세계 및 포털
 // ============================================================
 
-const portalTravel = IS_CINEMA
-  ? createPortalTravel({
-    scene,
-    player,
-    dog,
-    ballMesh,
-    colliders,
-    ground
-  })
-  : null;
-
-// 기존 3D 포털 미리보기
-const portalViews = IS_CINEMA
-  ? createPortalViews({
-    scene,
-    player,
-    dog,
-    ballMesh,
-    ground
-  })
-  : null;
+const portalTravel = createPortalTravel({ scene, player, dog, ballMesh, colliders, ground, avatar });
+const portalViews = createPortalViews({ scene, player, dog, ballMesh, ground });
 
 // ============================================================
 // 캐릭터 이벤트
@@ -296,31 +245,13 @@ sound.load().catch((error) => {
   console.warn('Sound off:', error);
 });
 
-const hardGround = props
-  .filter((prop) =>
-    prop.obj.name.includes('road') ||
-    prop.obj.name.includes('tile')
-  )
-  .map((prop) => prop.box);
-
-const surface = (q) => (
-  hardGround.some((b) =>
-    q.x >= b.min.x &&
-    q.x <= b.max.x &&
-    q.z >= b.min.z &&
-    q.z <= b.max.z
-  )
-    ? 'hard'
-    : 'grass'
-);
-
 const up = (q, h) => (
   q.clone().add(new THREE.Vector3(0, h, 0))
 );
 
 player.onStep.push((pl) => {
   sound.play(
-    'step_' + surface(pl.pos),
+    'step_grass',
     pl.pos.clone()
   );
 });
@@ -426,26 +357,10 @@ function select(obj) {
     setHighlight(selected, true);
   }
 
-  const label = document.getElementById('selected');
-
-  if (label) {
-    label.textContent = selected
-      ? selected.name
-      : '-';
-  }
 }
 
-const minimap = new Minimap(scene);
-
 function click(mx, my) {
-  if (portalTravel?.controlsLocked) return;
-  if (!IS_CINEMA && minimap.contains(mx, my)) {
-    walkTarget = minimap.toWorld(mx, my);
-    stuck = 0;
-    sound.play('move');
-    return;
-  }
-
+  if (portalTravel.controlsLocked) return;
   const ray = mouseRay(
     mx, my,
     innerWidth, innerHeight,
@@ -455,10 +370,9 @@ function click(mx, my) {
   let best = null;
   let bestT = Infinity;
 
-  const pickable = portalTravel?.inWorld
+  const pickable = portalTravel.inWorld
     ? []
     : [
-      ...props,
       {
         obj: d.obj,
         box: new THREE.Box3().setFromObject(d.obj)
@@ -474,12 +388,11 @@ function click(mx, my) {
     }
   }
 
-  const groundT = rayGround(ray);
+  const groundT = rayGround(ray, portalTravel.floorHeight);
 
   if (groundT !== null && groundT < bestT) {
     walkTarget = ray
-      .at(groundT, new THREE.Vector3())
-      .setY(0);
+      .at(groundT, new THREE.Vector3());
 
     stuck = 0;
     select(null);
@@ -497,42 +410,17 @@ function click(mx, my) {
 // ============================================================
 
 const DEFAULT_CAMERA = {
-  yaw: THREE.MathUtils.degToRad(
-    data.camera?.yaw ?? 0
-  ),
-  pitch: 0.35,
-  dist: 9
+  yaw: CINEMA_HOME.yaw,
+  pitch: CINEMA_HOME.pitch,
+  dist: CINEMA_HOME.distance
 };
 
 const cam = {
   ...DEFAULT_CAMERA,
   target: player.pos
     .clone()
-    .add(new THREE.Vector3(0, 1.4, 0))
+    .add(new THREE.Vector3(0, player.cameraHeight, 0))
 };
-
-if (params.get('cam')) {
-  const [yaw, pitch, dist] = params
-    .get('cam')
-    .split(',')
-    .map(Number);
-
-  if (
-    Number.isFinite(yaw) &&
-    Number.isFinite(pitch) &&
-    Number.isFinite(dist)
-  ) {
-    cam.yaw = THREE.MathUtils.degToRad(yaw);
-
-    cam.pitch = THREE.MathUtils.clamp(
-      pitch, -1.3, 1.45
-    );
-
-    cam.dist = THREE.MathUtils.clamp(
-      dist, 3, 30
-    );
-  }
-}
 
 function camForward() {
   return new THREE.Vector3(
@@ -543,14 +431,16 @@ function camForward() {
 }
 
 function resetCamera() {
-  cam.yaw = DEFAULT_CAMERA.yaw;
-  cam.pitch = DEFAULT_CAMERA.pitch;
-  cam.dist = DEFAULT_CAMERA.dist;
+  const inside = portalTravel.inWorld;
+  const framing = portalTravel.cameraFraming;
+  cam.yaw = inside ? portalTravel.cameraYaw : DEFAULT_CAMERA.yaw;
+  cam.pitch = framing?.pitch ?? (portalTravel.indoor ? .25 : inside ? .35 : DEFAULT_CAMERA.pitch);
+  cam.dist = framing?.distance ?? (portalTravel.indoor ? 5.35 : inside ? 9 : DEFAULT_CAMERA.dist);
 }
 
 function updateCamera(dt) {
   const goal = player.pos.clone().add(
-    new THREE.Vector3(0, 1.4, 0)
+    new THREE.Vector3(0, player.cameraHeight, 0)
   );
 
   cam.target.lerp(
@@ -574,9 +464,10 @@ function updateCamera(dt) {
     camera.position.y
   );
 
+  portalTravel.adjustCamera(camera.position, cam.target);
   camera.lookAt(cam.target);
   camera.updateMatrixWorld();
-  portalTravel?.poseCamera(camera);
+  portalTravel.poseCamera(camera);
 
   sun.target.position.copy(player.pos);
 
@@ -599,7 +490,7 @@ function afterWorldTravel() {
   cam.target.copy(player.pos).add(
     new THREE.Vector3(
       0,
-      1.4,
+      player.cameraHeight,
       0
     )
   );
@@ -607,7 +498,19 @@ function afterWorldTravel() {
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (portalTravel?.handleKey(e)) {
+  if (e.code === 'KeyR' && !e.repeat && portalTravel.returnToCinema()) {
+    keys.clear();
+    resetCamera();
+    afterWorldTravel();
+    updateCamera(0);
+    e.preventDefault();
+    return;
+  }
+  if (portalTravel.editorOpen) {
+    if (portalTravel.handleKey(e)) e.preventDefault();
+    return;
+  }
+  if (portalTravel.handleKey(e)) {
     e.preventDefault();
     return;
   }
@@ -625,7 +528,7 @@ addEventListener('keydown', (e) => {
   if (
     e.code === 'KeyB' &&
     !e.repeat &&
-    !portalTravel?.inWorld
+    !portalTravel.inWorld
   ) {
     colliderView.visible = !colliderView.visible;
   }
@@ -634,38 +537,23 @@ addEventListener('keydown', (e) => {
   if (
     e.code === 'KeyF' &&
     !e.repeat &&
-    !portalTravel?.inWorld
+    !portalTravel.inWorld
   ) {
     player.throw(ball, camForward());
   }
 
   // E: 각 세계의 상호작용
   if (e.code === 'KeyE' && !e.repeat) {
-    if (portalTravel) {
-      if (portalTravel.interact()) {
-        afterWorldTravel();
-      } else if (portalTravel.controlsLocked) {
-        walkTarget = null;
-        keys.clear();
-      }
-    } else {
-      player.wave();
-    }
-  }
-
-  // R: 영화관 복귀
-  if (
-    e.code === 'KeyR' &&
-    !e.repeat &&
-    portalTravel?.inWorld
-  ) {
-    if (portalTravel.returnToCinema()) {
+    if (portalTravel.interact()) {
       afterWorldTravel();
+    } else if (portalTravel.controlsLocked) {
+      walkTarget = null;
+      keys.clear();
     }
   }
 
   // N: 목욕탕의 밤과 황혼
-  if (e.code === 'KeyN' && !e.repeat) portalTravel?.toggleDusk();
+  if (e.code === 'KeyN' && !e.repeat) portalTravel.toggleDusk();
 
   // C: 카메라 초기화
   if (e.code === 'KeyC' && !e.repeat) {
@@ -723,7 +611,7 @@ renderer.domElement.addEventListener(
 renderer.domElement.addEventListener(
   'pointermove',
   (e) => {
-    if (portalTravel?.controlsLocked) return;
+    if (portalTravel.controlsLocked) return;
     const rotating =
       (e.buttons & 1) !== 0 ||
       (e.buttons & 2) !== 0;
@@ -777,7 +665,7 @@ renderer.domElement.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    if (portalTravel?.controlsLocked) return;
+    if (portalTravel.controlsLocked) return;
 
     cam.dist = THREE.MathUtils.clamp(
       cam.dist * 0.9 ** (-Math.sign(e.deltaY)),
@@ -860,125 +748,22 @@ function moveInput() {
 }
 
 // ============================================================
-// Starter Pack 데모 기능
-// ============================================================
-
-let demo = null;
-let camGoal = null;
-
-if (params.get('demo')) {
-  demo = (
-    await (await fetch(params.get('demo'))).json()
-  ).sort((a, b) => a.t - b.t);
-}
-
-function demoStep(t, dt) {
-  while (demo.length && demo[0].t <= t) {
-    const event = demo.shift();
-
-    if (event.walk) {
-      walkTarget = new THREE.Vector3(
-        event.walk[0], 0, event.walk[1]
-      );
-      stuck = 0;
-    }
-
-    if (event.throw && !portalTravel?.inWorld) {
-      player.throw(
-        ball,
-        new THREE.Vector3(
-          event.throw[0], 0, event.throw[1]
-        )
-      );
-    }
-
-    if (event.click) {
-      const c = new THREE.Vector3(
-        ...event.click
-      ).project(camera);
-
-      click(
-        (c.x + 1) / 2 * innerWidth,
-        (1 - c.y) / 2 * innerHeight
-      );
-    }
-
-    if (event.mapclick && !IS_CINEMA) {
-      const r = minimap.rect();
-      const [x, z] = event.mapclick;
-
-      click(
-        r.left +
-        (x - player.pos.x + RANGE) /
-        (2 * RANGE) * SIZE,
-        r.top +
-        (z - player.pos.z + RANGE) /
-        (2 * RANGE) * SIZE
-      );
-    }
-
-    if (event.cam) {
-      camGoal = [
-        THREE.MathUtils.degToRad(event.cam[0]),
-        event.cam[1],
-        event.cam[2]
-      ];
-
-      if (event.cut) {
-        [cam.yaw, cam.pitch, cam.dist] = camGoal;
-      }
-    }
-
-    if ('boxes' in event && !portalTravel?.inWorld) {
-      colliderView.visible = event.boxes;
-    }
-
-    if (event.deselect) {
-      select(null);
-    }
-  }
-
-  if (camGoal) {
-    const k = 1 - Math.exp(-2.5 * dt);
-
-    let dy =
-      (camGoal[0] - cam.yaw + Math.PI) %
-      (2 * Math.PI);
-
-    if (dy < 0) dy += 2 * Math.PI;
-
-    cam.yaw += (dy - Math.PI) * k;
-    cam.pitch += (camGoal[1] - cam.pitch) * k;
-    cam.dist += (camGoal[2] - cam.dist) * k;
-  }
-}
-
-// ============================================================
 // 게임 업데이트
 // ============================================================
 
 let simT = 0;
 
-if (params.get('soundlog')) {
-  sound.log = [];
-}
-
 const stopped = new THREE.Vector3();
 
 function step(dt) {
   simT += dt;
-  sound.time = simT;
 
-  if (!portalTravel?.inWorld) {
-    cinema?.update(simT);
-  }
-
-  if (demo) {
-    demoStep(simT, dt);
+  if (!portalTravel.inWorld) {
+    cinema.update(simT);
   }
 
   // 플레이어 이동 전에 먼저 시선 방향을 바꾼다.
-  const locked = portalTravel?.controlsLocked;
+  const locked = portalTravel.controlsLocked;
   if (!locked) updateKeyboardCamera(dt);
 
   const sprint =
@@ -987,9 +772,12 @@ function step(dt) {
 
   const before = player.pos.clone();
 
-  player.update(dt, locked ? stopped : moveInput(), !locked && sprint);
+  player.update(dt, locked ? stopped : moveInput(), !locked && sprint, portalTravel.guidedWalk);
 
-  if (portalTravel?.update(simT)) afterWorldTravel();
+  if (portalTravel.update(simT, keys)) {
+    resetCamera();
+    afterWorldTravel();
+  }
 
   if (walkTarget) {
     const moved = Math.hypot(
@@ -1007,7 +795,7 @@ function step(dt) {
     }
   }
 
-  if (!portalTravel?.inWorld) {
+  if (!portalTravel.inWorld) {
     dog.update(dt, player.pos);
     ball.update(dt, colliders);
   }
@@ -1017,26 +805,15 @@ function step(dt) {
   if (walkTarget) {
     marker.position
       .copy(walkTarget)
-      .setY(0.02);
+      .setY((portalTravel.floorHeight) + .02);
   }
 
   updateCamera(dt);
 
   sound.setListener(
-    up(player.pos, 1.4),
+    up(player.pos, player.cameraHeight),
     camera.quaternion
   );
-
-  if (!IS_CINEMA) {
-    minimap.update({
-      player,
-      dog,
-      ball,
-      walkTarget,
-      mainCamera: camera,
-      camYaw: cam.yaw
-    });
-  }
 }
 
 // ============================================================
@@ -1044,103 +821,37 @@ function step(dt) {
 // ============================================================
 
 function renderFrame() {
-  portalViews?.render(renderer, camera);
+  portalViews.render(renderer, camera);
+  portalTravel.renderInterior(renderer);
 
   renderer.render(scene, camera);
-  portalTravel?.renderTransition(renderer, camera);
-
-  if (!IS_CINEMA) {
-    minimap.render(renderer);
-  }
-}
-
-// ============================================================
-// 영화관 안내창
-// ============================================================
-
-if (IS_CINEMA) {
-  const hud = document.getElementById('hud');
-
-  if (hud) {
-    hud.style.top = 'auto';
-    hud.style.bottom = '12px';
-    hud.style.maxWidth = '435px';
-
-    hud.innerHTML = `
-      <strong>스크린 너머의 세계들</strong><br>
-      ↑↓ 전진·후진 / ←→ 방향과 시선 회전<br>
-      WASD 이동 · Shift 달리기<br>
-      마우스 드래그 360° 회전 · 휠 확대/축소<br>
-      E 입장·대화 · Tab 장소 · R 복귀 · C 시점 초기화
-      <span id="dogstate" style="display:none">-</span>
-      <span id="selected" style="display:none">-</span>
-      <span id="fps"></span>
-    `;
-  }
+  portalTravel.renderTransition(renderer, camera);
+  portalTravel.renderAvatarEditor(simT);
 }
 
 // ============================================================
 // 애니메이션 루프
 // ============================================================
 
-const hudDog = document.getElementById('dogstate');
 const hudFps = document.getElementById('fps');
-
+const startup = document.getElementById('startup');
 const clock = new THREE.Clock();
-
 let frames = 0;
 let fpsTime = 0;
 
 updateCamera(0);
 
-if (params.get('t')) {
-  const n = Math.round(Number(params.get('t')) * 60);
+renderer.setAnimationLoop(() => {
+  const elapsed = clock.getDelta();
+  step(Math.min(elapsed, .05));
+  renderFrame();
 
-  for (let i = 0; i < n; i++) {
-    step(1 / 60);
+  if (!startup.hidden) startup.hidden = true;
+  frames++;
+  fpsTime += elapsed;
+  if (fpsTime > .5) {
+    hudFps.textContent = `${Math.round(frames / fpsTime)} fps`;
+    frames = 0;
+    fpsTime = 0;
   }
-
-  renderer.setAnimationLoop(renderFrame);
-
-  if (hudDog) {
-    hudDog.textContent = dog.state;
-  }
-
-  if (sound.log) {
-    document.body.dataset.sounds = JSON.stringify(
-      sound.log.map(([t, r]) => [
-        Math.round(t * 100) / 100,
-        r
-      ])
-    );
-  }
-
-  document.title = 'READY';
-} else {
-  renderer.setAnimationLoop(() => {
-    const dt = Math.min(
-      clock.getDelta(),
-      0.05
-    );
-
-    step(dt);
-    renderFrame();
-
-    if (hudDog) {
-      hudDog.textContent = dog.state;
-    }
-
-    frames++;
-    fpsTime += dt;
-
-    if (fpsTime > 0.5) {
-      if (hudFps) {
-        hudFps.textContent =
-          `${Math.round(frames / fpsTime)} fps`;
-      }
-
-      frames = 0;
-      fpsTime = 0;
-    }
-  });
-}
+});

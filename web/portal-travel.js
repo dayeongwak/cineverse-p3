@@ -1,61 +1,79 @@
 import * as THREE from 'three';
-import { CINEMA_PORTALS } from './cinema-lobby.js';
+import { CINEMA_CAMERA_SPACE, CINEMA_HOME, CINEMA_PORTALS } from './cinema-lobby.js';
+import { createCameraClip } from './camera-collision.js';
+import { createWorldSave } from './worlds/world-save.js';
 import { createStage } from './worlds/stage.js';
-import { createCast } from './worlds/people.js';
+import { STYLES } from './worlds/avatar-style.js';
+import { createWardrobePanel, placeWardrobe, WARDROBE_SPOTS } from './worlds/wardrobe-panel.js';
+import { createPlayerItems } from './worlds/player-items.js';
+import { allLanternsLit, installFilmMissions, selectedEmotion } from './worlds/film-missions.js';
+import { createMissionPanel } from './worlds/mission-panel.js';
 import { createPortalVortex } from './portal-vortex.js';
-import { createConversationPanel, createPlacePanel } from './worlds/conversation-panel.js';
-import { expandDistricts, PLACES, WORLD_BOUNDS } from './worlds/districts.js';
-import { BUILD_SET, WORLD_LIGHT } from './worlds/sets.js';
+import { createLocation } from './worlds/architecture.js';
+import { applyFilmLighting } from './worlds/film-lighting.js';
+import { createConversationPanel } from './worlds/conversation-panel.js';
+import { gateAt } from './worlds/layout-model.js';
+import { nearbyTrain, planTrainBoarding, createBoarding, advanceBoarding, lookAtBoarding } from './worlds/train-boarding.js';
+import { hogwartsLayout } from './worlds/layout-hogwarts.js';
+import { spiritedLayout } from './worlds/layout-spirited.js';
+import { emotionLayout } from './worlds/layout-emotion.js';
+import { marioLayout } from './worlds/layout-mario.js';
+import { createKartHud, drivingKey } from './worlds/mario-kart.js';
+import { frozenLayout } from './worlds/layout-frozen.js';
+import { createCast } from './worlds/people.js';
+import { createNpcRoutines, describeActivity } from './worlds/npc-routines.js';
+import { createWorldMap, getFloorName } from './worlds/world-map.js';
+import { buildCrowd, majorCharacters } from './worlds/world-crowds.js';
+import { decorateHogwarts } from './worlds/hogwarts-christmas.js';
+import { chooseJourney, createJourney, createJourneyHud } from './worlds/journey-motion.js';
 
-const RETURN = [-9, 4];
-const ACTION = {
-  walk: '이동 중', book: '책을 읽는 중', wand: '주문 연습 중', eat: '간식을 먹는 중',
-  scrub: '청소 중', carry: '물건을 옮기는 중', stoke: '보일러를 돌보는 중',
-  lever: '장치를 조작하는 중', write: '기록 중', memory: '기억 정리 중',
-  argue: '이야기하는 중', trade: '물건을 살피는 중', offer: '손을 내미는 중',
-  sing: '리허설 중', greet: '인사하는 중', ice: '얼음 마법을 쓰는 중',
-  graze: '풀을 뜯는 중', haul: '얼음 운반 준비 중', look: '주변을 살피는 중',
+const FILMS = {
+  wizard: hogwartsLayout, spirit: spiritedLayout, emotion: emotionLayout,
+  mario: marioLayout, frozen: frozenLayout,
 };
 
-function buildWorld(scene, portal) {
-  const group = new THREE.Group();
-  group.name = 'World-' + portal.id;
-  group.visible = false;
-  scene.add(group);
+const TRAVEL_TIME = { walk: .43, magic: .95, lift: .87, map: .52, arrive: .79, pipe: 1.32 };
 
-  const light = WORLD_LIGHT[portal.id];
-  const colliders = [];
-  const stage = createStage(group, colliders);
-  const [x, z] = RETURN;
-
-  const { west, east, north, south } = WORLD_BOUNDS;
-  const width = east - west;
-  const depth = south - north;
-  const midZ = (north + south) / 2;
-  stage.box(light.floor, 0, -.12, midZ, width + .6, .24, depth + .6);
-  for (const edge of [[0,north,width,.6],[0,south,width,.6],[west,midZ,.6,depth],[east,midZ,.6,depth]]) {
-    stage.solid(...edge, 10);
+function getRoom(world,id) {
+  if(world.rooms.has(id))return world.rooms.get(id);
+  const area=world.layout.byId[id];
+  const group=new THREE.Group();
+  group.name='Location-'+id;
+  group.visible=false;
+  world.group.add(group);
+  const room=createLocation(group,area,world.id);
+  if(world.id==='wizard')decorateHogwarts(room);
+  installFilmMissions(room,world.id,world.missions);
+  const spot=WARDROBE_SPOTS[world.id];
+  if(id===spot.area){
+    const title=placeWardrobe(room.s,world.id);
+    room.features.push({x:spot.x,z:spot.z,label:title,color:'#e5a7d4'});
   }
+  room.cast=createCast(room.s,world.id,area.cast??{},buildCrowd(world.id,room),world.routines.managed);
+  world.rooms.set(id,room);
+  return room;
+}
 
-  const ambient = new THREE.HemisphereLight(light.lamps, light.floor, light.intensity);
-  const sun = new THREE.DirectionalLight(light.lamps, light.intensity * .84);
-  sun.position.set(8, 16, 10);
-  group.add(ambient, sun);
-
-  BUILD_SET[portal.id](stage);
-  expandDistricts(stage, portal.id);
-  const cast = createCast(stage, portal.id);
-  const exit = stage.mesh(
-    new THREE.TorusGeometry(1.08, .073, 9, 48),
-    new THREE.MeshStandardMaterial({
-      color: '#f1d49a', emissive: '#f9bd66', emissiveIntensity: .54, roughness: .45,
-    }), x, 1.63, z, 1, 1, 1,
-  );
-  exit.castShadow = false;
-  stage.label('영화관으로 돌아가기', x, 3.13, z, 3.55);
-  const exitLight = stage.cylinderLight(x, 1.7, z, '#ffd39a', 2.0, 4.6);
-
-  return { ...portal, group, light, colliders, stage, cast, exitLight, sun, ambient, dusk: false };
+function buildWorld(scene,portal,missions) {
+  const group=new THREE.Group();
+  group.name='World-'+portal.id;
+  group.visible=false;
+  scene.add(group);
+  const layout=FILMS[portal.id];
+  const majorByArea=new Map(layout.areas.map(area=>[area.id,majorCharacters(portal.id,area)]));
+  const world={...portal,group,layout,missions,rooms:new Map(),seen:new Set(),
+    dusk:portal.id==='spirit'&&missions.progress.state.dusk};
+  world.routines=createNpcRoutines(portal.id,layout,majorByArea,id=>getRoom(world,id));
+  world.majorByArea=world.routines.roster;
+  world.entry=getRoom(world,layout.entry);
+  world.entry.group.visible=true;
+  const {area,screen,lighting}=world.entry;
+  group.userData.preview={
+    position:area.camera??[0,3.5,7.3],
+    look:area.cameraLook??[area.spawn?.[0]??0,2.75,-Math.min(12,area.depth/2-1.4)],
+    sky:lighting.grade.horizon, reflections:lighting.grade.reflection, screen,
+  };
+  return world;
 }
 
 function createPrompt() {
@@ -71,84 +89,228 @@ function createPrompt() {
   return prompt;
 }
 
-export function createPortalTravel({ scene, player, dog, ballMesh, colliders, ground }) {
-  const lobby = scene.getObjectByName('CinemaLobby');
-  if (!lobby) throw new Error('영화관을 찾을 수 없습니다.');
-  lobby.userData.player = player;
+function inward(gate,inset) {
+  return new THREE.Vector3(gate.x-gate.dx*inset,gate.floorY,gate.z-gate.dz*inset);
+}
 
-  const lobbyColliders = colliders.slice();
-  const lobbySky = scene.background;
-  const lobbyFog = scene.fog;
-  const groundVisible = ground.visible;
-  const dogVisible = dog.obj.visible;
-  const ballVisible = ballMesh.visible;
-  const librarySun = scene.children.find(object => object.isDirectionalLight);
-  const lobbySun = librarySun?.intensity;
+function stairPoint(stair,bottom,t,turn=stair.yaw) {
+  return new THREE.Vector3(stair.x-Math.sin(turn)*stair.length*t,bottom,
+    stair.z-Math.cos(turn)*stair.length*t);
+}
 
-  const worlds = CINEMA_PORTALS.map(portal => buildWorld(scene, portal));
-  const prompt = createPrompt();
-  const dialogue = createConversationPanel();
-  const places = createPlacePanel();
-  const vortex = createPortalVortex();
-  let active = null;
-  let speaker = null;
+export function createPortalTravel({ scene, player, dog, ballMesh, colliders, ground, avatar=null }) {
+  const lobby=scene.getObjectByName('CinemaLobby');
+  if(!lobby)throw new Error('영화관을 찾을 수 없습니다.');
+  lobby.userData.player=player;
+
+  const progress=createWorldSave();
+  const lobbyColliders=colliders.slice();
+  const lobbySky=scene.background;
+  const lobbyFog=scene.fog;
+  const lobbyReflections=scene.environmentIntensity;
+  const groundVisible=ground.visible;
+  const dogVisible=dog.obj.visible;
+  const ballVisible=ballMesh.visible;
+  const librarySun=scene.children.find(object=>object.isDirectionalLight);
+  const lobbySun=librarySun?.intensity;
+
+  const missions={
+    progress,
+    message:text=>missionPanel.message(text),
+    commit(text){
+      progress.save();
+      if(active?.id==='spirit'||active?.id==='emotion')setEnvironment();
+      missionPanel.show(active?.id,progress.state);
+      missionPanel.message(text);
+    },
+  };
+  const worlds=CINEMA_PORTALS.map(portal=>buildWorld(scene,portal,missions));
+  const prompt=createPrompt();
+  const dialogue=createConversationPanel();
+  const vortex=createPortalVortex();
+  const map=createWorldMap(()=>!vortex.active && !passage && !boarding && !climb && !dialogue.openNow && !wardrobe.openNow && !items.busy,teleportTo);
+  const journeys=new Map();
+  const rideHud=createJourneyHud(selectRideCamera);
+  const cover=document.createElement('div');
+  cover.className='world-passage';
+  cover.hidden=true;
+  cover.setAttribute('aria-hidden','true');
+  document.body.append(cover);
+  const missionPanel=createMissionPanel();
+  const wardrobe=createWardrobePanel(avatar,progress,saveAppearance);
+  const items=createPlayerItems(player,avatar,progress,missions.message);
+  const kartHud=createKartHud();
+  const lobbyContext={world:'lobby',area:'cinema',group:lobby,width:47,depth:39.4};
+  placeWardrobe(createStage(lobby,[]),'lobby');
+  const previous=new THREE.Vector3().copy(player.pos);
+  const clipCamera=createCameraClip();
+  const roomCameraSpace=new THREE.Box3();
+  const moodTint=new THREE.Color();
+
+  let active=null;
+  let room=null;
+  let speaker=null;
+  let floor=0;
+  let cameraYaw=0;
+  let passage=null;
+  let ride=null;
+  let boarding=null;
+  let previousFov=null;
+  let climb=null;
   let timeOfLastUpdate;
+  let cooldown=0;
   let lastPrompt;
+  items.enter(lobbyContext);
+  applyAvatar();
 
-  const distance = (x,z) => Math.hypot(player.pos.x-x,player.pos.z-z);
+  function applyAvatar(){
+    const scope=active?.id??'lobby';
+    avatar?.apply(scope,progress.state.looks[scope],progress.state.mood);
+    items.reattach();
+  }
+
+  function saveAppearance({key,look,mood,appearance}){
+    if(appearance){
+      if(look)progress.state.looks[key]=look;
+      else delete progress.state.looks[key];
+    }
+    progress.state.mood=mood;
+    progress.save();
+    if(appearance)applyAvatar();
+    else avatar?.mood(mood);
+  }
+
+  function wardrobeAction(){
+    if(!avatar||floor!==0)return null;
+    const scope=active?.id??'lobby';
+    const spot=WARDROBE_SPOTS[scope];
+    if((room?.area.id??'cinema')!==spot.area)return null;
+    const gap=distance(spot.x,spot.z);
+    if(gap>1.69)return null;
+    return {label:'E · '+STYLES[scope].name,distance:gap,
+      run:()=>wardrobe.open(scope)};
+  }
+
+  function localAction(){
+    const outfit=wardrobeAction();
+    const object=items.closest();
+    if(!object)return outfit;
+    return outfit&&outfit.distance<object.distance?outfit:object;
+  }
+
+  const distance=(x,z)=>Math.hypot(player.pos.x-x,player.pos.z-z);
 
   function setPrompt(text) {
-    if(text===lastPrompt) return;
+    if(text===lastPrompt)return;
     lastPrompt=text;
     prompt.textContent=text;
-    prompt.style.display=text ? 'block' : 'none';
+    prompt.style.display=text?'block':'none';
   }
 
   function nearestPortal() {
-    let nearest = null;
-    let best = 3.05;
+    let best=3.05;
+    let result=null;
     for(const world of worlds) {
       const d=distance(world.x,world.z);
-      if(d<best) { best=d;nearest=world; }
+      if(d<best){best=d;result=world;}
     }
-    return nearest;
+    return result;
   }
 
-  function setEnvironment(world) {
-    const color = world.dusk ? '#8a6572' : world.light.sky;
-    scene.background = new THREE.Color(color);
-    scene.fog = new THREE.FogExp2(color, world.dusk ? .012 : world.light.fog);
-    world.sun.intensity = world.dusk ? 1.05 : world.light.intensity*.84;
-    world.ambient.intensity = world.dusk ? .91 : world.light.intensity;
-    if(librarySun) librarySun.intensity = world.id==='wizard' || world.id==='spirit' ? .22 : .65;
+  function setEnvironment() {
+    const profile=applyFilmLighting(room,active.dusk);
+    const tone=new THREE.Color(profile.horizon);
+    const mood=active.id==='emotion'?selectedEmotion(progress.state):null;
+    if(mood){
+      moodTint.set(mood.color);
+      tone.lerp(moodTint,.32);
+      room.lighting.hemisphere.color.lerp(moodTint,.55);
+      room.lighting.sun.color.lerp(moodTint,.28);
+    }
+    const cleared=active.id==='spirit'&&allLanternsLit(progress.state);
+    scene.background=tone;
+    scene.fog=new THREE.FogExp2(tone,(active.dusk?.016:room.theme.fog)*(cleared?.57:1));
+    scene.environmentIntensity=profile.reflection;
+    if(librarySun)librarySun.intensity=room.area.indoor?.20:.33;
+  }
+
+  function setFloor(nextFloor) {
+    floor=nextFloor;
+    colliders.splice(0,colliders.length,
+      ...room.colliders.filter(c=>(c.level??0)===floor));
+  }
+
+  function enterRoom(id,key) {
+    if(room)room.group.visible=false;
+    const next=getRoom(active,id);
+    room=next;
+    active.seen.add(id);
+    room.group.visible=true;
+    const gate=next.area.gates.find(g=>g.key===key);
+    setFloor(gate?.floor??0);
+    if(gate){
+      const trainDoor=next.trainBoards.find(door=>door.gate.key===gate.key);
+      if(trainDoor){
+        player.pos.copy(trainDoor.door).addScaledVector(trainDoor.outward,2.04);
+        cameraYaw=Math.atan2(-trainDoor.outward.x,-trainDoor.outward.z);
+      }else{
+        player.pos.copy(inward(gate,next.area.entryInset??2.04));
+        cameraYaw=Math.atan2(gate.dx,gate.dz);
+      }
+    }else{
+      const [x,z]=room.area.spawn??[0,room.area.depth/4];
+      player.pos.set(x,0,z);
+      cameraYaw=room.area.entryYaw??0;
+    }
+    player.obj.rotation.y=cameraYaw+Math.PI;
+    player.lookAt=null;
+    previous.copy(player.pos);
+    cooldown=.26;
+    setEnvironment();
+    items.enter({world:active.id,area:id,group:room.group,width:room.area.width,depth:room.area.depth,
+      deck:()=>room?.stairs?.decks?.[floor]});
+    missionPanel.show(active.id,progress.state);
   }
 
   function open(world) {
     active=world;
+    world.routines.prepare();
     lobby.visible=false;
     world.group.visible=true;
     ground.visible=false;
     dog.obj.visible=false;
     ballMesh.visible=false;
-    player.pos.set(0,0,8.3);
-    player.obj.rotation.y=Math.PI;
-    colliders.splice(0,colliders.length,...world.colliders);
-    world.cast.load();
-    setEnvironment(world);
+    enterRoom(world.layout.entry);
+    applyAvatar();
     return true;
   }
 
   function endDialogue() {
-    speaker = null;
-    active?.cast.close();
+    speaker=null;
+    room?.cast.close();
   }
 
   function returnToCinema() {
-    if (!active || vortex.active) return false;
+    if(!active && !vortex.active)return false;
+    vortex.cancel(player);
     dialogue.close();
-    places.close();
-    active.group.visible=false;
-    active=null;
+    wardrobe.close();
+    stopKart();
+    items.cancel();
+    if(ride)stopRide();
+    boarding?.board.setOpen(0);
+    boarding=passage=climb=null;
+    cover.hidden=true;
+    map.hide();
+    missionPanel.hide();
+    if(active){
+      room.group.visible=false;
+      active.entry.group.visible=true;
+      active.group.visible=false;
+    }
+    active=room=null;
+    floor=0;
+    cooldown=0;
     lobby.visible=true;
     ground.visible=groundVisible;
     dog.obj.visible=dogVisible;
@@ -156,99 +318,480 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
     colliders.splice(0,colliders.length,...lobbyColliders);
     scene.background=lobbySky;
     scene.fog=lobbyFog;
-    if(librarySun) librarySun.intensity=lobbySun;
-    player.pos.set(0,0,6);
-    player.obj.rotation.y=Math.PI;
+    scene.environmentIntensity=lobbyReflections;
+    if(librarySun)librarySun.intensity=lobbySun;
+    player.pos.set(...CINEMA_HOME.position);
+    items.enter(lobbyContext);
+    applyAvatar();
+    cameraYaw=CINEMA_HOME.yaw;
+    player.obj.rotation.y=cameraYaw+Math.PI;
+    player.lookAt=null;
+    player.emote=0;
+    previous.copy(player.pos);
     setPrompt('');
     return true;
   }
 
+  function selectRideCamera(shot) {
+    if(!ride || map.openNow)return;
+    ride.journey.choose(shot);
+    rideHud.select(shot);
+  }
+
+  function startRide(gate,definition,completedBoarding=null) {
+    if(!journeys.has(definition.key))
+      journeys.set(definition.key,createJourney(definition));
+    const journey=journeys.get(definition.key);
+    const departure=completedBoarding?.departure??{pos:player.pos.clone(),obj:{rotation:{y:player.obj.rotation.y}}};
+    ride={gate,journey,departure,elapsed:0};
+    journey.reset(definition.reverse,!!completedBoarding);
+    room.group.visible=false;
+    scene.add(journey.group);
+    scene.background=journey.sky;
+    scene.fog=journey.fog;
+    scene.environmentIntensity=journey.reflections;
+    if(librarySun)librarySun.intensity=.29;
+    player.lookAt=null;
+    journey.update(0,1/60,player);
+    rideHud.show(room.area.name,active.layout.byId[gate.target].name,journey.type);
+    cover.dataset.effect='arrive';
+    cover.hidden=false;
+    cover.textContent='';
+    cover.style.opacity='1';
+    setPrompt('');
+  }
+
+  function boardTrain(route){
+    const plan=planTrainBoarding(route,player.pos,room.area,colliders,player.radius);
+    if(!plan)return;
+    const departure={pos:player.pos.clone(),obj:{rotation:{y:player.obj.rotation.y}}};
+    boarding={...createBoarding(plan,player.pos),departure};
+    player.lookAt=null;
+    cover.dataset.effect='arrive';
+    cover.textContent='';
+    cover.style.opacity='0';
+    cover.hidden=false;
+    setPrompt('열차에 타는 중');
+  }
+
+  function updateBoarding(dt){
+    const done=advanceBoarding(boarding,player,dt);
+    cover.style.opacity=String(boarding.fade);
+    if(!done)return;
+    const completed=boarding;
+    const {gate}=completed.board;
+    completed.board.setOpen(0);
+    boarding=null;
+    startRide(gate,chooseJourney(active.id,room.area.id,gate),completed);
+  }
+
+  function stopRide() {
+    if(!ride)return;
+    const {journey,departure}=ride;
+    journey.group.removeFromParent();
+    ride=null;
+    rideHud.hide();
+    cover.hidden=true;
+    room.group.visible=true;
+    player.pos.copy(departure.pos);
+    player.obj.rotation.y=departure.obj.rotation.y;
+    setEnvironment();
+  }
+
+  function updateRide(dt) {
+    if(map.openNow)return false;
+    const {gate,journey}=ride;
+    ride.elapsed+=dt;
+    const done=journey.update(ride.elapsed,dt,player);
+    rideHud.showProgress(journey.progress,journey.label());
+    const remain=journey.duration-ride.elapsed;
+    cover.style.opacity=String(ride.elapsed<.48?1-ride.elapsed/.48:1-THREE.MathUtils.smoothstep(remain,0,.53));
+    if(!done)return false;
+    stopRide();
+    enterRoom(gate.target,gate.key);
+    cover.hidden=false;
+    cover.style.opacity='1';
+    passage={gate,effect:'arrive',start:player.pos.clone(),elapsed:.43,swapped:true,duration:TRAVEL_TIME.arrive};
+    return true;
+  }
+
+  function teleportTo(id) {
+    if(!active || !active.layout.byId[id] || vortex.active || passage || boarding || climb || speaker)return false;
+    stopKart();
+    if(id===room.area.id && !ride)return true;
+    if(ride)stopRide();
+    const target=active.layout.byId[id];
+    const entry=target.spawn?undefined:target.gates.find(g=>g.floor===0);
+    startPassage({target:id,key:entry?.key,effect:'map'});
+    return true;
+  }
+
+  function startPassage(gate) {
+    const definition=gate.mode==='ride'?chooseJourney(active.id,room.area.id,gate):null;
+    if(definition){startRide(gate,definition);return;}
+    const effect=gate.effect??'walk';
+    passage={gate,effect,elapsed:0,swapped:false,start:player.pos.clone(),
+      duration:TRAVEL_TIME[effect]??TRAVEL_TIME.walk};
+    cover.dataset.effect=effect;
+    cover.textContent=gate.mode==='ride'?gate.label:'';
+    cover.style.opacity='0';
+    cover.hidden=false;
+    setPrompt('');
+  }
+
+  function updatePassage(dt) {
+    passage.elapsed+=dt;
+    const {gate,effect,start,duration}=passage;
+    const t=Math.min(1,passage.elapsed/duration);
+    let changed=false;
+    cover.style.opacity=String(t<.5?THREE.MathUtils.smoothstep(t,.03,.49):1-THREE.MathUtils.smoothstep(t,.54,1));
+    if(effect==='magic' && !passage.swapped){
+      const dist=1.40*THREE.MathUtils.smoothstep(t,0,.52);
+      player.pos.set(start.x+gate.dx*dist,start.y,start.z+gate.dz*dist);
+    }
+    if(effect==='pipe'&&!passage.swapped){
+      player.pos.copy(start).lerp(inward(gate,.6),THREE.MathUtils.smoothstep(t,0,.49));
+      player.obj.rotation.y=Math.atan2(gate.dx,gate.dz);
+    }
+    if(t>=.5 && !passage.swapped){
+      passage.swapped=true;
+      enterRoom(gate.target,gate.key);
+      changed=true;
+    }
+    if(effect==='pipe'&&passage.swapped){
+      const exit=room.area.gates.find(candidate=>candidate.key===gate.key);
+      const inset=THREE.MathUtils.lerp(.7,2.34,THREE.MathUtils.smoothstep(t,.51,.93));
+      player.pos.copy(inward(exit,inset));
+    }
+    if(t===1){passage=null;cover.hidden=true;}
+    return changed;
+  }
+
+  function startKart(){
+    player.lookAt=null;
+    room.kart.start(player);
+    avatar?.action('drive');
+    kartHud.show(room.kart,progress.state.bestKartLap);
+    setPrompt('');
+  }
+
+  function stopKart(){
+    if(!room?.kart?.driving)return false;
+    room.kart.stop();
+    avatar?.action(null);
+    kartHud.hide();
+    previous.copy(player.pos);
+    cooldown=.22;
+    return true;
+  }
+
+  function updateKart(dt,keys){
+    if(map.openNow)return;
+    const lap=room.kart.update(dt,keys);
+    if(lap!==null){
+      const best=progress.state.bestKartLap;
+      if(best===null||lap<best){
+        progress.state.bestKartLap=lap;
+        missions.commit('레인보우 로드 최고 기록 · '+lap.toFixed(1)+'초');
+      }else missionPanel.message('한 바퀴 완주 · '+lap.toFixed(1)+'초');
+    }
+    kartHud.show(room.kart,progress.state.bestKartLap);
+  }
+
+  function nearestStair() {
+    if(!room.stairs)return null;
+    for(const stair of room.stairs.links) {
+      if(stair.from!==floor && stair.to!==floor)continue;
+      const up=stair.from===floor;
+      const node=stairPoint(stair,0,up?0:1);
+      if(distance(node.x,node.z)<1.87)return {stair,up};
+    }
+    return null;
+  }
+
+  function startStair(approach) {
+    const {stair,up}=approach;
+    climb={stair,up,elapsed:0,start:player.pos.clone()};
+    stair.root.rotation.y=stair.yaw;
+    setPrompt('');
+  }
+
+  function updateStair(dt) {
+    const {stair,up,start}=climb;
+    const fromY=room.stairs.floors[stair.from];
+    const toY=room.stairs.floors[stair.to];
+    climb.elapsed+=dt;
+    const align=THREE.MathUtils.clamp(climb.elapsed/.25,0,1);
+    const t=THREE.MathUtils.clamp((climb.elapsed-.25)/3.52,0,1);
+    const travel=THREE.MathUtils.smoothstep(t,0,1);
+    const along=up?travel:1-travel;
+    const lift=Math.ceil(along*stair.steps)/stair.steps;
+    const swing=stair.swing??.31;
+    const yaw=stair.yaw+swing*Math.sin(Math.PI*t);
+    stair.root.rotation.y=yaw;
+    const point=stairPoint(stair,THREE.MathUtils.lerp(fromY,toY,lift),along,yaw);
+    player.pos.copy(point).lerp(start,1-align);
+    player.obj.rotation.y=up?yaw+Math.PI:yaw;
+    if(t===1){
+      setFloor(up?stair.to:stair.from);
+      previous.copy(player.pos);
+      climb=null;
+      cooldown=.22;
+    }
+  }
+
+  function nearestInteraction() {
+    const kart=room.kart;
+    if(kart&&distance(kart.launch[0],kart.launch[2])<3.05)
+      return {label:'E · 카트 탑승',run:startKart};
+    let closest=null;
+    const local=localAction();
+    let best=local?.distance??Infinity;
+    for(const item of room.interactables){
+      if((item.floor??0)!==floor||item.enabled?.()===false)continue;
+      const gap=distance(item.x,item.z);
+      if(gap<Math.min(best,item.radius??2)){closest=item;best=gap;}
+    }
+    if(closest)return {label:typeof closest.label==='function'?closest.label():closest.label,run:closest.run};
+    if(local)return local;
+    const stairs=nearestStair();
+    if(stairs){
+      const to=stairs.up?stairs.stair.to:stairs.stair.from;
+      const name=getFloorName(room.area,to);
+      const description=stairs.stair.swing===0?'계단':'움직이는 대계단';
+      return {label:'E '+description+' · '+name+(stairs.up?' 올라가기':' 내려가기'),run:()=>startStair(stairs)};
+    }
+    const train=nearbyTrain(room.trainRoutes,player.pos,floor);
+    if(train)return {label:'E 키로 탑승 · '+train.gate.label,run:()=>boardTrain(train)};
+    const ride=room.area.gates.find(g=>g.mode==='ride' && g.effect!=='train' && gateAt(g,player.pos,floor,2.55));
+    if(ride)return {label:'E '+ride.label,run:()=>startPassage(ride)};
+    return null;
+  }
+
   function interact() {
-    if (vortex.active) return false;
-    if (!active) {
-      const portal = nearestPortal();
-      if (portal) {
+    if(room?.kart?.driving&&!map.openNow)return stopKart();
+    if(vortex.active || passage || boarding || ride || climb || map.openNow || wardrobe.openNow || items.busy)return false;
+    if(!active){
+      const local=localAction();
+      if(local){local.run();return false;}
+      const portal=nearestPortal();
+      if(portal){
         setPrompt('');
-        vortex.start(portal, player);
+        vortex.start(portal,player,lobby.getObjectByName('Portal-'+portal.id));
       }
       return false;
     }
-    if (speaker) {
-      dialogue.close();
-      return false;
+    if(speaker){dialogue.close();return false;}
+    const action=nearestInteraction();
+    if(action){action.run();return false;}
+    const npc=room.cast.findClosest(player.pos,floor);
+    if(npc){
+      speaker=npc;
+      room.cast.speak(npc);
+      dialogue.open(npc,endDialogue);
     }
-    const npc = active.cast.findClosest(player.pos);
-    if (npc) {
-      places.close();
-      speaker = npc;
-      active.cast.speak(npc);
-      dialogue.open(npc, endDialogue);
-      return false;
-    }
-    return distance(...RETURN) < 2.18 && returnToCinema();
+    return false;
   }
 
   function handleKey(event) {
-    if (vortex.active) return true;
-    if (dialogue.handleKey(event)) return true;
-    if (active && event.code === 'Tab') {
-      if (!event.repeat) {
-        if (places.openNow) places.close();
-        else places.open(active, PLACES[active.id]);
+    if(wardrobe.openNow){
+      if(event.code==='Escape'){wardrobe.close();return true;}
+      return false;
+    }
+    if(vortex.active || passage || boarding || climb || items.busy)return true;
+    if(dialogue.handleKey(event))return true;
+    if(map.openNow){
+      if(event.code==='Escape'){
+        if(!event.repeat)map.close();
+        return true;
       }
+      if(event.code==='Tab'){
+        if(!event.repeat)map.stepFocus(event.shiftKey?-1:1);
+        return true;
+      }
+      return event.code!=='Enter'&&event.code!=='Space';
+    }
+    if(active && event.code==='Tab'){
+      if(!event.repeat)map.open();
       return true;
     }
-    if (places.openNow && event.code === 'Escape') {
-      places.close();
+    if(room?.kart?.driving){
+      if(event.code==='Escape'&&!event.repeat)stopKart();
+      return event.code!=='KeyE'&&event.code!=='KeyM'&&!drivingKey(event.code);
+    }
+    if(!ride && avatar){
+      if(event.code==='KeyV'){
+        if(!event.repeat)wardrobe.open(active?.id??'lobby',true);
+        return true;
+      }
+      if(event.code==='KeyI'){
+        if(!event.repeat)items.toggleInventory();
+        return true;
+      }
+      if(event.code==='KeyG'&&items.occupied){
+        if(!event.repeat)items.drop();
+        return true;
+      }
+      if(event.code==='KeyF'&&items.occupied){
+        if(!event.repeat)items.use();
+        return true;
+      }
+    }
+    if(active && event.code==='KeyJ'){
+      if(!event.repeat)missionPanel.toggle(progress.state);
       return true;
+    }
+    if(ride){
+      const digit=/^(?:Digit|Numpad)([0-3])$/.exec(event.code);
+      if(digit){
+        if(!event.repeat)selectRideCamera(digit[1]==='0'?null:Number(digit[1])-1);
+        return true;
+      }
+      return !['KeyR','Enter','Space'].includes(event.code);
     }
     return false;
   }
 
   function toggleDusk() {
-    if(active?.id!=='spirit') return;
+    if(active?.id!=='spirit' || ride || boarding)return;
     active.dusk=!active.dusk;
-    setEnvironment(active);
+    progress.state.dusk=active.dusk;
+    progress.save();
+    setEnvironment();
   }
 
-  function update(time) {
-    const dt = timeOfLastUpdate === undefined ? 1/60 : THREE.MathUtils.clamp(time-timeOfLastUpdate,0,.05);
-    timeOfLastUpdate=time;
-    const changed = vortex.update(dt, player, open);
-    if (speaker && distance(speaker.model.position.x, speaker.model.position.z) > 3.10) dialogue.close();
+  function keepInRoom() {
+    const {width,depth}=room.area;
+    const deck=room.stairs?.decks?.[floor]??room.area.walkBounds;
+    player.pos.x=THREE.MathUtils.clamp(player.pos.x,-width/2+.04,width/2-.04);
+    player.pos.z=THREE.MathUtils.clamp(player.pos.z,-depth/2+.04,depth/2-.04);
+    if(deck){
+      player.pos.x=THREE.MathUtils.clamp(player.pos.x,...deck.x);
+      player.pos.z=THREE.MathUtils.clamp(player.pos.z,...deck.z);
+    }
+  }
 
-    // Keep schedules advancing in all worlds, including those visible through previews.
-    for (const world of worlds) {
-      world.cast.update(dt,time,world===active ? player.pos : null);
-      for(const effect of world.stage.effects) effect(time);
-      world.exitLight.intensity=1.9+Math.sin(time*2.7)*.5;
+  function update(time,keys) {
+    const dt=timeOfLastUpdate===undefined?1/60:THREE.MathUtils.clamp(time-timeOfLastUpdate,0,.05);
+    timeOfLastUpdate=time;
+    missionPanel.update(dt);
+    if(!ride)items.update(dt);
+    let changed=vortex.update(dt,player,open);
+    cooldown=Math.max(0,cooldown-dt);
+    if(boarding)updateBoarding(dt);
+    else if(ride)changed=updateRide(dt)||changed;
+    else if(passage)changed=updatePassage(dt)||changed;
+    else if(climb)updateStair(dt);
+    else if(room?.kart?.driving)updateKart(dt,keys);
+    else if(room){
+      const gate=!speaker && !vortex.active && !map.openNow && !wardrobe.openNow && !items.busy && cooldown===0
+        && room.area.gates.find(g=>g.mode==='walk' && gateAt(g,player.pos,floor,.46)
+          && ((player.pos.x-previous.x)*g.dx+(player.pos.z-previous.z)*g.dz)>.001);
+      if(gate)startPassage(gate);
+      else keepInRoom();
+    }
+    previous.copy(player.pos);
+
+    for(const world of room?[active]:worlds){
+      const current=room??world.entry;
+      const nearPlayer=room&&!ride?player.pos:null;
+      world.routines.update(current,dt,time,speaker,nearPlayer);
+      if(ride)continue;
+      current.cast.update(dt,time,nearPlayer,floor);
+      for(const effect of current.s.effects)effect(time);
+      if(!climb && current.stairs){
+        for(const stair of current.stairs.links)
+          stair.root.rotation.y=stair.yaw+(stair.swing??.31)*.56*Math.sin(time*.91+stair.from*1.40);
+      }
     }
 
-    if (vortex.active) {
+    if(vortex.active || passage || boarding || ride || climb || room?.kart?.driving){
+      setPrompt(boarding?'열차에 타는 중':'');
+      if(room)map.show(active,room,floor,ride?.departure??boarding?.departure??player,time);
+      return changed;
+    }
+    if(wardrobe.openNow||items.busy){
       setPrompt('');
       return changed;
     }
-    if (!active) {
-      const portal = nearestPortal();
-      setPrompt(portal ? portal.label + ' · E 입장' : '');
+    if(!room){
+      const local=localAction();
+      const portal=nearestPortal();
+      setPrompt(local?.label??(portal?portal.label+' · E 입장':''));
       return changed;
     }
-    places.update(player.pos);
-    const nearbyPlace = PLACES[active.id].find(([, x, z]) => distance(x,z) < 7);
-    const near = active.cast.findClosest(player.pos);
-    if (speaker) setPrompt('클릭 또는 1–3 답변 · Esc 대화 닫기');
-    else if (near) setPrompt(near.name + ' · ' + (ACTION[near.action] || near.role) + ' · E 대화');
-    else if (distance(...RETURN) < 2.18) setPrompt('E 영화관으로 돌아가기');
-    else setPrompt((nearbyPlace?.[0] || active.label) + ' · Tab 장소 · R 영화관'
-      + (active.id === 'spirit' ? ' · N 밤과 황혼' : ''));
+    map.show(active,room,floor,player,time);
+    const action=nearestInteraction();
+    const walk=room.area.gates.find(g=>g.mode==='walk' && gateAt(g,player.pos,floor,3.07));
+    const npc=room.cast.findClosest(player.pos,floor);
+    if(speaker)setPrompt('클릭 또는 1–3 답변 · Esc 대화 닫기');
+    else if(action)setPrompt(action.label);
+    else if(walk)setPrompt(walk.style==='brick' && walk.effect==='magic'
+      ?'9번과 10번 승강장 사이의 벽으로 걸어가세요'
+      :active.layout.byId[walk.target].name+' · 걸어서 이동');
+    else if(npc)setPrompt(npc.name+' · '+describeActivity(npc)+' · E 대화');
+    else {
+      const name=getFloorName(room.area,floor);
+      const route=active.id==='wizard'?{
+        kingsCross:'9번과 10번 사이의 벽으로 걸어가세요',
+        platform:'빨간 열차 옆으로 걸어가세요',
+        station:'등불을 든 해그리드를 따라 역 북쪽으로',
+        launch:'선착장 끝에서 E로 신입생과 나룻배 타기',
+        lake:'따뜻한 불빛을 따라 성 입구로',
+      }[room.area.id]:null;
+      setPrompt((route??(room.area.name+(name&&!room.area.name.includes(name)?' · '+name:'')))+' · Tab 지도 · R 영화관');
+    }
     return changed;
   }
 
+  function adjustCamera(position,target){
+    if(!room){
+      clipCamera(position,target,CINEMA_CAMERA_SPACE,lobbyColliders);
+      return;
+    }
+    const {width,depth,ceiling=16}=room.area;
+    const floorY=room.area.floors?.[floor]??0;
+    roomCameraSpace.min.set(-width/2,floorY,-depth/2);
+    roomCameraSpace.max.set(width/2,ceiling,depth/2);
+    clipCamera(position,target,roomCameraSpace,colliders,floorY);
+  }
+
+  function poseCamera(camera){
+    if(room?.kart?.driving){
+      room.kart.poseCamera(camera);
+      return;
+    }
+    if(boarding){
+      lookAtBoarding(camera,boarding,player.pos,adjustCamera);
+      return;
+    }
+    if(ride){
+      previousFov??=camera.fov;
+      ride.journey.poseCamera(camera);
+      return;
+    }
+    if(previousFov!==null){
+      camera.fov=previousFov;
+      camera.updateProjectionMatrix();
+      previousFov=null;
+    }
+    items.cameraPose(camera,adjustCamera);
+    vortex.poseCamera(camera);
+  }
+
   return {
-    get inWorld() { return active !== null; },
-    get controlsLocked() { return vortex.active || dialogue.openNow; },
-    interact, returnToCinema, update, toggleDusk, handleKey,
-    poseCamera: vortex.poseCamera,
-    renderTransition: vortex.render,
+    get inWorld(){return active!==null;},
+    get editorOpen(){return wardrobe.openNow;},
+    get controlsLocked(){return vortex.active || !!passage || !!boarding || !!ride || !!climb || !!room?.kart?.driving || dialogue.openNow || map.openNow || wardrobe.openNow || items.busy;},
+    get guidedWalk(){return passage?.effect==='pipe'||!!climb||!!boarding?.moving||!!ride?.journey.boarding&&!map.openNow;},
+    get floorHeight(){return room?.area.floors?.[floor]??0;},
+    get cameraYaw(){return cameraYaw;},
+    get cameraFraming(){return room?.area.framing;},
+    get indoor(){return !!room?.area.indoor;},
+    interact,returnToCinema,update,toggleDusk,handleKey,adjustCamera,
+    renderInterior(renderer){if(!ride)room?.screen?.render(renderer,timeOfLastUpdate??0);},
+    poseCamera,
+    renderTransition:vortex.render,
+    renderAvatarEditor:wardrobe.render,
   };
 }

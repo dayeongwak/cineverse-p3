@@ -1,24 +1,9 @@
 // Collision, a bouncing ball, and mouse picking with rays.
-// Same rules and numbers as python/physics.py.
 //
 // Colliders live on the ground plane (x, z), because characters only walk:
 //   { type: 'box', lo: [x, z], hi: [x, z], height }      from an AABB (houses, cars, fences)
 //   { type: 'circle', c: [x, z], r, height }            a trunk (trees)
 import * as THREE from 'three';
-
-// models that never block anyone (flat or tiny)
-const SKIP = ['flower', 'grass', 'plant', 'mushroom', 'path', 'driveway', 'ground', 'lily', 'crop', 'road', 'tile'];
-// models where only a thin trunk or pole at the model origin blocks: [name part, radius in m]
-const POLES = [['tree', 0.35], ['light', 0.2], ['sign', 0.15], ['parasol', 0.15], ['pole', 0.2]];
-
-export function makeCollider(name, box, pos) {
-  const height = box.max.y - box.min.y;
-  if (SKIP.some((k) => name.includes(k)) || height < 0.4) return null;
-  for (const [part, r] of POLES) {             // wide canopy or arm, only the pole blocks
-    if (name.includes(part)) return { type: 'circle', c: [pos.x, pos.z], r, height };
-  }
-  return { type: 'box', lo: [box.min.x, box.min.z], hi: [box.max.x, box.max.z], height };
-}
 
 // Move a circle (pos.xz, radius) out of every collider. Sliding along walls comes
 // for free: only the component into the wall is removed.
@@ -127,8 +112,8 @@ export function rayAABB(ray, box) {
   return hit ? hit.distanceTo(ray.origin) : null;
 }
 
-export function rayGround(ray) {
+export function rayGround(ray, height = 0) {
   if (Math.abs(ray.direction.y) < 1e-9) return null;
-  const t = -ray.origin.y / ray.direction.y;
+  const t = (height - ray.origin.y) / ray.direction.y;
   return t > 0 ? t : null;
 }

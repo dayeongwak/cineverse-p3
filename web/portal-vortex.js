@@ -1,78 +1,118 @@
 import * as THREE from 'three';
 
-const fragmentShader = `
-  uniform vec2 uCenter;
-  uniform float uAspect;
-  uniform float uCoverage;
-  uniform float uTime;
-  uniform float uDetail;
+const mirrorFragment = `
   uniform vec3 uTint;
-  varying vec2 vUv;
-
-  float random(vec2 v) {
-    return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453);
-  }
-
+  uniform float uGrowth;
+  uniform float uTime;
+  uniform float uShapeRatio;
+  varying vec2 vGlass;
   void main() {
-    vec2 viewport = vec2(uAspect, 1.);
-    vec2 p = (vUv - uCenter) * viewport;
+    vec2 p = vGlass * vec2(1., uShapeRatio);
     float r = length(p);
-    float corner = length(max(uCenter, 1. - uCenter) * viewport);
-    float edge = mix(-.10, corner + .22, uCoverage);
-    float mask = 1. - smoothstep(edge - .09, edge + .12, r);
-    float theta = atan(p.y, p.x);
-    float twist = theta + log(r + .037) * 2.95 + uTime * 6.2;
-    float bands = pow(max(0., cos(twist * 3.)), 6.);
-    float streak = pow(max(0., cos(twist * 8. - r * 12.)), 16.);
-    vec2 polar = vec2(theta * 27. + log(r + .09) * 26., r * 48. + uTime * 10.);
-    float speck = step(.976, random(floor(polar))) * (1. - smoothstep(.08, .38, length(fract(polar) - .5)));
-    float rim = exp(-abs(r - edge) * 18.);
-    float mood = clamp(bands * .56 + streak * .19 + speck * .5 + rim * .25, 0., 1.);
-    vec3 dark = vec3(.019, .022, .044) + uTint * .13;
-    vec3 color = mix(dark, dark + uTint * .63 + vec3(.10, .07, .11), mood * uDetail);
-    float quiet = smoothstep(.76, .99, uCoverage);
-    color = mix(color, dark * .68, quiet * .81);
-    gl_FragColor = vec4(color, mix(uCoverage, mask, uDetail));
+    float radius = mix(.018, 1.05, uGrowth);
+    float coverage = 1. - smoothstep(radius - .035, radius + .08, r);
+    float entry = smoothstep(0., .075, uTime);
+    float a = atan(p.y, p.x);
+    float twist = a + log(.065 + r) * (3.25 + uGrowth) - uTime * 4.4;
+    float arms = pow(max(0., cos(3. * twist)), 6.);
+    float threads = pow(max(0., cos(8. * twist - r * 16.)), 13.) * .48;
+    float rim = exp(-abs(r - radius * .8) * 30.) * .37;
+    float core = smoothstep(.024, .27, r);
+    vec3 deep = vec3(.019, .022, .048) + uTint * .07;
+    vec3 light = vec3(.18, .22, .29) + uTint * .69;
+    vec3 color = mix(deep, light, clamp((arms * .71 + threads + rim) * core, 0., 1.));
+    gl_FragColor = vec4(color, entry * coverage * (.86 + arms * .13));
     #include <colorspace_fragment>
   }
 `;
 
+const mirrorVertex = `
+  uniform vec2 uCenter;
+  uniform float uWidth;
+  uniform float uHeight;
+  varying vec2 vGlass;
+  void main() {
+    vGlass = (position.xy - uCenter) / vec2(uWidth,uHeight);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+  }
+`;
+
+const smooth = THREE.MathUtils.smoothstep;
+const clamp01 = (value) => THREE.MathUtils.clamp(value, 0, 1);
+
 export function createPortalVortex() {
   const overlay = new THREE.Scene();
   const ortho = new THREE.Camera();
-  const uniforms = {
-    uCenter: { value: new THREE.Vector2(.5, .5) },
-    uAspect: { value: 1 },
-    uCoverage: { value: 0 },
-    uTime: { value: 0 },
-    uDetail: { value: 1 },
-    uTint: { value: new THREE.Color('#b8a3df') },
-  };
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms, fragmentShader,
-    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+  const coverMaterial = new THREE.ShaderMaterial({
+    uniforms: { uOpacity: { value: 0 } },
+    vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: 'uniform float uOpacity; void main(){gl_FragColor=vec4(.022,.018,.033,uOpacity);}',
     transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
-  }));
-  plane.frustumCulled = false;
-  overlay.add(plane);
+  });
+  const cover = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), coverMaterial);
+  cover.frustumCulled = false;
+  overlay.add(cover);
+
+  const glassMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      uCenter: { value: new THREE.Vector2() },
+      uWidth: { value: 1 }, uHeight: { value: 1 }, uShapeRatio: { value: 1 },
+      uTint: { value: new THREE.Color() }, uGrowth: { value: 0 }, uTime: { value: 0 },
+    },
+    vertexShader: mirrorVertex,
+    fragmentShader: mirrorFragment,
+    transparent: true, depthWrite: false, toneMapped: false,
+  });
+  const glass = new THREE.Mesh(undefined, glassMaterial);
+  glass.geometry.dispose();
+  glass.name = 'Mirror vortex';
+  glass.position.z = .018;
+  glass.renderOrder = 5;
 
   const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const cameraTarget = new THREE.Quaternion();
+  const lookMatrix = new THREE.Matrix4();
   let passage = null;
-  const center = new THREE.Vector3();
-  const target = new THREE.Vector3();
-  const cameraDirection = new THREE.Vector3();
-  const beforeLook = new THREE.Quaternion();
 
-  function start(world, player) {
+  function start(world, player, surface) {
     if (passage) return;
-    const reduced = Boolean(reducedMotion?.matches);
-    const screen = new THREE.Vector3(world.x, 2.44, world.z + .24);
+    const reduced = Boolean(reducedMotion?.matches || !surface);
+    const screen = new THREE.Vector3(world.x, 2.7, world.z);
+    const normal = new THREE.Vector3(0, 0, 1);
+    const originalScale = player.obj.scale.clone();
+    const from = player.pos.clone();
+
+    if (!reduced) {
+      surface.geometry.computeBoundingBox();
+      const localCenter = surface.geometry.boundingBox.getCenter(new THREE.Vector3());
+      const size = surface.geometry.boundingBox.getSize(new THREE.Vector3());
+      screen.copy(surface.localToWorld(localCenter.clone()));
+      normal.transformDirection(surface.matrixWorld);
+      const uniforms = glassMaterial.uniforms;
+      uniforms.uCenter.value.set(localCenter.x, localCenter.y);
+      uniforms.uWidth.value = size.x;
+      uniforms.uHeight.value = size.y;
+      uniforms.uShapeRatio.value = size.y / size.x;
+      uniforms.uTime.value = 0;
+      uniforms.uGrowth.value = 0;
+      uniforms.uTint.value.set(world.color);
+      glass.geometry = surface.geometry;
+      surface.add(glass);
+    }
+
+    const playerBounds = new THREE.Box3().setFromObject(player.obj);
+    const actualHeight = playerBounds.getSize(new THREE.Vector3()).y;
+    const bodyCenter = actualHeight > .4 && actualHeight < 4.5 ? actualHeight * .49 : .92;
     passage = {
-      world, screen, reduced, from: player.pos.clone(), elapsed: 0, arrived: false,
-      pull: reduced ? .20 : .82, reveal: reduced ? .26 : .64,
+      world, screen, reduced, from, originalScale, elapsed: 0, arrived: false, cameraFrom: null,
+      startYaw: player.obj.rotation.y,
+      targetYaw: Math.atan2(-normal.x, -normal.z),
+      sink: screen.clone().addScaledVector(normal, -.43).add(new THREE.Vector3(0, -bodyCenter * .48, 0)),
+      cameraGoal: screen.clone().addScaledVector(normal, 1.67),
+      form: reduced ? 0 : .38,
+      closeAt: reduced ? .22 : 1.43,
+      reveal: reduced ? .25 : .46,
     };
-    uniforms.uTint.value.set(world.color);
-    uniforms.uDetail.value = reduced ? 0 : 1;
   }
 
   function update(dt, player, enter) {
@@ -80,55 +120,60 @@ export function createPortalVortex() {
     const p = passage;
     p.elapsed += dt;
     let changed = false;
+
     if (!p.arrived) {
-      const t = THREE.MathUtils.clamp(p.elapsed / p.pull, 0, 1);
       if (!p.reduced) {
-        target.set(p.world.x, 0, p.world.z + .41);
-        player.pos.lerpVectors(p.from, target, t * t * (2 - t));
-        player.obj.rotation.y = Math.atan2(p.world.x - p.from.x, p.world.z - p.from.z);
+        const u = clamp01((p.elapsed - p.form) / (p.closeAt - p.form));
+        const travel = u * u * (2.15 - 1.15 * u);
+        const shrink = 1 - .52 * smooth(u, .62, 1);
+        player.pos.lerpVectors(p.from, p.sink, travel);
+        player.pos.y = THREE.MathUtils.lerp(p.from.y, p.sink.y, smooth(u, .18, 1));
+        player.obj.scale.copy(p.originalScale).multiplyScalar(shrink);
+        const angle = THREE.MathUtils.euclideanModulo(p.targetYaw - p.startYaw + Math.PI, 2 * Math.PI) - Math.PI;
+        player.obj.rotation.y = p.startYaw + angle * smooth(p.elapsed, .12, .71);
+        glassMaterial.uniforms.uTime.value = p.elapsed;
+        glassMaterial.uniforms.uGrowth.value = smooth(p.elapsed, 0, p.closeAt * .95);
       }
-      if (t >= 1) {
+      if (p.elapsed + .00001 >= p.closeAt) {
         p.arrived = true;
+        glass.removeFromParent();
+        player.obj.scale.copy(p.originalScale);
         changed = enter(p.world);
       }
     }
-    if (p.elapsed >= p.pull + p.reveal) passage = null;
+
+    if (p.elapsed >= p.closeAt + p.reveal) passage = null;
     return changed;
+  }
+
+  function cancel(player) {
+    if (!passage) return;
+    player.obj.scale.copy(passage.originalScale);
+    glass.removeFromParent();
+    passage = null;
   }
 
   function poseCamera(camera) {
     if (!passage || passage.reduced || passage.arrived) return;
-    const t = THREE.MathUtils.clamp(passage.elapsed / passage.pull, 0, 1);
-    const pull = t * t;
-    beforeLook.copy(camera.quaternion);
-    camera.position.lerp(passage.screen, .54 * pull);
-    camera.lookAt(passage.screen);
-    camera.quaternion.slerp(beforeLook, 1 - THREE.MathUtils.smoothstep(t, 0, .54));
-    camera.rotateZ(Math.sin(t * 2.5) * -.10);
+    const p = passage;
+    if (!p.cameraFrom) p.cameraFrom = { position: camera.position.clone(), rotation: camera.quaternion.clone() };
+    const approach = smooth(p.elapsed, .09, p.closeAt);
+    camera.position.lerpVectors(p.cameraFrom.position, p.cameraGoal, approach);
+    lookMatrix.lookAt(camera.position, p.screen, camera.up);
+    cameraTarget.setFromRotationMatrix(lookMatrix);
+    camera.quaternion.copy(p.cameraFrom.rotation).slerp(cameraTarget, smooth(p.elapsed, 0, .55));
+    camera.rotateZ(Math.sin(approach * Math.PI) * -.10);
     camera.updateMatrixWorld();
   }
 
-  function render(renderer, camera) {
+  function render(renderer) {
     if (!passage) return;
     const p = passage;
-    const t = p.arrived
-      ? 1 - THREE.MathUtils.smoothstep(p.elapsed - p.pull, 0, p.reveal)
-      : THREE.MathUtils.smootherstep(p.elapsed, 0, p.pull);
-    const viewport = uniforms.uCenter.value;
-    viewport.set(.5, .5);
-    if (!p.arrived && !p.reduced) {
-      camera.getWorldDirection(cameraDirection);
-      if (cameraDirection.dot(center.copy(p.screen).sub(camera.position)) > .15) {
-        center.copy(p.screen).project(camera);
-        viewport.set(
-          THREE.MathUtils.clamp(.5 + center.x * .5, .22, .78),
-          THREE.MathUtils.clamp(.5 + center.y * .5, .22, .78),
-        );
-      }
-    }
-    uniforms.uAspect.value = camera.aspect;
-    uniforms.uTime.value = p.elapsed;
-    uniforms.uCoverage.value = t;
+    const opacity = p.arrived
+      ? 1 - smooth(p.elapsed - p.closeAt, 0, p.reveal)
+      : smooth(p.elapsed, p.reduced ? 0 : p.closeAt - .13, p.closeAt - .028);
+    if (opacity <= .001) return;
+    coverMaterial.uniforms.uOpacity.value = opacity;
     const autoClear = renderer.autoClear;
     renderer.autoClear = false;
     try {
@@ -138,5 +183,5 @@ export function createPortalVortex() {
     }
   }
 
-  return { get active() { return passage !== null; }, start, update, poseCamera, render };
+  return { get active() { return passage !== null; }, start, cancel, update, poseCamera, render };
 }

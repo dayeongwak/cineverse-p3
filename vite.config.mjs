@@ -6,28 +6,25 @@ import { cpSync, copyFileSync } from 'node:fs';
 const ROOT = import.meta.dirname;
 
 export default defineConfig({
-    input: resolve(ROOT, 'web/index.html'),
+    base: './',
 
     build: {
         outDir: 'dist',
         emptyOutDir: true,
+        rolldownOptions: {
+            input: [resolve(ROOT, 'index.html'), resolve(ROOT, 'web/index.html')],
+        },
     },
 
     plugins: [
         {
-            name: 'copy-starter-assets',
+            name: 'copy-runtime-assets',
             apply: 'build',
 
             closeBundle() {
                 cpSync(
                     resolve(ROOT, 'assets'),
                     resolve(ROOT, 'dist/assets'),
-                    { recursive: true }
-                );
-
-                cpSync(
-                    resolve(ROOT, 'docs'),
-                    resolve(ROOT, 'dist/docs'),
                     { recursive: true }
                 );
 

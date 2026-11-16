@@ -1,0 +1,192 @@
+import * as THREE from 'three';
+import { CAST } from './cast.js';
+import { NPC_DUTIES } from './npc-duties.js';
+import { makeCastActor, poseCastActor } from './people.js';
+import { findWalkPath } from './walk-path.js';
+
+const HOUR_SECONDS=9;
+const SHIFT_SECONDS=6*HOUR_SECONDS;
+const GROUND=.025;
+
+const actions={
+  walk:'이동 중', book:'책을 읽는 중', wand:'주문 연습 중', eat:'간식을 먹는 중',
+  scrub:'청소 중', carry:'물건을 옮기는 중', stoke:'보일러를 돌보는 중',
+  lever:'장치를 조작하는 중', write:'기록 중', memory:'기억 정리 중',
+  argue:'이야기하는 중', trade:'물건을 살피는 중', offer:'손을 내미는 중',
+  greet:'인사하는 중', ice:'얼음 마법을 쓰는 중',
+  graze:'풀을 뜯는 중', haul:'얼음 운반 준비 중', look:'주변을 살피는 중',
+};
+
+export function describeActivity(actor){
+  return actor.activity??actions[actor.action]??actor.role;
+}
+
+export function filmClock(time){
+  const minutes=(360+Math.floor(time/HOUR_SECONDS*6)*10)%(24*60);
+  const twoDigits=value=>String(value).padStart(2,'0');
+  return twoDigits(Math.floor(minutes/60))+':'+twoDigits(minutes%60);
+}
+
+// Each room has a separate coordinate system. Only connections both NPCs and
+// players can reach from the ground floor are considered.
+function passageRoute(layout,from,to,rides){
+  const queue=[{area:from,gates:[]}];
+  const visited=new Set([from]);
+  for(const {area,gates} of queue){
+    if(area===to)return gates;
+    for(const gate of layout.byId[area].gates){
+      const arrival=layout.byId[gate.target].gates.find(next=>next.key===gate.key);
+      if(visited.has(gate.target)||gate.floor!==0||arrival.floor!==0)continue;
+      if(gate.mode==='ride'&&!rides.includes(gate.effect))continue;
+      visited.add(gate.target);
+      queue.push({area:gate.target,gates:[...gates,gate]});
+    }
+  }
+  return null;
+}
+
+function gatePoint(gate){
+  const inset=gate.mode==='ride'?.66:.52;
+  return new THREE.Vector3(gate.x-inset*gate.dx,GROUND,gate.z-inset*gate.dz);
+}
+
+function makeShift(from,to,row,layout,roomFor,rides){
+  const gates=passageRoute(layout,from.area,to.area,rides);
+  if(!gates)return null;
+  let time=0, distance=0;
+  const steps=[];
+  let room=roomFor(from.area);
+  let point=new THREE.Vector3(from.x,GROUND,from.z);
+  const speed=row[6]*1.13;
+  const radius=THREE.MathUtils.clamp(row[5]*.19,.26,.47);
+
+  function walk(destination){
+    if(point.distanceToSquared(destination)<.000001)return true;
+    const colliders=room.colliders.filter(c=>(c.level??0)===0);
+    const path=findWalkPath(point,destination,room.area,colliders,radius);
+    if(!path)return false;
+    for(const next of path){
+      const length=point.distanceTo(next);
+      if(length<.0001)continue;
+      const duration=length/speed;
+      const yaw=Math.atan2(next.x-point.x,next.z-point.z);
+      steps.push({start:time,end:time+duration,area:room.area.id,from:point,to:next,yaw,distance,length});
+      time+=duration;
+      distance+=length;
+      point=next;
+    }
+    return true;
+  }
+
+  for(const gate of gates){
+    if(!walk(gatePoint(gate)))return null;
+    if(gate.mode==='ride'){
+      const duration=2.2;
+      steps.push({start:time,end:time+duration,area:room.area.id,ride:gate.effect,target:gate.target});
+      time+=duration;
+    }
+    room=roomFor(gate.target);
+    const arrival=room.area.gates.find(next=>next.key===gate.key);
+    point=gatePoint(arrival);
+  }
+  if(!walk(new THREE.Vector3(to.x,GROUND,to.z)))return null;
+  return {steps,time,rate:Math.max(1,time/(SHIFT_SECONDS-8))};
+}
+
+function sample(record,time){
+  const clock=Math.max(0,time-record.delay-record.paused);
+  const shift=Math.floor(clock/SHIFT_SECONDS);
+  const index=shift%record.duties.length;
+  const plan=record.plans?.[index];
+  if(!plan)return record.duties[0];
+  const target=record.duties[index];
+  const progress=(clock%SHIFT_SECONDS)*plan.rate;
+  if(shift===0||progress>=plan.time)return target;
+  const step=plan.steps.find(step=>progress<step.end);
+  if(step.ride){
+    return {area:step.area,ride:true,activity:'승강기로 '+record.layout.byId[step.target].name+' 이동 중'};
+  }
+  const t=(progress-step.start)/(step.end-step.start);
+  return {
+    area:step.area,x:THREE.MathUtils.lerp(step.from.x,step.to.x,t),
+    z:THREE.MathUtils.lerp(step.from.z,step.to.z,t),yaw:step.yaw,action:'walk',
+    activity:step.area===target.area?'업무 자리로 이동 중':'이동 중 · 목적지 '+record.layout.byId[target.area].name,
+    stride:step.distance+step.length*t,
+  };
+}
+
+export function createNpcRoutines(worldId,layout,baseRoster,roomFor){
+  const definitions=NPC_DUTIES[worldId];
+  const records=Object.entries(definitions).map(([id,duties],index)=>({
+    id,duties,layout,row:CAST[worldId].find(row=>row[0]===id),
+    delay:1.1*index,paused:0,actor:null,
+    rides:worldId==='spirit'?['lift']:[],
+  }));
+  const managed=new Set(Object.keys(definitions));
+  const roster=new Map();
+  let version=0, ready=false, shownRoom=null, lastTime;
+
+  function updateRoster(states){
+    let changed=false;
+    for(const [record,state] of states){
+      if(record.area!==state.area||record.activity!==state.activity)changed=true;
+      record.area=state.area;
+      record.activity=state.activity;
+    }
+    if(!changed)return;
+    for(const [id,npcs] of baseRoster)roster.set(id,npcs.filter(npc=>!managed.has(npc.id)));
+    for(const record of records){
+      roster.get(record.area).push({id:record.id,name:record.row[1],activity:record.activity});
+    }
+    version++;
+  }
+
+  function prepare(){
+    if(ready)return;
+    for(const record of records){
+      const duties=record.duties;
+      const plans=duties.map((duty,index)=>
+        makeShift(duties[(index+duties.length-1)%duties.length],duty,record.row,layout,roomFor,record.rides));
+      // Preserve a usable character if a set changes and a scheduled path becomes blocked.
+      if(plans.every(Boolean))record.plans=plans;
+    }
+    ready=true;
+  }
+
+  function update(room,dt,time,speaker=null,player=null){
+    const elapsed=lastTime===undefined?0:Math.max(0,time-lastTime);
+    lastTime=time;
+    if(shownRoom!==room){
+      shownRoom?.cast.setVisitors([]);
+      shownRoom=room;
+    }
+    const visitors=[];
+    const states=records.map(record=>{
+      const talking=!!speaker&&speaker===record.actor;
+      if(talking)record.paused+=elapsed;
+      const state=sample(record,time);
+      if(state.area!==room.area.id||state.ride){
+        record.actor?.model.removeFromParent();
+        return [record,state];
+      }
+      const actor=record.actor??=makeCastActor(room.s,record.row,undefined,record.delay);
+      if(actor.model.parent!==room.group){
+        room.group.add(actor.model);
+        actor.mark.visible=false;
+        actor.model.rotation.y=state.yaw;
+      }
+      actor.model.position.set(state.x,GROUND,state.z);
+      actor.activity=talking?'대화 중':state.activity;
+      actor.stride=state.stride??0;
+      const yaw=talking&&player?Math.atan2(player.x-state.x,player.z-state.z):state.yaw;
+      poseCastActor(actor,dt,time,talking?'talk':state.action,yaw);
+      visitors.push(actor);
+      return [record,talking?{...state,activity:actor.activity}:state];
+    });
+    room.cast.setVisitors(visitors);
+    updateRoster(states);
+  }
+
+  updateRoster(records.map(record=>[record,record.duties[0]]));
+  return {managed,roster,prepare,update,get version(){return version;}};
+}

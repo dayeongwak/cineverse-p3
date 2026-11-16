@@ -1,0 +1,400 @@
+import { filmClock } from './npc-routines.js';
+
+const FONT='system-ui, "Malgun Gothic", sans-serif';
+const OUTLINE='#aeb1bd96';
+const INK='#e8e7ef';
+const NPC_INK='#ffd384';
+
+function element(tag,className,content) {
+  const el=document.createElement(tag);
+  if(className)el.className=className;
+  if(content)el.textContent=content;
+  return el;
+}
+
+function makeCanvas(width,height,label) {
+  const canvas=element('canvas');
+  canvas.width=width;
+  canvas.height=height;
+  canvas.setAttribute('role','img');
+  canvas.setAttribute('aria-label',label);
+  return canvas;
+}
+
+function line(ctx,x1,y1,x2,y2) {
+  ctx.beginPath();
+  ctx.moveTo(x1,y1);
+  ctx.lineTo(x2,y2);
+  ctx.stroke();
+}
+
+function dot(ctx,x,y,radius,color) {
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.arc(x,y,radius,0,Math.PI*2);
+  ctx.fill();
+}
+
+function text(ctx,label,x,y,maxWidth,size,color,weight=500) {
+  ctx.fillStyle=color;
+  ctx.font=weight+' '+size+'px '+FONT;
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillText(label,x,y,maxWidth);
+}
+
+function grid(ctx,w,h,spacing=25) {
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle='#171d28';
+  ctx.fillRect(0,0,w,h);
+  ctx.lineWidth=1;
+  ctx.strokeStyle='#a8b3c913';
+  for(let x=spacing/2;x<w;x+=spacing)line(ctx,x,0,x,h);
+  for(let y=spacing/2;y<h;y+=spacing)line(ctx,0,y,w,y);
+}
+
+export function getFloorName(area,floor) {
+  return area.floorLabels?.[floor] ?? area.floorLabel ?? '';
+}
+
+function drawPlan(canvas,room,floor,player,accent,detailed,major) {
+  const ctx=canvas.getContext('2d');
+  const w=canvas.width,h=canvas.height;
+  const {area}=room;
+  grid(ctx,w,h,detailed?24:19);
+  const padding=detailed?40:12;
+  const scale=Math.min((w-padding*2)/area.width,(h-padding*2)/area.depth);
+  const point=(x,z)=>[w/2+x*scale,h/2+z*scale];
+  const [left,top]=point(-area.width/2,-area.depth/2);
+  ctx.fillStyle=room.theme.ground+'88';
+  const [groundWidth,groundDepth,gx=0,gz=0]=area.platform??[area.width,area.depth];
+  ctx.fillRect(...point(gx-groundWidth/2,gz-groundDepth/2),groundWidth*scale,groundDepth*scale);
+  ctx.strokeStyle=OUTLINE;
+  ctx.lineWidth=detailed?2:1;
+  ctx.strokeRect(left,top,area.width*scale,area.depth*scale);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left,top,area.width*scale,area.depth*scale);
+  ctx.clip();
+  ctx.fillStyle='#14182488';
+  for(const c of room.colliders){
+    if((c.level??0)!==floor)continue;
+    const [x,z]=point(...c.lo);
+    ctx.fillRect(x,z,(c.hi[0]-c.lo[0])*scale,(c.hi[1]-c.lo[1])*scale);
+  }
+  const stairs=room.stairs;
+  if(stairs){
+    ctx.strokeStyle='#e3ca9777';
+    ctx.lineWidth=Math.max(2,scale*1.42);
+    for(const stair of stairs.links) {
+      if(stair.from!==floor && stair.to!==floor)continue;
+      const from=point(stair.x,stair.z);
+      const to=point(stair.x-Math.sin(stair.yaw)*stair.length,stair.z-Math.cos(stair.yaw)*stair.length);
+      line(ctx,...from,...to);
+    }
+  }
+  for(const feature of room.features){
+    if((feature.floor??0)!==floor||feature.enabled?.()===false)continue;
+    const [x,y]=point(feature.x,feature.z);
+    dot(ctx,x,y,detailed?3.8:2,feature.color);
+    if(detailed && area.width*scale>=139)text(ctx,feature.label,x,y-12,147,11,'#fcf0d9',600);
+  }
+  ctx.restore();
+  if(room.kart){
+    ctx.strokeStyle='#c5a4f1';
+    ctx.lineWidth=Math.max(2,scale*4.3);
+    ctx.beginPath();
+    for(const [index,coord] of room.kart.mapPoints.entries()){
+      if(index===0)ctx.moveTo(...point(...coord));
+      else ctx.lineTo(...point(...coord));
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+  const railKeys=new Set();
+  for(const board of room.trainBoards??[]){
+    if(board.gate.floor!==floor)continue;
+    railKeys.add(board.gate.key);
+    const [x,y]=point(board.door.x,board.door.z);
+    ctx.strokeStyle='#e9c195';
+    ctx.lineWidth=detailed?5:3;
+    const {x:tx,z:tz}=board.tangent;
+    const half=board.clearWidth*scale*.5;
+    line(ctx,x-tx*half,y-tz*half,x+tx*half,y+tz*half);
+    if(detailed)text(ctx,'열차 문',x,y-11,66,10,'#f1ede5',650);
+  }
+  for(const gate of area.gates){
+    if(gate.floor!==floor || railKeys.has(gate.key))continue;
+    const [x,y]=point(gate.x,gate.z);
+    const len=gate.width*scale/2;
+    ctx.strokeStyle=gate.mode==='ride'?'#e9c195':accent;
+    ctx.lineWidth=detailed?5:3;
+    line(ctx,x-gate.dz*len,y-gate.dx*len,x+gate.dz*len,y+gate.dx*len);
+    if(detailed){
+      const labelX=x+(gate.dx?gate.dx*20:0);
+      const limitX=Math.min(w-54,Math.max(54,labelX));
+      text(ctx,gate.label,limitX,y+(gate.dz===1?14:-13),108,11,'#f1ede5',650);
+    }
+  }
+  const ids=new Set(major.map(npc=>npc.id));
+  const pins=[];
+  for(const actor of room.cast?.actors??[]){
+    if(!ids.has(actor.id)||(actor.floor??0)!==floor)continue;
+    const {x,z}=actor.model.position;
+    const [mx,my]=point(x,z);
+    dot(ctx,mx,my,detailed?5.4:3.4,'#25202c');
+    dot(ctx,mx,my,detailed?3.9:2.3,NPC_INK);
+    if(detailed)pins.push({x:mx,y:my,name:actor.name});
+  }
+  const [px,py]=point(player.pos.x,player.pos.z);
+  const labels=[];
+  for(const pin of pins){
+    const x=Math.min(w-53,Math.max(53,pin.x));
+    const y=[17,-17,34,-34,51,-51,68,-68].map(offset=>pin.y+offset).find(y=>
+      y>13&&y<h-13
+      &&!pins.some(other=>Math.abs(x-other.x)<48&&Math.abs(y-other.y)<13)
+      &&!(Math.abs(x-px)<50&&Math.abs(y-py)<16)
+      &&!labels.some(other=>Math.abs(x-other.x)<92&&Math.abs(y-other.y)<16));
+    if(y===undefined)continue;
+    labels.push({x,y});
+    ctx.strokeStyle='#ffd38482';
+    ctx.lineWidth=1;
+    line(ctx,pin.x,pin.y,x,y-Math.sign(y-pin.y)*7);
+    ctx.fillStyle='#20232cee';
+    ctx.fillRect(x-44,y-7,88,14);
+    text(ctx,pin.name,x,y,82,10,NPC_INK,650);
+  }
+  const size=detailed?9:5;
+  ctx.save();
+  ctx.translate(px,py);
+  ctx.rotate(-player.obj.rotation.y+Math.PI);
+  ctx.fillStyle='#fff8e6';
+  ctx.strokeStyle='#171b25';
+  ctx.lineWidth=1.5;
+  ctx.beginPath();
+  ctx.moveTo(0,-size*1.35);
+  ctx.lineTo(size*.72,size*.76);
+  ctx.lineTo(0,size*.39);
+  ctx.lineTo(-size*.72,size*.76);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  text(ctx,'N',w-(detailed?18:12),detailed?17:12,24,detailed?11:9,INK,650);
+}
+
+function drawRoutes(canvas,world,activeId,seen) {
+  const ctx=canvas.getContext('2d');
+  const w=canvas.width,h=canvas.height;
+  grid(ctx,w,h,26);
+  const {areas,byId,links}=world.layout;
+  const maxX=Math.max(...areas.map(a=>a.map[0]));
+  const maxZ=Math.max(...areas.map(a=>a.map[1]));
+  const pos=a=>[74+a.map[0]*(w-148)/Math.max(maxX,1),35+a.map[1]*(h-76)/Math.max(maxZ,1)];
+  for(const {a,b,mode,effect} of links){
+    const [x1,y1]=pos(byId[a.areaId]);
+    const [x2,y2]=pos(byId[b.areaId]);
+    ctx.strokeStyle=effect==='pipe'?'#9edaab':mode==='ride'?'#e6c595a6':'#96a2b99e';
+    ctx.lineWidth=2.3;
+    ctx.setLineDash(mode==='ride'?[7,5]:[]);
+    line(ctx,x1,y1,x2,y2);
+  }
+  ctx.setLineDash([]);
+  const labelWidth=Math.min(133,(w-148)/Math.max(maxX,1)-6);
+  const marks=[];
+  for(const area of areas){
+    const [x,y]=pos(area);
+    const current=area.id===activeId;
+    const visited=seen.has(area.id);
+    dot(ctx,x,y,current?9.2:6.3,current?world.color:visited?'#d8dde8':'#8b96ab');
+    if(current)dot(ctx,x,y,3,'#252d3c');
+    const cast=world.majorByArea.get(area.id);
+    if(cast?.length){
+      dot(ctx,x+12,y-7,5.8,'#25202c');
+      dot(ctx,x+12,y-7,4.2,NPC_INK);
+    }
+    ctx.fillStyle=current?'#343447':'#191f2be8';
+    ctx.fillRect(x-labelWidth/2,y+9,labelWidth,21);
+    text(ctx,area.name,x,y+19,labelWidth-5,current?14:13,current?'#ffeed3':INK,current?750:550);
+    marks.push({area,x:x/w*100,y:y/h*100,width:labelWidth/w*100,current});
+  }
+  return marks;
+}
+
+export function createWorldMap(canOpen,goTo) {
+  const compact=element('button','world-map-compact');
+  compact.type='button';
+  compact.id='world-map-small';
+  compact.setAttribute('aria-label','미니맵 크게 보기');
+  compact.setAttribute('aria-expanded','false');
+  compact.hidden=true;
+  const location=element('span','world-map-location');
+  const small=makeCanvas(168,102,'현재 장소 평면도');
+  compact.append(location,small);
+
+  const overlay=element('div','world-map-backdrop');
+  overlay.id='world-map-overlay';
+  overlay.hidden=true;
+  const dialog=element('section','world-map-dialog');
+  dialog.setAttribute('role','dialog');
+  dialog.setAttribute('aria-modal','true');
+  dialog.setAttribute('aria-labelledby','world-map-title');
+  const header=element('header','world-map-header');
+  const heading=element('h2','','세계 지도');
+  heading.id='world-map-title';
+  const clock=element('time','world-map-clock');
+  clock.setAttribute('aria-label','영화 세계의 시간');
+  const closeButton=element('button','world-map-close','×');
+  closeButton.id='world-map-close';
+  closeButton.type='button';
+  closeButton.setAttribute('aria-label','미니맵 접기');
+  header.append(heading,clock,closeButton);
+
+  const content=element('div','world-map-content');
+  const grids=element('div','world-map-grids');
+  const routePane=element('section','world-map-pane');
+  const overview=makeCanvas(898,360,'영화 세계의 장소 연결 지도');
+  const routeScroll=element('div','world-map-route-scroll');
+  const routeLayer=element('div','world-map-route-layer');
+  const buttons=element('div','world-map-destinations');
+  routeLayer.append(overview,buttons);
+  routeScroll.append(routeLayer);
+  const routeLegend=element('p','world-map-legend');
+  routePane.append(element('h3','','전체 동선'),routeScroll,routeLegend);
+  const localPane=element('section','world-map-pane');
+  const floorTitle=element('h3');
+  const plan=makeCanvas(350,284,'현재 층 평면도');
+  const legend=element('p','world-map-legend','흰색 화살표는 내 위치 · 금색은 주요 NPC · 민트색은 활동');
+  localPane.append(floorTitle,plan,legend);
+  grids.append(routePane,localPane);
+  const routes=element('p','world-map-nearby');
+  const roster=element('section','world-map-npcs');
+  roster.setAttribute('aria-label','주요 NPC 위치');
+  const rosterList=element('div','world-map-npc-list');
+  roster.append(element('h3','','주요 NPC의 위치와 활동'),rosterList);
+  content.append(grids,routes,roster);
+  dialog.append(header,content);
+  overlay.append(dialog);
+  document.body.append(compact,overlay);
+
+  let world,room,floor,player;
+  let lastDraw=-Infinity;
+  let lastRoom;
+  let lastRosterVersion;
+
+  function close() {
+    if(overlay.hidden)return;
+    overlay.hidden=true;
+    compact.setAttribute('aria-expanded','false');
+    if(!compact.hidden)compact.focus();
+  }
+
+  function draw(t) {
+    if(t-lastDraw<.075 || !room)return;
+    lastDraw=t;
+    const major=world.majorByArea.get(room.area.id)??[];
+    drawPlan(small,room,floor,player,world.color,false,major);
+    if(!overlay.hidden)drawPlan(plan,room,floor,player,world.color,true,major);
+  }
+
+  function renderDestinations(){
+    const marks=drawRoutes(overview,world,room.area.id,world.seen);
+    for(const [index,{area,x,y,width,current}] of marks.entries()){
+      let button=buttons.children[index];
+      if(button?.dataset.location!==area.id){
+        const next=element('button','world-map-destination');
+        next.type='button';
+        next.dataset.location=area.id;
+        next.setAttribute('aria-label',area.name+'으로 순간이동');
+        next.addEventListener('click',()=>{if(goTo(area.id))close();});
+        if(button)button.replaceWith(next);
+        else buttons.append(next);
+        button=next;
+      }
+      const residents=(world.majorByArea.get(area.id)??[]).map(npc=>npc.name).join(', ');
+      button.title=residents?area.name+' · '+residents:area.name+' (순간이동)';
+      button.style.left=x+'%';
+      button.style.top=y+'%';
+      button.style.width=width+'%';
+      if(current)button.setAttribute('aria-current','location');
+      else button.removeAttribute('aria-current');
+    }
+    while(buttons.children.length>marks.length)buttons.lastElementChild.remove();
+    renderRoster();
+    lastRosterVersion=world.routines.version;
+  }
+
+  function renderRoster(){
+    const focused=rosterList.contains(document.activeElement)?document.activeElement.dataset.location:null;
+    const locations=[];
+    for(const [id,npcs] of world.majorByArea){
+      if(!npcs.length)continue;
+      const area=world.layout.byId[id];
+      const button=element('button','world-map-npc-location');
+      button.type='button';
+      button.dataset.location=id;
+      const details=npcs.map(npc=>npc.activity?npc.name+' · '+npc.activity:npc.name);
+      button.append(element('strong','',area.name),element('span','',details.join('\n')));
+      button.addEventListener('click',()=>{if(goTo(id))close();});
+      locations.push(button);
+    }
+    rosterList.replaceChildren(...locations);
+    if(focused)(locations.find(button=>button.dataset.location===focused)??closeButton).focus({preventScroll:true});
+  }
+
+  function stepFocus(direction){
+    const elements=[closeButton,...buttons.children,...rosterList.children];
+    const index=elements.indexOf(document.activeElement);
+    elements[(index+direction+elements.length)%elements.length].focus();
+  }
+
+  function open() {
+    if(!world || !canOpen())return;
+    overlay.hidden=false;
+    compact.setAttribute('aria-expanded','true');
+    renderDestinations();
+    drawPlan(plan,room,floor,player,world.color,true,world.majorByArea.get(room.area.id)??[]);
+    closeButton.focus();
+  }
+
+  compact.addEventListener('click',open);
+  closeButton.addEventListener('click',close);
+  overlay.addEventListener('click',event=>{if(event.target===overlay)close();});
+
+  function show(nextWorld,nextRoom,nextFloor,avatar,t) {
+    world=nextWorld;
+    room=nextRoom;
+    floor=nextFloor;
+    player=avatar;
+    compact.hidden=false;
+    const now=filmClock(t);
+    if(clock.textContent!==now)clock.textContent=now;
+    const key=world.id+'/'+room.area.id+'/'+floor;
+    if(lastRoom!==key){
+      lastRoom=key;
+      lastDraw=-Infinity;
+      const level=getFloorName(room.area,floor);
+      const current=room.area.name+(level && !room.area.name.includes(level)?' · '+level:'');
+      compact.style.setProperty('--map-accent',world.color);
+      location.textContent=current;
+      heading.textContent=world.label+' 지도';
+      floorTitle.textContent=current;
+      routeLegend.textContent='장소 이름을 누르면 순간이동 · '+(world.id==='mario'?'녹색 점선은 파이프':'점선은 탑승 경로')+' · 금색 점은 주요 NPC';
+      const exits=room.area.gates.filter(g=>g.floor===floor);
+      routes.textContent=exits.length
+        ? '이 층에서 이어지는 곳 · '+exits.map(g=>world.layout.byId[g.target].name+(g.mode==='ride'?' (E)':'')).join(' / ')
+        : '계단을 이용해 다른 층으로 갈 수 있어.';
+      lastRosterVersion=undefined;
+    }
+    if(!overlay.hidden&&lastRosterVersion!==world.routines.version)renderDestinations();
+    draw(t);
+  }
+
+  function hide(){
+    compact.hidden=true;
+    close();
+    world=room=null;
+    lastRoom=undefined;
+  }
+  return {show,hide,open,close,stepFocus,get openNow(){return !overlay.hidden;}};
+}

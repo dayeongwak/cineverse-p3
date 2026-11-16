@@ -16,8 +16,6 @@ export const FACES = {
   anger: { eyes: 1.05, iris: '#842e32' },
   fear: { width: .246, length: .385, eyes: 1.20, iris: '#61448a', nose: 1.55 },
   disgust: { width: .277, length: .31, eyes: 1.02, iris: '#51854d' },
-  judy: { width: .315, length: .314, eyes: 1.27, iris: '#8a62ae', irisSize: 1.12 },
-  nick: { width: .324, length: .283, eyes: .99, iris: '#5f8948' },
   elsa: { width: .272, length: .363, eyes: 1.17, iris: '#408ebc', irisSize: 1.1 },
   anna: { width: .281, length: .342, eyes: 1.15, iris: '#409598', irisSize: 1.06, freckles: true },
   kristoff: { width: .319, length: .348, eyes: .94, iris: '#674d3b' },
@@ -25,24 +23,6 @@ export const FACES = {
   tundraworker: { width: .383, length: .338, eyes: .88 },
   frog: { width: .370, length: .267, eyes: 1.18, iris: '#6a7e36' },
 };
-
-const outerEar = new THREE.Shape()
-  .moveTo(-.105,-.12).quadraticCurveTo(-.095,.083,-.032,.275)
-  .quadraticCurveTo(-.009,.32,.022,.27).quadraticCurveTo(.136,.077,.104,-.096)
-  .quadraticCurveTo(.04,-.151,-.105,-.12);
-const foxEar = new THREE.ExtrudeGeometry(outerEar, {
-  depth: .028, bevelEnabled: true, bevelSegments: 2, steps: 1,
-  bevelSize: .025, bevelThickness: .019, curveSegments: 12,
-});
-
-export function addFoxEar(s, head, x, angle, fur) {
-  const shell = s.mesh(foxEar, s.paint(fur), x, .376, -.021, 1, 1, 1, head);
-  shell.rotation.z = angle;
-  const flap = s.mesh(foxEar, s.paint('#d6a47f'), x, .387, .019, .73, .76, .55, head);
-  flap.rotation.z = angle;
-  const border = s.ball('#683f37', x + Math.sin(angle) * -.22, .585, .002, .047, .081, .035, head);
-  border.rotation.z = angle;
-}
 
 function seam(s, color, points, radius, parent) {
   const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
@@ -170,33 +150,6 @@ export function addCharacterDetails(s, id, { figure, torso, head, shoulders, wid
         lash.rotation.z=side*.18;
       }
       ball('#b97eae',.13,.555,.271,.111,.039,.037,torso);
-      break;
-    case 'judy':
-      box('#303f58',0,.187,.208,width*1.54,.69,.123,torso);
-      box('#273246',0,-.17,.174,.58,.112,.192,torso);
-      box('#b8aa77',.012,-.165,.285,.089,.079,.039,torso);
-      for (const side of [-1,1]) {
-        box('#324760',side*.25,-.16,.229,.091,.143,.114,torso);
-        if(shoulders.length) box('#c1a970',0,-.142,.085,.10,.097,.027,shoulders[side===1?1:0]);
-      }
-      ball('#d9bb70',.154,.437,.287,.055,.065,.027,torso);
-      ball('#947291',0,.011,.394,.062,.035,.047,head);
-      break;
-    case 'nick':
-      for (const side of [-1,1]) {
-        const collar=box('#bdc68a',side*.118,.561,.240,.098,.187,.049,torso);
-        collar.rotation.z=side*-.55;
-        const eyelid=ball('#b36d4c',side*.100,.169,.289,.078,.027,.047,head);
-        eyelid.rotation.z=side*.17;
-      }
-      for(let i=0;i<11;i++){
-        const l=ball('#7f9c67',Math.sin(i*2.399)*.222,.47-i*.048,.232,.030,.048,.016,torso);
-        l.rotation.z=Math.sin(i*1.12)*.86;
-      }
-      box('#779363',.176,.340,.262,.133,.128,.024,torso);
-      break;
-    case 'clawhauser':
-      for(let i=0;i<12;i++) ball('#906a4d',Math.sin(i*2.4)*.277,.562-i*.051,.222,.019,.022,.014,torso);
       break;
     case 'elsa':
     case 'anna': {

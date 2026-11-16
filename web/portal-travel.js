@@ -1946,6 +1946,47 @@ export function createPortalTravel({
       return active !== null;
     },
 
+    // Only read-only, local-coordinate context is exposed to the companion.
+    // The pet is hidden while travelling so it never hangs outside the train.
+    get petContext() {
+      const hidden = !!(
+        vortex.active || passage || boarding || ride || climb ||
+        broom.active || room?.kart?.driving
+      );
+      if (!active || !room) {
+        return {
+          world: 'lobby', area: 'cinema', floorY: 0, hidden,
+          targets: CINEMA_PORTALS.map(p => ({ x: p.x, z: p.z,
+            name: p.label || '영화 포털', kind: 'portal' })),
+        };
+      }
+      const features = (room.features || []).map(f => ({
+        x: f.x, z: f.z, name: String(f.label || '장소'), kind: 'place',
+      }));
+      const furniture = (room.interactables || [])
+        .filter(item => (item.floor ?? 0) === floor && item.enabled?.() !== false)
+        .map(item => ({
+          x: item.x, z: item.z,
+          name: typeof item.label === 'function'
+            ? String(item.label()).replace(/^E\s*[·.]?\s*/, '')
+            : String(item.label || '사용 가능한 소품'),
+          kind: 'item',
+        }));
+      const residents = (room.cast?.actors || [])
+        .filter(actor => (actor.floor ?? 0) === floor)
+        .map(actor => ({
+          x: actor.model.position.x, z: actor.model.position.z,
+          name: actor.name, kind: 'npc',
+        }));
+      return {
+        world: active.id, area: room.area.id,
+        floorY: room.area.floors?.[floor] ?? 0,
+        bounds: [room.area.width, room.area.depth],
+        hidden,
+        targets: [...furniture, ...residents, ...features],
+      };
+    },
+
     get editorOpen() {
       return wardrobe.openNow;
     },

@@ -4,6 +4,8 @@ import { createStage } from './stage.js';
 import { floorFinish, wallFinish, finishMaterial } from './film-surfaces.js';
 import { createFilmLighting } from './film-lighting.js';
 import { decorateFilm } from './film-design.js';
+import { decorateCinematicDetails } from './cinematic-polish.js';
+import { decorateHeroLandmarks } from './hero-landmarks.js';
 import { animatedWater } from './world-effects.js';
 import { createTrainBoards, collectTrainRoutes } from './train-boarding.js';
 import { placePipe } from './warp-pipe.js';
@@ -389,6 +391,8 @@ export function createLocation(group, spec, world) {
   spec.build(ctx);
   const trainBoards=createTrainBoards(ctx,world);
   decorateFilm(ctx,world);
+  decorateCinematicDetails(ctx,world);
+  decorateHeroLandmarks(ctx,world);
   const trainRoutes=collectTrainRoutes(trainBoards,ctx.trainBodies);
   return { ...ctx, group, colliders, lighting, trainBoards, trainRoutes };
 }

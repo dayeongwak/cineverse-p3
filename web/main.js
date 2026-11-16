@@ -14,6 +14,7 @@ import { CINEMA_HOME, createCinemaLobby } from './cinema-lobby.js';
 import { createPortalTravel } from './portal-travel.js';
 import { createPortalViews } from './portal-views.js';
 import { createPlayerAvatar, mountPlayerModel } from './worlds/player-avatar.js';
+import { createPetCompanion } from './worlds/pet-companion.js';
 
 // ============================================================
 // 기본 설정
@@ -34,6 +35,9 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMappingExposure = 1.02;
+const FILM_EXPOSURE = { lobby: 1.02, wizard: .95, spirit: 1.00, emotion: 1.08, mario: 1.11, frozen: 1.03 };
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -203,6 +207,12 @@ const dog = new Dog(
   colliders
 );
 
+// The existing dog controller remains responsible for playing fetch.
+// Begin near the player so the selected visible pet and the fetch AI agree.
+dog.obj.position.copy(player.pos).add(new THREE.Vector3(.90, 0, 1.15));
+dog.greeted = true;
+dog.setState('FOLLOW');
+
 const ballMesh = new THREE.Mesh(
   new THREE.SphereGeometry(Ball.RADIUS, 24, 16),
   new THREE.MeshStandardMaterial({
@@ -220,8 +230,12 @@ const ball = new Ball(ballMesh);
 // 영화 세계 및 포털
 // ============================================================
 
+// Hide the starter-pack dog mesh BEFORE portalTravel records lobby visibility.
+// Its existing dog AI still controls greetings and ball fetching in the lobby.
+dog.obj.visible = false;
 const portalTravel = createPortalTravel({ scene, player, dog, ballMesh, colliders, ground, avatar });
-const portalViews = createPortalViews({ scene, player, dog, ballMesh, ground });
+const companion = await createPetCompanion({ scene, player, dog });
+const portalViews = createPortalViews({ scene, player, dog, ballMesh, ground, companion });
 
 // ============================================================
 // 캐릭터 이벤트
@@ -498,6 +512,14 @@ function afterWorldTravel() {
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (companion.openNow) {
+    if (companion.key(e)) e.preventDefault();
+    return;
+  }
+  if (!portalTravel.controlsLocked && !portalTravel.editorOpen && companion.key(e)) {
+    e.preventDefault();
+    return;
+  }
   if (e.code === 'KeyR' && !e.repeat && portalTravel.returnToCinema()) {
     keys.clear();
     resetCamera();
@@ -763,7 +785,7 @@ function step(dt) {
   }
 
   // 플레이어 이동 전에 먼저 시선 방향을 바꾼다.
-  const locked = portalTravel.controlsLocked;
+  const locked = portalTravel.controlsLocked || companion.openNow;
   if (!locked) updateKeyboardCamera(dt);
 
   const sprint =
@@ -799,6 +821,12 @@ function step(dt) {
     dog.update(dt, player.pos);
     ball.update(dt, colliders);
   }
+
+  companion.update(dt, portalTravel.petContext);
+  const filmScope = portalTravel.petContext.world;
+  renderer.toneMappingExposure = THREE.MathUtils.damp(
+    renderer.toneMappingExposure, FILM_EXPOSURE[filmScope] ?? 1.02, 2.6, dt
+  );
 
   marker.visible = walkTarget !== null;
 

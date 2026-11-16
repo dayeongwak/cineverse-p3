@@ -28,7 +28,8 @@ export function createPortalViews({
   player,
   dog,
   ballMesh,
-  ground
+  ground,
+  companion = null
 }) {
   const lobby = scene.getObjectByName('CinemaLobby');
 
@@ -298,6 +299,7 @@ export function createPortalViews({
     const oldGroundVisible = ground.visible;
     const oldPlayerVisible = player.obj.visible;
     const oldDogVisible = dog.obj.visible;
+    const oldPetVisible = companion?.root.visible;
     const oldBallVisible = ballMesh.visible;
 
     const oldWorldVisibility = entries.map(
@@ -357,6 +359,7 @@ export function createPortalViews({
 
       player.obj.visible = false;
       dog.obj.visible = false;
+      if (companion) companion.root.visible = false;
       ballMesh.visible = false;
 
       for (const item of entries) {
@@ -387,6 +390,7 @@ export function createPortalViews({
 
       player.obj.visible = oldPlayerVisible;
       dog.obj.visible = oldDogVisible;
+      if (companion) companion.root.visible = oldPetVisible;
       ballMesh.visible = oldBallVisible;
 
       scene.background = oldBackground;

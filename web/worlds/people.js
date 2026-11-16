@@ -3,6 +3,8 @@ import { CAST } from './cast.js';
 import { FACES, addCharacterDetails } from './looks.js';
 import { luggage, suitcase } from './journey-props.js';
 import { makeMarioCharacter } from './mario-people.js';
+import { polishNpcModel } from './npc-surface-polish.js';
+import { addHeroCharacterArt } from './hero-character-art.js';
 
 const INK = '#282230';
 const WALK_DIST = 2.25;
@@ -232,6 +234,8 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
   }
 
   addCharacterDetails(s, id, { figure, torso, head, shoulders, width, skin });
+  // Per-film recognizable silhouettes and authored physical costume details.
+  addHeroCharacterArt(id, { figure, torso, head });
 
   const hand = shoulders[1] || torso;
   const handSocket = joint(hand,.017,shoulders.length ? -.51:.19,.118);
@@ -318,8 +322,8 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     figure.position.y=lift+Math.abs(walk)*.040*size;
 
     const blink=Math.max(.13,1-.91*Math.exp(-((time%4.17-.23)**2)*980));
-    const emotion=style?mood:'calm';
-    const alarm=emotion==='nervous'||emotion==='excited';
+    const emotion=mood;
+    const alarm=emotion==='nervous'||emotion==='excited'||emotion==='surprised';
     const joy=emotion==='happy'||emotion==='excited';
     for(const gaze of eyes)gaze.scale.y=blink*(alarm?1.20:emotion==='sad'?.79:1);
     for(const [index,{node,angle,y}] of brows.entries()){
@@ -327,9 +331,17 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
       node.rotation.z=lerpTo(node.rotation.z,angle+(index?1:-1)*expressive);
       node.position.y=lerpTo(node.position.y,y+(alarm?.024:joy?.009:0));
     }
-    if(style&&mouth){
-      mouth.scale.x=lerpTo(mouth.scale.x,joy?.094:alarm?.041:.063);
-      mouth.scale.y=lerpTo(mouth.scale.y,action==='eat'?.026+Math.abs(beat)*.02:joy?.026:alarm?.039:.012);
+    if(mouth){
+      const speaking = ['talk','offer','argue'].includes(action);
+      const smile = joy || ['greet','eat'].includes(action);
+      const surprised = alarm || action === 'ice';
+      const xTarget = smile ? .094 : surprised ? .046 : emotion === 'sad' ? .051 : .063;
+      const yTarget = speaking ? .015 + Math.abs(beat) * .025
+        : action === 'eat' ? .026 + Math.abs(beat)*.02
+        : surprised ? .037 : smile ? .025 : emotion === 'angry' ? .009 : .014;
+      mouth.scale.x = lerpTo(mouth.scale.x,xTarget);
+      mouth.scale.y = lerpTo(mouth.scale.y,yTarget);
+      mouth.position.y = lerpTo(mouth.position.y,smile ? -.075 : emotion === 'sad' ? -.098 : -.084);
     }
 
     const propNow=workProps.get(action);
@@ -360,6 +372,7 @@ export function makeCastActor(s,row,stops=row[7],index=0){
     const {animal}=luggage(s,model,traits.equipment,traits.variant??0);
     if(animal)s.effects.push(time=>{animal.rotation.y=.19*Math.sin(time*1.36+index);});
   }
+  polishNpcModel(model);
   model.name = 'NPC-' + id;
   model.position.set(stops[0][0],.025,stops[0][1]);
   model.rotation.y=stops[0][4] || 0;
@@ -369,10 +382,25 @@ export function makeCastActor(s,row,stops=row[7],index=0){
     stop:0,next:1,wait:stops[0][2],stride:0,phase:index*.42,action:stops[0][3] || 'look'};
 }
 
+const PERSONALITY = Object.freeze({
+  joy: 'happy', sadness: 'sad', anger: 'angry', fear: 'nervous',
+  disgust: 'angry', chihiro: 'nervous', ron: 'happy',
+  anna: 'happy', olaf: 'happy', peach: 'happy', toad: 'happy',
+  mario: 'happy', luigi: 'nervous', bowser: 'angry',
+});
+
+export function npcMoodFor(id, action) {
+  if (action === 'ice' || action === 'wand') return 'excited';
+  if (['greet','offer','eat','trade'].includes(action)) return 'happy';
+  if (action === 'argue') return 'angry';
+  if (action === 'reach') return 'surprised';
+  return PERSONALITY[id] ?? 'calm';
+}
+
 export function poseCastActor(actor,dt,time,action,yaw){
   actor.model.rotation.y+=angleDelta(actor.model.rotation.y,yaw)*TURN_BLEND(dt);
   actor.action=action;
-  actor.pose(dt,action,time+actor.phase,actor.stride);
+  actor.pose(dt,action,time+actor.phase,actor.stride,false,actor.mood ?? npcMoodFor(actor.id, action));
 }
 
 export function createCast(s, worldId, routes, extras = [], managed = new Set()) {

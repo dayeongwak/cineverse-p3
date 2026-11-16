@@ -53,12 +53,15 @@ export class Animator {
 export class Player {
   static WALK = 2.2; static SPRINT = 5.0; static TURN = 10.0;
   static RADIUS = 0.35;                 // m, for collision
+  static CAMERA_HEIGHT = 1.4;
   static THROW_SPEED = [5.5, 3.5];      // m/s forward, up
 
   constructor(obj, anim, colliders = []) {
     this.obj = obj;
     this.anim = anim;
     this.colliders = colliders;
+    this.radius = Player.RADIUS;
+    this.cameraHeight = Player.CAMERA_HEIGHT;
     this.anim.play('idle');
     this.emote = 0;          // seconds left in a one-shot emote
     this.lookAt = null;      // point to turn toward while standing still
@@ -94,13 +97,17 @@ export class Player {
       speed = sprint ? Player.SPRINT : Player.WALK;
       const bx = this.obj.position.x, bz = this.obj.position.z;
       this.obj.position.addScaledVector(move, speed * dt);
-      pushOut(this.obj.position, Player.RADIUS, this.colliders);
-      this.stride += Math.hypot(this.obj.position.x - bx, this.obj.position.z - bz);
+      pushOut(this.obj.position, this.radius, this.colliders);
+      const dx=this.obj.position.x-bx, dz=this.obj.position.z-bz;
+      const walked=Math.hypot(dx,dz);
+      this.stride += walked;
+      if(walked < 1e-5) speed=0;
       if (this.stride > (sprint ? 1.25 : 0.75)) {          // metres between footsteps
         this.stride = 0;
         for (const f of this.onStep) f(this);
       }
-      this.obj.rotation.y = turnToward(this.obj.rotation.y, headingOf(move), Player.TURN, dt);
+      const heading=walked < 1e-5 ? headingOf(move) : Math.atan2(dx,dz);
+      this.obj.rotation.y = turnToward(this.obj.rotation.y, heading, Player.TURN, dt);
       this.lookAt = null;
     } else if (this.lookAt) {
       const d = this.lookAt.clone().sub(this.obj.position);

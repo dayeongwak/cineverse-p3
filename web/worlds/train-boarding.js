@@ -149,28 +149,29 @@ export function nearbyTrain(routes,position,floor){
   return nearest;
 }
 
-function walkable(point,colliders,probe){
+function walkable(point,colliders,probe,radius){
   probe.copy(point);
-  pushOut(probe,WALK_RADIUS,colliders);
+  pushOut(probe,radius,colliders);
   return Math.hypot(point.x-probe.x,point.z-probe.z)<.012;
 }
 
-function clearSegment(from,to,colliders,probe){
+function clearSegment(from,to,colliders,probe,radius){
   const length=from.distanceTo(to);
   const steps=Math.max(1,Math.ceil(length/.22));
   const sample=new THREE.Vector3();
   for(let i=1;i<=steps;i++){
     sample.lerpVectors(from,to,i/steps);
-    if(!walkable(sample,colliders,probe))return false;
+    if(!walkable(sample,colliders,probe,radius))return false;
   }
   return true;
 }
 
-function routeAround(from,to,area,colliders,probe){
+function routeAround(from,to,area,colliders,probe,radius){
   const cell=.46;
-  const x0=-area.width*.5+.40,z0=-area.depth*.5+.40;
-  const width=Math.floor((area.width-.80)/cell)+1;
-  const height=Math.floor((area.depth-.80)/cell)+1;
+  const margin=radius+.05;
+  const x0=-area.width*.5+margin,z0=-area.depth*.5+margin;
+  const width=Math.floor((area.width-2*margin)/cell)+1;
+  const height=Math.floor((area.depth-2*margin)/cell)+1;
   const count=width*height;
   const parent=new Int32Array(count).fill(-1);
   const blocked=new Uint8Array(count);
@@ -186,7 +187,7 @@ function routeAround(from,to,area,colliders,probe){
   for(let z=Math.max(0,iz-1);z<=Math.min(height-1,iz+1);z++){
     for(let x=Math.max(0,ix-1);x<=Math.min(width-1,ix+1);x++){
       const index=z*width+x;
-      if(!clearSegment(from,point(index,cursor),colliders,probe))continue;
+      if(!clearSegment(from,point(index,cursor),colliders,probe,radius))continue;
       parent[index]=index;
       queue.push(index);
     }
@@ -195,7 +196,7 @@ function routeAround(from,to,area,colliders,probe){
   for(let i=0;i<queue.length;i++){
     const id=queue[i],x=id%width,z=Math.floor(id/width);
     const here=point(id,cursor);
-    if(here.distanceToSquared(to)<1.0&&clearSegment(here,to,colliders,probe)){
+    if(here.distanceToSquared(to)<1.0&&clearSegment(here,to,colliders,probe,radius)){
       const path=[to];
       let node=id;
       while(parent[node]!==node){
@@ -209,7 +210,7 @@ function routeAround(from,to,area,colliders,probe){
       let origin=from;
       for(let j=0;j<path.length;){
         let k=path.length-1;
-        while(k>j&&!clearSegment(origin,path[k],colliders,probe))k--;
+        while(k>j&&!clearSegment(origin,path[k],colliders,probe,radius))k--;
         origin=path[k];
         smooth.push(origin);
         j=k+1;
@@ -220,8 +221,8 @@ function routeAround(from,to,area,colliders,probe){
     for(const next of neighbors){
       if(next<0||parent[next]!==-1||blocked[next])continue;
       const toCell=point(next,neighborPoint);
-      if(!walkable(toCell,colliders,probe)){blocked[next]=1;continue;}
-      if(!clearSegment(here,toCell,colliders,probe))continue;
+      if(!walkable(toCell,colliders,probe,radius)){blocked[next]=1;continue;}
+      if(!clearSegment(here,toCell,colliders,probe,radius))continue;
       parent[next]=id;
       queue.push(next);
     }
@@ -229,7 +230,7 @@ function routeAround(from,to,area,colliders,probe){
   return null;
 }
 
-export function planTrainBoarding(route,position,area,colliders){
+export function planTrainBoarding(route,position,area,colliders,radius=WALK_RADIUS){
   const probe=new THREE.Vector3();
   const plans=route.boards.map(board=>{
     const goal=board.door.clone().addScaledVector(board.outward,.82);
@@ -240,8 +241,8 @@ export function planTrainBoarding(route,position,area,colliders){
   let shortest=Infinity;
   for(const {goal,board,distance} of plans){
     if(distance>=shortest)break;
-    const path=clearSegment(position,goal,colliders,probe)
-      ?[goal]:routeAround(position,goal,area,colliders,probe);
+    const path=clearSegment(position,goal,colliders,probe,radius)
+      ?[goal]:routeAround(position,goal,area,colliders,probe,radius);
     if(!path)continue;
     const length=path.reduce((sum,p,i)=>sum+p.distanceTo(path[i-1]??position),0);
     if(length<shortest){shortest=length;planned={board,path};}

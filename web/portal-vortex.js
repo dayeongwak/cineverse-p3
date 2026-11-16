@@ -146,6 +146,13 @@ export function createPortalVortex() {
     return changed;
   }
 
+  function cancel(player) {
+    if (!passage) return;
+    player.obj.scale.copy(passage.originalScale);
+    glass.removeFromParent();
+    passage = null;
+  }
+
   function poseCamera(camera) {
     if (!passage || passage.reduced || passage.arrived) return;
     const p = passage;
@@ -176,5 +183,5 @@ export function createPortalVortex() {
     }
   }
 
-  return { get active() { return passage !== null; }, start, update, poseCamera, render };
+  return { get active() { return passage !== null; }, start, cancel, update, poseCamera, render };
 }

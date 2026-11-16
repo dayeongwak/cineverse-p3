@@ -263,3 +263,40 @@
   border-color: #ffd384;
   outline: 1px solid #ffd384;
 }
+
+.mission-panel,
+.mission-notice {
+  position: fixed;
+  z-index: 19;
+  border: 1px solid #e6cf9a59;
+  border-radius: 10px;
+  background: #171921ea;
+  color: #fff1d6;
+  font: 600 13px/1.45 system-ui, "Malgun Gothic", sans-serif;
+}
+.mission-panel[hidden], .mission-notice[hidden] { display: none; }
+.mission-panel {
+  top: 12px;
+  left: 12px;
+  padding: 7px 11px;
+  width: max-content;
+  max-width: min(290px, calc(100vw - 170px));
+}
+.mission-panel summary { cursor: pointer; }
+.mission-panel p { margin: 8px 0; color: #d7ccbd; font-size: 12px; }
+.mission-panel ul { padding: 0; margin: 8px 0 1px; list-style: none; }
+.mission-panel li { margin: 4px 0; }
+.mission-done { color: #a9dbcb; }
+.mission-notice {
+  top: 17px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 13px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+  pointer-events: none;
+}
+@media (max-width: 700px) {
+  .mission-notice { top: 52px; }
+}

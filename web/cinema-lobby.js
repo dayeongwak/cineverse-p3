@@ -1,6 +1,10 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { cameraBounds } from './camera-collision.js';
+
+export const CINEMA_HOME = { position: [0, 0, 6], yaw: 0, pitch: .27, distance: 6.4 };
+export const CINEMA_CAMERA_SPACE = cameraBounds([-23.7, 0, -20.2], [23.7, 9.37, 19.37]);
 
 // 다른 파일에서 이 포털 정보와 위치를 사용한다.
 export const CINEMA_PORTALS = [

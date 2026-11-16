@@ -11,9 +11,10 @@ import {
 import { Minimap, RANGE, SIZE } from './minimap.js';
 import { Sound } from './sound.js';
 
-import { createCinemaLobby } from './cinema-lobby.js';
+import { CINEMA_HOME, createCinemaLobby } from './cinema-lobby.js';
 import { createPortalTravel } from './portal-travel.js';
 import { createPortalViews } from './portal-views.js';
+import { createAnimalPlayer, mountPlayerModel } from './worlds/animal-player.js';
 
 // ============================================================
 // 기본 설정
@@ -218,13 +219,15 @@ const cinema = IS_CINEMA
 // ============================================================
 
 const p = await place(data.player);
+const playerRoot = IS_CINEMA ? mountPlayerModel(p.obj) : p.obj;
 
 const player = new Player(
-  p.obj,
+  playerRoot,
   new Animator(p.obj, p.clips),
   colliders
 );
 
+const animalPlayer = IS_CINEMA ? createAnimalPlayer(player, p.obj) : null;
 const d = await place(data.dog);
 
 const dog = new Dog(
@@ -259,7 +262,8 @@ const portalTravel = IS_CINEMA
     dog,
     ballMesh,
     colliders,
-    ground
+    ground,
+    animalPlayer
   })
   : null;
 
@@ -496,18 +500,16 @@ function click(mx, my) {
 // ============================================================
 
 const DEFAULT_CAMERA = {
-  yaw: THREE.MathUtils.degToRad(
-    data.camera?.yaw ?? 0
-  ),
-  pitch: 0.35,
-  dist: 9
+  yaw: IS_CINEMA ? CINEMA_HOME.yaw : THREE.MathUtils.degToRad(data.camera?.yaw ?? 0),
+  pitch: IS_CINEMA ? CINEMA_HOME.pitch : .35,
+  dist: IS_CINEMA ? CINEMA_HOME.distance : 9
 };
 
 const cam = {
   ...DEFAULT_CAMERA,
   target: player.pos
     .clone()
-    .add(new THREE.Vector3(0, 1.4, 0))
+    .add(new THREE.Vector3(0, player.cameraHeight, 0))
 };
 
 if (params.get('cam')) {
@@ -544,13 +546,13 @@ function camForward() {
 function resetCamera() {
   const inside = portalTravel?.inWorld;
   cam.yaw = inside ? portalTravel.cameraYaw : DEFAULT_CAMERA.yaw;
-  cam.pitch = portalTravel?.indoor ? .25 : DEFAULT_CAMERA.pitch;
-  cam.dist = portalTravel?.indoor ? 5.35 : DEFAULT_CAMERA.dist;
+  cam.pitch = portalTravel?.indoor ? .25 : inside ? .35 : DEFAULT_CAMERA.pitch;
+  cam.dist = portalTravel?.indoor ? 5.35 : inside ? 9 : DEFAULT_CAMERA.dist;
 }
 
 function updateCamera(dt) {
   const goal = player.pos.clone().add(
-    new THREE.Vector3(0, 1.4, 0)
+    new THREE.Vector3(0, player.cameraHeight, 0)
   );
 
   cam.target.lerp(
@@ -600,7 +602,7 @@ function afterWorldTravel() {
   cam.target.copy(player.pos).add(
     new THREE.Vector3(
       0,
-      1.4,
+      player.cameraHeight,
       0
     )
   );
@@ -608,6 +610,15 @@ function afterWorldTravel() {
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyR' && !e.repeat && portalTravel?.returnToCinema()) {
+    keys.clear();
+    camGoal = null;
+    resetCamera();
+    afterWorldTravel();
+    updateCamera(0);
+    e.preventDefault();
+    return;
+  }
   if (portalTravel?.handleKey(e)) {
     e.preventDefault();
     return;
@@ -651,18 +662,6 @@ addEventListener('keydown', (e) => {
       }
     } else {
       player.wave();
-    }
-  }
-
-  // R: 영화관 복귀
-  if (
-    e.code === 'KeyR' &&
-    !e.repeat &&
-    portalTravel?.inWorld
-  ) {
-    if (portalTravel.returnToCinema()) {
-      resetCamera();
-      afterWorldTravel();
     }
   }
 
@@ -1028,7 +1027,7 @@ function step(dt) {
   updateCamera(dt);
 
   sound.setListener(
-    up(player.pos, 1.4),
+    up(player.pos, player.cameraHeight),
     camera.quaternion
   );
 
@@ -1077,7 +1076,8 @@ if (IS_CINEMA) {
       ↑↓ 전진·후진 / ←→ 방향과 시선 회전<br>
       WASD 이동 · Shift 달리기<br>
       마우스 드래그 360° 회전 · 휠 확대/축소<br>
-      E 입장·탑승·대화 · Tab 지도·순간이동 · R 영화관
+      E 상호작용 · Tab 지도 · J 활동 · R 영화관<br>
+      Q 주토피아 변신
       <span id="dogstate" style="display:none">-</span>
       <span id="selected" style="display:none">-</span>
       <span id="fps"></span>
@@ -1124,12 +1124,8 @@ if (params.get('t')) {
   document.title = 'READY';
 } else {
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(
-      clock.getDelta(),
-      0.05
-    );
-
-    step(dt);
+    const elapsed = clock.getDelta();
+    step(Math.min(elapsed, .05));
     renderFrame();
 
     if (hudDog) {
@@ -1137,7 +1133,7 @@ if (params.get('t')) {
     }
 
     frames++;
-    fpsTime += dt;
+    fpsTime += elapsed;
 
     if (fpsTime > 0.5) {
       if (hudFps) {

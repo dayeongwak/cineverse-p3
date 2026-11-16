@@ -1,31 +1,43 @@
-# 열차 탑승과 영화별 미술 업데이트 적용
+# 영화관 복귀와 영화별 활동 업데이트
 
-이 업데이트는 기존 `movie-worlds` 프로젝트에 덮어쓰는 파일 묶음이다. `package.json`과 `web` 폴더가 있는 위치에서 적용한다.
+이 버전에는 다섯 세계 87개 구역의 미술 개선, 열차 가까이에서 시작하는 문 탑승, 로비 복귀 안정화와 영화별 선택형 활동이 들어 있다.
 
-## 1. PowerShell에서 압축을 풀고 실행
+## 새 작업 폴더에서 적용하기
 
-`movie-worlds-film-design.zip`을 다운로드한다. 서버가 이미 실행 중이면 같은 터미널에서 Ctrl+C로 멈춘다. 프로젝트 폴더 PowerShell에서 아래를 실행한다.
+`movie-worlds-stability.zip`을 다운로드한다. `package.json`과 `.git`이 있는 기존 영화 프로젝트 폴더의 PowerShell에서 실행한다. Git 번들은 기존 프로젝트의 `15cc284` 이후 커밋을 담았다. 아래 명령은 기존 폴더 옆에 검토용 작업 폴더와 브랜치를 만든다.
 
 ```powershell
 & {
-    if (!(Test-Path -LiteralPath '.\package.json') -or !(Test-Path -LiteralPath '.\web\main.js')) {
-        throw 'movie-worlds 프로젝트 폴더에서 실행해 주세요.'
-    }
+    if (!(Test-Path -LiteralPath '.\package.json')) { throw 'movie-worlds 폴더에서 실행해 주세요.' }
 
-    $zip = Get-ChildItem -LiteralPath "$env:USERPROFILE\Downloads" -Filter 'movie-worlds-film-design*.zip' -File |
-        Sort-Object LastWriteTime -Descending |
-        Select-Object -First 1
+    $zip = Get-ChildItem -LiteralPath "$env:USERPROFILE\Downloads" -Filter 'movie-worlds-stability*.zip' -File |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (!$zip) { throw '다운로드 폴더에 movie-worlds-stability ZIP을 저장해 주세요.' }
 
-    if (!$zip) { throw '다운로드 폴더에서 movie-worlds-film-design ZIP을 찾지 못했습니다.' }
-    Expand-Archive -LiteralPath $zip.FullName -DestinationPath . -Force -ErrorAction Stop
-    Test-Path -LiteralPath '.\web\worlds\film-lighting.js'
+    $temp = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+    Expand-Archive -LiteralPath $zip.FullName -DestinationPath $temp -ErrorAction Stop
+    $bundle = Join-Path $temp 'movie-worlds-stability.bundle'
+
+    git bundle verify $bundle
+    if ($LASTEXITCODE -ne 0) { throw '15cc284가 포함된 기존 movie-worlds Git 폴더인지 확인해 주세요.' }
+
+    git fetch $bundle 'refs/heads/work/movie-worlds-stability'
+    if ($LASTEXITCODE -ne 0) { throw '업데이트 커밋을 가져오지 못했어요.' }
+
+    $review = Join-Path (Split-Path -Parent $PWD.Path) 'movie-worlds-stability-check'
+    git worktree add -b work/movie-worlds-stability $review FETCH_HEAD
+    if ($LASTEXITCODE -ne 0) { throw '같은 이름의 검토 폴더나 브랜치가 있는지 확인해 주세요.' }
+
+    Set-Location $review
+    npm ci
+    if ($LASTEXITCODE -ne 0) { throw 'npm 설치 결과를 확인해 주세요.' }
     npm run dev
 }
 ```
 
-`Test-Path`에 `True`가 나오면 새 조명 모듈이 제 위치에 있다. [영화관 입구](http://127.0.0.1:5173/web/?cinema=1)를 열고 거울 앞에서 E를 누른다. Vite가 다른 포트를 출력하면 주소의 포트를 맞춘다. 의존성을 처음 설치하는 프로젝트에서는 `npm ci`를 먼저 실행한다.
+[영화관 입구](http://127.0.0.1:5173/web/?cinema=1)를 연다. Vite가 다른 포트를 출력하면 주소의 포트를 맞춘다.
 
-## 2. 조작
+## 조작
 
 | 입력 | 동작 |
 |---|---|
@@ -43,7 +55,11 @@
 | 탑승 중 숫자 0, 1, 2, 3 또는 상단 버튼 | 자동 시점, 객실·탑승 위치, 창밖·전방, 바깥 시점 |
 | 탑승 중 지도 열기 | 이동 장면을 잠시 멈춤. 장소를 선택하면 즉시 그쪽으로 이동 |
 | 지도 밖, × 또는 Esc | 작은 지도로 접기 |
-| R | 영화관 복귀 |
+| R | 영화관 로비 복귀. 지도, 대화, 탑승이나 포털 연출 중에도 돌아갈 수 있음 |
+| C | 현재 공간의 카메라 기준 시점과 줌으로 초기화 |
+| Q | 주토피아에서 여우, 토끼, 곰 외형 전환. 마지막 모습은 저장됨 |
+| J | 선택형 활동 창 숨기기 또는 다시 표시 |
+| N | 센과 치히로 세계에서 밤과 황혼 전환 |
 
 호그와트에서 9번과 10번 사이의 벽은 E를 누르지 않아도 앞으로 걸으면 통과한다. 대계단은 층마다 출입구와 계단의 시작점이 다르다. 계단 앞에서 하단 안내에 표시된 층을 확인한 뒤 E를 누른다.
 
@@ -59,42 +75,29 @@
 
 호그와트만 크리스마스로 설정했다. 신입생 도착 장면을 눈 내리는 계절로 옮기고, 대연회장에 장식한 전나무와 선물을 배치했다. 겨울왕국의 눈은 작품 속 풍경에 맞췄다.
 
-## 3. GitHub 저장소에 올리기
+## GitHub에 검토 브랜치 올리기
 
-게임이 뜨는 것을 확인한 다음 Ctrl+C를 누르고 프로젝트 폴더 PowerShell에서 실행한다. 아래 파일 목록은 이 ZIP의 경로와 일치한다.
+게임 확인을 끝냈으면 Ctrl+C로 개발 서버를 종료한 뒤, 새 `movie-worlds-stability-check` 폴더의 PowerShell에서 실행한다.
 
 ```powershell
 git status -sb
-$files = @(
-  'README.md', 'README-apply.md',
-  'web/index.html', 'web/main.js', 'web/actors.js', 'web/physics.js',
-  'web/cinema-lobby.js', 'web/portal-travel.js', 'web/portal-views.js',
-  'web/portal-vortex.js', 'web/world-ui.css', 'web/zootopia-assets.js',
-  'web/worlds/stage.js', 'web/worlds/cast.js', 'web/worlds/people.js',
-  'web/worlds/looks.js', 'web/worlds/conversations.js',
-  'web/worlds/conversation-panel.js', 'web/worlds/architecture.js',
-  'web/worlds/layout-model.js', 'web/worlds/layout-hogwarts.js',
-  'web/worlds/layout-spirited.js', 'web/worlds/layout-emotion.js',
-  'web/worlds/layout-zootopia.js', 'web/worlds/layout-frozen.js',
-  'web/worlds/riley-view.js', 'web/worlds/world-map.js',
-  'web/worlds/world-crowds.js', 'web/worlds/hogwarts-christmas.js',
-  'web/worlds/journey-motion.js', 'web/worlds/journey-landscapes.js',
-  'web/worlds/journey-vehicles.js', 'web/worlds/journey-props.js',
-  'web/worlds/train-boarding.js', 'web/worlds/film-design.js',
-  'web/worlds/film-lighting.js', 'web/worlds/film-surfaces.js', 'web/worlds/film-props.js',
-  'web/worlds/art-hogwarts.js', 'web/worlds/art-spirited.js', 'web/worlds/art-emotion.js',
-  'web/worlds/art-zootopia.js', 'web/worlds/art-frozen.js'
-)
-git add -- $files
-if ($LASTEXITCODE -ne 0) { throw '파일 목록과 압축을 푼 위치를 확인해 주세요.' }
-git --no-pager diff --cached --stat -- $files
-git commit --only -m "Polish movie world scenery and board trains from the platform" -- $files
-if ($LASTEXITCODE -ne 0) { throw '커밋 결과를 확인해 주세요.' }
-git push origin HEAD:refs/heads/main
-git --no-pager log -1 --oneline
+git --no-pager log -3 --oneline
+git push -u origin HEAD:refs/heads/work/movie-worlds-stability
 ```
 
-과제 안내대로 Starter Pack 원본 커밋을 첫 커밋으로 두고 이 변경을 이어 붙인다. GitHub의 `main`에서 새 커밋 제목을 확인할 수 있다. 수업 안내에 나온 제출본에는 실행 방법이 적힌 README와 `.git`이 포함된 코드 폴더가 들어간다.
+GitHub의 브랜치 선택 목록에서 `work/movie-worlds-stability`를 열면 된다. 기존 `main`이나 작업 폴더에 있는 별도 수정은 이후 브랜치 비교 화면에서 함께 검토한다. Starter Pack 최초 커밋의 해시는 `6830b75`다.
+
+## 선택형 활동
+
+| 세계 | 체험 방법 |
+|---|---|
+| 해리 포터 | 입구 홀, 도서관, 지하 마법 약 교실에서 각각 수정을 켠다. 세 번째 수정에서 부유 마법을 배운다. |
+| 센과 치히로의 행방불명 | 음식 거리, 붉은 다리, 2층 약탕, 보일러실에서 등불을 켠다. 등불 네 개를 켜면 주변 안개가 옅어진다. |
+| 인사이드 아웃 | 통제실의 기억 구슬을 켜면 공간 조명과 바닥 파동이 바뀐다. 기쁨·슬픔·분노·불안의 구슬을 켜면 호기심 구슬을 사용할 수 있다. 불안 구슬에는 2편 표시가 있다. |
+| 주토피아 | 사바나 센트럴역에서 동물 크기에 맞는 짐을 받는다. 토끼는 리틀 로덴시아, 여우는 사바나 센트럴 광장, 곰은 툰드라타운의 배송대로 가져간다. |
+| 겨울왕국 | 호그와트에서 부유 마법을 배운 뒤 얼음 채집 호수의 얼음 조각에 사용한다. 실제 얼음 조각이 올라갔다가 내려온다. |
+
+활동을 열려면 화면 왼쪽 위의 제목을 클릭한다. 민트색 활동 표시를 보려면 지도에서 해당 장소의 평면도를 확인한다. 활동 진행, 부유 마법, 주토피아 외형과 운반 중인 짐은 브라우저에 저장된다.
 
 ## 배치와 색감 참고 자료
 
@@ -125,3 +128,17 @@ git --no-pager log -1 --oneline
 - 기존 45명 외에 학생, 학부모, 상인, 역무원, 승객 등의 생활 경로 277개를 주요 구역에 추가했다. 해그리드와 유바바의 체격, 주디와 대형 동물의 키 차이를 눈에 띄게 조정했다.
 - 탑승 중에는 Catmull–Rom 곡선으로 차량의 위치와 방향을 계산한다. 주변에 고정된 3D 배경이 먼저 보이고 시점을 바꾸면 다른 각도에서 같은 이동을 본다.
 - 지도에서 출발지와 도착지를 연결하는 점을 누르면 해당 구역의 입구로 이동한다. 자동으로 현재 층의 충돌과 카메라 기준을 바꾼다.
+
+## 확인 결과와 다음 작업
+
+- `npm run build`가 Vite 8.3.8에서 완료됐다. 배포용 HTML과 자산을 Chromium WebGL 2에서 열었다.
+- Chromium에서 다섯 세계 입장·복귀, 자동문, 기관차 옆에서 시작하는 문 탑승, 이동 중 복귀, 지도 열린 상태의 복귀, 등불과 황혼, 감정 파동, 주토피아 변신과 배송, 새로고침 후 상태 복원을 확인했다. ZIP의 `browser-check.jpg`에 해당 플레이 화면을 넣었다.
+- 별도의 장면·입력 검사에서 87개 구역의 양방향 이동 174건과 지도 순간이동 82건, 오브젝트 위치 43곳에서의 탑승 계획, 17번의 실제 탑승 흐름, 세 체형의 상하좌우 이동 방향, 모든 활동의 완료 및 얼음 조각의 상승과 착지를 확인했다.
+- 기존 포털 미리보기, 움직이는 계단, 주요 NPC 지도, 선택지 대화, 라일리 화면과 탑승 시점 전환도 검사했다.
+- 카메라 충돌은 `web/camera-collision.js`, 세계 전환은 `web/portal-travel.js`, 동물 변신은 `web/worlds/animal-player.js`가 담당한다. 영화별 활동과 저장은 `web/worlds/film-missions.js`, `web/worlds/world-save.js`에 있다. `web/worlds/world-effects.js`에서 정점 셰이더로 물결과 감정 파동 높이를 바꾼다.
+
+다음 개발 단위는 공통 캐릭터 꾸미기, 세계별 외형 프리셋과 저장, 손에 장착하는 소품의 사용이다. 고정 세트와 절차형 캐릭터의 일부는 제작용 모델로 교체해야 한다. 주요 인물의 지역 간 일정과 친밀도, 일반 소품의 집기와 놓기, 직접 조작하는 탈것, 원작과 동일 구도의 비교와 실기기 프레임 측정이 남아 있다.
+
+## 과제 제출
+
+수업의 Project 3 안내 PDF 기준 마감은 2026년 12월 4일 23:59이고 제출처는 PLATO다. `{학번}_{이름}_P3.zip`에 실행 방법을 적은 `README.md`와 Git 기록을 포함한 `code/`, 소리가 포함된 1~2분 시연 MP4, 보고서 PDF를 담는다. 보고서에 문제 정의, 디자인 과정, 그래픽스 기법과 결과, 에셋 출처와 AI 사용 내역을 정리한다. 최초 커밋의 파일을 Starter Pack ZIP과 대조했다. 1,204개 경로와 내용이 일치했고, 그중 텍스트 28개는 줄바꿈을 정규화한 뒤 일치했다.

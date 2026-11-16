@@ -91,7 +91,7 @@ function drawPlan(canvas,room,floor,player,accent,detailed,major) {
     }
   }
   for(const feature of room.features){
-    if((feature.floor??0)!==floor)continue;
+    if((feature.floor??0)!==floor||feature.enabled?.()===false)continue;
     const [x,y]=point(feature.x,feature.z);
     dot(ctx,x,y,detailed?3.8:2,feature.color);
     if(detailed && area.width*scale>=139)text(ctx,feature.label,x,y-12,147,11,'#fcf0d9',600);
@@ -235,7 +235,7 @@ export function createWorldMap(canOpen,goTo) {
   const localPane=element('section','world-map-pane');
   const floorTitle=element('h3');
   const plan=makeCanvas(350,284,'현재 층 평면도');
-  const legend=element('p','world-map-legend','흰색 화살표는 내 위치 · 금색 점은 주요 NPC의 현재 위치');
+  const legend=element('p','world-map-legend','흰색 화살표는 내 위치 · 금색은 주요 NPC · 민트색은 활동');
   localPane.append(floorTitle,plan,legend);
   grids.append(routePane,localPane);
   const routes=element('p','world-map-nearby');

@@ -4,6 +4,7 @@ import { createStage } from './stage.js';
 import { floorFinish, wallFinish, finishMaterial } from './film-surfaces.js';
 import { createFilmLighting } from './film-lighting.js';
 import { decorateFilm } from './film-design.js';
+import { animatedWater } from './world-effects.js';
 import { createTrainBoards, collectTrainRoutes } from './train-boarding.js';
 
 const palette = (sky, ground, wall, trim, wood, lamp, fog, brightness, sheet) =>
@@ -336,9 +337,12 @@ export function tree(ctx,x,z,size=2,snow=false) {
 export function water(ctx, x,z,w,d, color='#668c9e') {
   const sea=finishMaterial(color,[w,d],'water');
   ctx.s.effects.push(t=>{sea.map.offset.set(t*.011,t*.007);});
-  const shape=ctx.s.mesh(faceGeometry,sea,x,.025,z,w,d,1);
-  shape.rotation.x=-Math.PI/2;
-  shape.castShadow=false;
+  if(ctx.area.theme.startsWith('spirit'))animatedWater(ctx.s,sea,x,z,w,d);
+  else {
+    const shape=ctx.s.mesh(faceGeometry,sea,x,.025,z,w,d,1);
+    shape.rotation.x=-Math.PI/2;
+    shape.castShadow=false;
+  }
   ctx.s.solid(x,z,w,d,0);
 }
 

@@ -223,7 +223,8 @@ function iceField(ctx) {
   for(const x of [-7.5,7.5])for(const z of [-6,0,6.5]) {
     const ice=s.wall('#93bed5',x,.42,z,2.67,.84,1.65);
     ice.material=new THREE.MeshPhysicalMaterial({color:'#9abed2',metalness:.08,roughness:.20,clearcoat:.75});
-    s.box('#cbdde7',x,.88,z,2.37,.079,1.39);
+    const cap=s.box('#cbdde7',x,.88,z,2.37,.079,1.39);
+    if(x===7.5&&z===0)ctx.levitation={x,z,parts:[ice,cap]};
   }
   const sledge=s.wall('#8d6d68',-3.83,.24,5.24,1.35,.45,3.36);
   sledge.name='얼음 운반 썰매';

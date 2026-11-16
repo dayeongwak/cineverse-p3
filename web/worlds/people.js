@@ -264,6 +264,7 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
   addCharacterDetails(s, id, { figure, torso, head, shoulders, width, skin });
 
   const hand = shoulders[1] || torso;
+  const handSocket = joint(hand,.017,shoulders.length ? -.51:.19,.118);
   function prop(action, build) {
     const g=joint(hand,.017,shoulders.length ? -.51:.19,.118);
     build(g);
@@ -294,7 +295,7 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
 
   let visibleProp = null;
 
-  function pose(dt, action, time, stride) {
+  function pose(dt, action, time, stride, holding=false) {
     const beat = Math.sin(time * 4.9);
     const turn = TURN_BLEND(dt);
     let arm = 0;
@@ -332,7 +333,8 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     });
     shoulders.forEach((shoulder,i) => {
       const pushing=traits.equipment&&(action==='carry'||action==='walk');
-      shoulder.rotation.x=lerpTo(shoulder.rotation.x,pushing?arm:(i ? arm : arm*.46)+(i ? walk*.41:-walk*.41));
+      const swing=pushing?arm:(i ? arm : arm*.46)+(i ? walk*.41:-walk*.41);
+      shoulder.rotation.x=lerpTo(shoulder.rotation.x,holding&&i===1?-.86:swing);
       shoulder.rotation.z=lerpTo(shoulder.rotation.z,(i ? 1:-1)*(.10+(action==='greet' ? .23:0)));
     });
     torso.rotation.x=lerpTo(torso.rotation.x,lean);
@@ -357,7 +359,7 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     for(const x of [-.104,.104])box('#876d55',x,.012,0,.035,.31,.15,lamp);
     box('#705b50',0,-.161,0,.25,.063,.24,lamp);
   }
-  return { root, pose };
+  return { root, pose, handSocket };
 }
 
 export function createCast(s, worldId, routes, extras = []) {

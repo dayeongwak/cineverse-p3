@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import { CINEMA_PORTALS } from './cinema-lobby.js';
+import { CINEMA_CAMERA_SPACE, CINEMA_HOME, CINEMA_PORTALS } from './cinema-lobby.js';
+import { createCameraClip } from './camera-collision.js';
+import { createWorldSave } from './worlds/world-save.js';
+import { allLanternsLit, installFilmMissions, selectedEmotion, validParcel } from './worlds/film-missions.js';
+import { createMissionPanel } from './worlds/mission-panel.js';
 import { createPortalVortex } from './portal-vortex.js';
 import { createLocation } from './worlds/architecture.js';
 import { applyFilmLighting } from './worlds/film-lighting.js';
@@ -42,19 +46,21 @@ function getRoom(world,id) {
   world.group.add(group);
   const room=createLocation(group,area,world.id);
   if(world.id==='wizard')decorateHogwarts(room);
+  installFilmMissions(room,world.id,world.missions);
   room.cast=createCast(room.s,world.id,area.cast??{},buildCrowd(world.id,room));
   world.rooms.set(id,room);
   return room;
 }
 
-function buildWorld(scene,portal) {
+function buildWorld(scene,portal,missions) {
   const group=new THREE.Group();
   group.name='World-'+portal.id;
   group.visible=false;
   scene.add(group);
   const layout=FILMS[portal.id];
   const majorByArea=new Map(layout.areas.map(area=>[area.id,majorCharacters(portal.id,area)]));
-  const world={...portal,group,layout,majorByArea,rooms:new Map(),seen:new Set(),dusk:false};
+  const world={...portal,group,layout,majorByArea,missions,rooms:new Map(),seen:new Set(),
+    dusk:portal.id==='spirit'&&missions.progress.state.dusk};
   world.entry=getRoom(world,layout.entry);
   world.entry.group.visible=true;
   const {area,screen,lighting}=world.entry;
@@ -88,11 +94,12 @@ function stairPoint(stair,bottom,t,turn=stair.yaw) {
     stair.z-Math.cos(turn)*stair.length*t);
 }
 
-export function createPortalTravel({ scene, player, dog, ballMesh, colliders, ground }) {
+export function createPortalTravel({ scene, player, dog, ballMesh, colliders, ground, animalPlayer=null }) {
   const lobby=scene.getObjectByName('CinemaLobby');
   if(!lobby)throw new Error('영화관을 찾을 수 없습니다.');
   lobby.userData.player=player;
 
+  const progress=createWorldSave();
   const lobbyColliders=colliders.slice();
   const lobbySky=scene.background;
   const lobbyFog=scene.fog;
@@ -103,7 +110,18 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
   const librarySun=scene.children.find(object=>object.isDirectionalLight);
   const lobbySun=librarySun?.intensity;
 
-  const worlds=CINEMA_PORTALS.map(portal=>buildWorld(scene,portal));
+  const missions={
+    progress,
+    message: text=>missionPanel.message(text),
+    commit(text){
+      progress.save();
+      if(active?.id==='spirit'||active?.id==='emotion')setEnvironment();
+      if(active?.id==='animal')animalPlayer?.carry(validParcel(progress.state));
+      missionPanel.show(active?.id,progress.state);
+      missionPanel.message(text);
+    },
+  };
+  const worlds=CINEMA_PORTALS.map(portal=>buildWorld(scene,portal,missions));
   const prompt=createPrompt();
   const dialogue=createConversationPanel();
   const vortex=createPortalVortex();
@@ -115,10 +133,11 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
   cover.hidden=true;
   cover.setAttribute('aria-hidden','true');
   document.body.append(cover);
+  const missionPanel=createMissionPanel();
   const previous=new THREE.Vector3().copy(player.pos);
-  const cameraRay=new THREE.Ray();
-  const cameraBox=new THREE.Box3();
-  const hit=new THREE.Vector3();
+  const clipCamera=createCameraClip();
+  const roomCameraSpace=new THREE.Box3();
+  const moodTint=new THREE.Color();
 
   let active=null;
   let room=null;
@@ -155,8 +174,17 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
 
   function setEnvironment() {
     const profile=applyFilmLighting(room,active.dusk);
-    scene.background=new THREE.Color(profile.horizon);
-    scene.fog=new THREE.FogExp2(profile.horizon,active.dusk?.016:room.theme.fog);
+    const tone=new THREE.Color(profile.horizon);
+    const mood=active.id==='emotion'?selectedEmotion(progress.state):null;
+    if(mood){
+      moodTint.set(mood.color);
+      tone.lerp(moodTint,.32);
+      room.lighting.hemisphere.color.lerp(moodTint,.55);
+      room.lighting.sun.color.lerp(moodTint,.28);
+    }
+    const cleared=active.id==='spirit'&&allLanternsLit(progress.state);
+    scene.background=tone;
+    scene.fog=new THREE.FogExp2(tone,(active.dusk?.016:room.theme.fog)*(cleared?.57:1));
     scene.environmentIntensity=profile.reflection;
     if(librarySun)librarySun.intensity=room.area.indoor?.20:.33;
   }
@@ -195,6 +223,7 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
     cooldown=.26;
     setEnvironment();
     room.cast.load();
+    missionPanel.show(active.id,progress.state);
   }
 
   function open(world) {
@@ -205,6 +234,10 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
     dog.obj.visible=false;
     ballMesh.visible=false;
     enterRoom(world.layout.entry);
+    if(world.id==='animal'){
+      animalPlayer?.show(progress.state.animal);
+      animalPlayer?.carry(validParcel(progress.state));
+    }
     return true;
   }
 
@@ -214,14 +247,23 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
   }
 
   function returnToCinema() {
-    if(!active || vortex.active || passage || boarding || climb)return false;
+    if(!active && !vortex.active)return false;
+    vortex.cancel(player);
     dialogue.close();
     if(ride)stopRide();
+    boarding?.board.setOpen(0);
+    boarding=passage=climb=null;
+    cover.hidden=true;
     map.hide();
-    room.group.visible=false;
-    active.entry.group.visible=true;
-    active.group.visible=false;
+    missionPanel.hide();
+    if(active){
+      room.group.visible=false;
+      active.entry.group.visible=true;
+      active.group.visible=false;
+    }
     active=room=null;
+    floor=0;
+    cooldown=0;
     lobby.visible=true;
     ground.visible=groundVisible;
     dog.obj.visible=dogVisible;
@@ -231,9 +273,13 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
     scene.fog=lobbyFog;
     scene.environmentIntensity=lobbyReflections;
     if(librarySun)librarySun.intensity=lobbySun;
-    player.pos.set(0,0,6);
-    player.obj.rotation.y=Math.PI;
+    animalPlayer?.restore();
+    player.pos.set(...CINEMA_HOME.position);
+    cameraYaw=CINEMA_HOME.yaw;
+    player.obj.rotation.y=cameraYaw+Math.PI;
     player.lookAt=null;
+    player.emote=0;
+    previous.copy(player.pos);
     setPrompt('');
     return true;
   }
@@ -269,7 +315,7 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
   }
 
   function boardTrain(route){
-    const plan=planTrainBoarding(route,player.pos,room.area,colliders);
+    const plan=planTrainBoarding(route,player.pos,room.area,colliders,player.radius);
     if(!plan)return;
     const departure={pos:player.pos.clone(),obj:{rotation:{y:player.obj.rotation.y}}};
     boarding={...createBoarding(plan,player.pos),departure};
@@ -407,10 +453,13 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
   }
 
   function nearestInteraction() {
+    let closest=null, best=Infinity;
     for(const item of room.interactables){
-      if((item.floor??0)===floor && distance(item.x,item.z)<(item.radius??2))
-        return {label:typeof item.label==='function'?item.label():item.label,run:item.run};
+      if((item.floor??0)!==floor||item.enabled?.()===false)continue;
+      const gap=distance(item.x,item.z);
+      if(gap<Math.min(best,item.radius??2)){closest=item;best=gap;}
     }
+    if(closest)return {label:typeof closest.label==='function'?closest.label():closest.label,run:closest.run};
     const stairs=nearestStair();
     if(stairs){
       const to=stairs.up?stairs.stair.to:stairs.stair.from;
@@ -465,6 +514,19 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
       if(!event.repeat)map.open();
       return true;
     }
+    if(active?.id==='animal' && animalPlayer && !ride && event.code==='KeyQ'){
+      if(!event.repeat){
+        const form=animalPlayer.cycle();
+        progress.state.animal=form.id;
+        progress.save();
+        missionPanel.message('현재 모습 · '+form.name);
+      }
+      return true;
+    }
+    if(active && event.code==='KeyJ'){
+      if(!event.repeat)missionPanel.toggle(progress.state);
+      return true;
+    }
     if(ride){
       const digit=/^(?:Digit|Numpad)([0-3])$/.exec(event.code);
       if(digit){
@@ -479,6 +541,8 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
   function toggleDusk() {
     if(active?.id!=='spirit' || ride || boarding)return;
     active.dusk=!active.dusk;
+    progress.state.dusk=active.dusk;
+    progress.save();
     setEnvironment();
   }
 
@@ -496,6 +560,7 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
   function update(time) {
     const dt=timeOfLastUpdate===undefined?1/60:THREE.MathUtils.clamp(time-timeOfLastUpdate,0,.05);
     timeOfLastUpdate=time;
+    missionPanel.update(dt);
     let changed=vortex.update(dt,player,open);
     cooldown=Math.max(0,cooldown-dt);
     if(boarding)updateBoarding(dt);
@@ -555,27 +620,16 @@ export function createPortalTravel({ scene, player, dog, ballMesh, colliders, gr
     return changed;
   }
 
-  function adjustCamera(position,target) {
-    if(!room?.area.indoor || ride)return;
-    const {width,depth,ceiling=6.35}=room.area;
-    cameraRay.origin.copy(target);
-    cameraRay.direction.subVectors(position,target);
-    const length=cameraRay.direction.length();
-    if(length<.001)return;
-    cameraRay.direction.multiplyScalar(1/length);
-    const floorY=climb?player.pos.y:room.area.floors?.[floor]??0;
-    cameraBox.min.set(-width/2+.35,floorY+.28,-depth/2+.35);
-    cameraBox.max.set(width/2-.35,ceiling-.24,depth/2-.35);
-    let limit=length;
-    if(cameraRay.intersectBox(cameraBox,hit))limit=Math.min(limit,hit.distanceTo(target)-.11);
-    for(const c of colliders){
-      if(c.height<floorY+1.75)continue;
-      cameraBox.min.set(c.lo[0]-.15,floorY,c.lo[1]-.15);
-      cameraBox.max.set(c.hi[0]+.15,c.height+.15,c.hi[1]+.15);
-      if(!cameraBox.containsPoint(target) && cameraRay.intersectBox(cameraBox,hit))
-        limit=Math.min(limit,hit.distanceTo(target)-.20);
+  function adjustCamera(position,target){
+    if(!room){
+      clipCamera(position,target,CINEMA_CAMERA_SPACE,lobbyColliders);
+      return;
     }
-    cameraRay.at(Math.max(.36,limit),position);
+    const {width,depth,ceiling=16}=room.area;
+    const floorY=room.area.floors?.[floor]??0;
+    roomCameraSpace.min.set(-width/2,floorY,-depth/2);
+    roomCameraSpace.max.set(width/2,ceiling,depth/2);
+    clipCamera(position,target,roomCameraSpace,colliders,floorY);
   }
 
   function poseCamera(camera){

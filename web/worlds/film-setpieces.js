@@ -1,4 +1,6 @@
+
 import * as THREE from 'three';
+import { installFilmStorySetpieces } from './film-story-setpieces.js';
 
 // Landmark architecture rather than hundreds of unbatched decorations.
 // All setpieces are high above the player or embedded in a wall; no colliders,
@@ -42,7 +44,7 @@ function gothicHall(ctx) {
   for (const z of [-10.5, -4.5, 1.5, 7.5]) {
     // Pointed stone arches rising into the vaulted roof, with a brass ridge.
     const arc = [[-10.2, 6.7, z], [-8.2, 7.8, z], [-4.7, 9.06, z], [0, 10.13, z],
-      [4.7, 9.06, z], [8.2, 7.8, z], [10.2, 6.7, z]];
+    [4.7, 9.06, z], [8.2, 7.8, z], [10.2, 6.7, z]];
     const curve = new THREE.CatmullRomCurve3(arc.map(p => new THREE.Vector3(...p)));
     mesh(ctx, new THREE.TubeGeometry(curve, 36, .105, 7, false), ivory, [0, 0, 0], root);
     for (const sign of [-1, 1]) {
@@ -170,5 +172,8 @@ export function decorateFilmSetpieces(ctx, world) {
   const add = { wizard: gothicHall, spirit: bathhouseMachine, emotion: memoryHalo, mario: peachThrone, frozen: iceCanopy }[world];
   const count = add?.(ctx) ?? 0;
   if (count) ctx.s.group.userData.landmarkSetpiece = { world, area: ctx.area.id, count };
+  // 기존의 영화별 스토리 장면 모듈을 실제 장소 생성 과정에 연결한다.
+  // 바닥의 충돌체, 미션 조건, 저장 정보는 변경하지 않는다.
+  installFilmStorySetpieces(ctx, world);
   return count;
 }

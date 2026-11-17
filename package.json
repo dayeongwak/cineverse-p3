@@ -1,0 +1,28 @@
+{
+  "name": "movie-worlds",
+  "version": "1.0.0",
+  "description": "다섯 영화 세계를 탐험하는 Three.js 컴퓨터그래픽스 프로젝트",
+  "scripts": {
+    "start": "node start-game.mjs --open",
+    "dev": "vite --force --host 127.0.0.1 --port 5173 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test:smoke": "node --test tests/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dayeongwak/movie-worlds-p3.git"
+  },
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/dayeongwak/movie-worlds-p3/issues"
+  },
+  "homepage": "https://github.com/dayeongwak/movie-worlds-p3#readme",
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^8.3.8"
+  }
+}

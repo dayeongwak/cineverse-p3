@@ -1,0 +1,46 @@
+{
+  "kitScale": {
+    "mini-characters": 2.2,
+    "cube-pets": 0.55
+  },
+  "ground": {
+    "size": 160,
+    "color": "#7cb85a"
+  },
+  "sun": {
+    "direction": [
+      -0.45,
+      -1.0,
+      -0.35
+    ],
+    "color": [
+      1.0,
+      0.95,
+      0.85
+    ],
+    "intensity": 2.0
+  },
+  "player": {
+    "model": "mini-characters/character-female-b.glb",
+    "pos": [
+      0,
+      0,
+      6
+    ],
+    "rotY": 0
+  },
+  "dog": {
+    "model": "cube-pets/animal-dog.glb",
+    "pos": [
+      10,
+      0,
+      -6
+    ],
+    "home": [
+      10,
+      0,
+      -6
+    ],
+    "wanderRadius": 4
+  }
+}

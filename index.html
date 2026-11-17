@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>스크린 너머의 세계들</title>
+  <link rel="stylesheet" href="./web/world-ui.css">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #161a23; font-family: system-ui, sans-serif; }
+    canvas { display: block; }
+    #hud { position: fixed; bottom: 12px; left: 12px; max-width: 435px; padding: 8px 12px; border-radius: 8px;
+           background: rgba(20, 30, 40, .55); color: #fff; font-size: 13px; line-height: 1.5; pointer-events: none; }
+    #startup { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center;
+               padding: 1.5rem; text-align: center; background: #161a23; color: #fff; }
+    #startup[hidden] { display: none; }
+    #startup-error { color: #ffb1a2; }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <strong>스크린 너머의 세계들</strong><br>
+    ↑↓ 전진·후진 / ←→ 방향과 시선 회전<br>
+    WASD 이동 · Shift 달리기<br>
+    마우스 드래그 회전 · 휠 확대/축소<br>
+    E 상호작용 · Tab 지도 · J 활동 · R 영화관<br>
+    L 영화 스토리 · K 주인공 동행 종료 · 퀴디치 F 슛 · 마리오 Space 점프<br>
+    로비: 벽면 영화 포스터 클릭 / 가까이서 E · 직원에게 E 대화<br>
+    I 소품 · F 사용 · G 내려놓기 · V 기분<br>P 펫 선택·이름 · H 펫 탐색 · O 영화 장면 촬영
+    <span id="fps"></span>
+  </div>
+  <div id="startup">
+    <p id="startup-message" role="status">영화관 불러오는 중…</p>
+    <p id="startup-error" role="alert" hidden></p>
+  </div>
+  <script>
+    function showStartupError(message) {
+      const startup = document.getElementById('startup');
+      if (startup.hidden) return;
+      const notice = document.getElementById('startup-error');
+      document.getElementById('startup-message').hidden = true;
+      notice.textContent = '실행 오류 · ' + message;
+      notice.hidden = false;
+    }
+    // 게임 로딩 화면이 끝없이 남지 않게 상태를 점검한다.
+    // 이동 직후 페이지가 다시 시작된 경우 어느 장소에서 발생했는지도 로그에 남긴다.
+    try {
+      const key = 'movie-worlds-map-transition';
+      const previous = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+      sessionStorage.removeItem(key);
+      if (previous && Date.now() - previous.at < 120000) {
+        console.warn('[Movie Worlds] 지도 이동 중 페이지 재시작 감지:', previous);
+        document.getElementById('startup-message').textContent =
+          '이전 지도 이동 중 페이지가 다시 시작됐어. 영화관을 복구하는 중…';
+      }
+    } catch { /* 저장소 접근이 막혀도 진행 */ }
+    setTimeout(() => {
+      if (!document.getElementById('startup').hidden) {
+        showStartupError('첫 화면 준비가 오래 걸리고 있어. F12 Console의 오류를 확인하거나 새로고침해 줘.');
+      }
+    }, 18000);
+    if (location.protocol === 'file:') {
+      showStartupError('START-MOVIE-WORLDS.cmd를 실행해 영화관을 열어 주세요.');
+    } else {
+      addEventListener('error', event => {
+        console.error('[Movie Worlds] 실행 중 리소스/스크립트 오류:', event.message || event.target?.src || event.target?.href || event);
+        showStartupError(event.message || '게임 리소스를 불러오지 못했어. F12 Console을 확인해 줘.');
+      }, true);
+      addEventListener('unhandledrejection', event => showStartupError(event.reason?.message ?? event.reason));
+    }
+  </script>
+  <!-- Vite가 엔트리 모듈을 직접 관리하도록 정적 모듈 진입점을 사용한다.
+       개발 서버 재시작 도중 동적 import()가 실패하면 시작 화면에
+       'Failed to fetch dynamically imported module'만 남던 문제를 개선한다. -->
+  <script type="module" src="./web/main.js"
+          onerror="showStartupError('게임 시작 모듈을 불러오지 못했어. 실행 중인 Vite 서버와 F12 Console의 오류를 확인해 줘.')"></script>
+</body>
+</html>

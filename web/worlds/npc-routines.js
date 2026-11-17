@@ -131,6 +131,39 @@ export function createNpcRoutines(worldId, layout, baseRoster, roomFor) {
   const managed = new Set(Object.keys(definitions));
   const roster = new Map();
   let version = 0, ready = false, shownRoom = null, lastTime;
+  let guideId = null;
+  let guideDestination = null;
+  let guideLastArea = null;
+  function nextGuideGate(fromArea) {
+    if (!guideDestination || guideDestination === fromArea) return null;
+    const visited = new Set([fromArea]);
+    const queue = [{ area: fromArea, first: null }];
+    for (const item of queue) {
+      for (const gate of layout.byId[item.area].gates) {
+        if (visited.has(gate.target)) continue;
+        visited.add(gate.target);
+        const first = item.first ?? gate;
+        if (gate.target === guideDestination) return first;
+        queue.push({ area: gate.target, first });
+      }
+    }
+    return null;
+  }
+  function leadPosition(room, player) {
+    const gate = nextGuideGate(room.area.id);
+    if (!gate) {
+      const point = { great:[0,-7.8], pitch:[0,10], jungle:[0,9],
+        rainbow:[0,19], library:[0,4], baths:[1,4], bridge:[-2,5],
+        headquarters:[0,0], peachCastle:[0,5], market:[0,5], iceHall:[0,3] }[room.area.id];
+      if (!point) return { x: player.x - 1.2, z: player.z + 1.2 };
+      const [x,z] = point;
+      const dx=x-player.x, dz=z-player.z, length=Math.hypot(dx,dz);
+      return length>3 ? {x:player.x + dx/length*2.3,z:player.z + dz/length*2.3} : {x,z};
+    }
+    const x = gate.x-gate.dx*1.15, z = gate.z-gate.dz*1.15;
+    const dx=x-player.x, dz=z-player.z, length=Math.hypot(dx,dz);
+    return length>2.0 ? {x:player.x+dx/length*2.1,z:player.z+dz/length*2.1} : {x,z};
+  }
   const stations = new WeakMap();
   const fixtureVersions = new WeakMap();
   function workspace(room) {
@@ -200,7 +233,15 @@ export function createNpcRoutines(worldId, layout, baseRoster, roomFor) {
       const talking = !!speaker && speaker === record.actor;
       const reacting = !talking && record.reactionRoom === room.area.id && record.reactionUntil > time;
       if (talking || reacting) record.paused += elapsed;
-      const state = sample(record, time);
+      const guiding = guideId === record.id && player !== null;
+      if (guiding) record.paused += elapsed;
+      const ahead = guiding ? leadPosition(room, player) : null;
+      const state = guiding ? {
+        area: room.area.id, action: 'greet',
+        x: ahead.x, z: ahead.z,
+        yaw: Math.atan2(player.x - ahead.x, player.z - ahead.z),
+        activity: '플레이어를 목적지로 안내 중',
+      } : sample(record, time);
       if (state.area !== room.area.id || state.ride) {
         work.hide(record.id);
         record.actor?.model.removeFromParent();
@@ -212,14 +253,35 @@ export function createNpcRoutines(worldId, layout, baseRoster, roomFor) {
         actor.mark.visible = false;
         actor.model.rotation.y = state.yaw;
       }
-      actor.model.position.set(state.x, GROUND, state.z);
+      if (guiding) {
+        // Reparent across rooms; preserve a smooth walk within the same room.
+        const inNewRoom = guideLastArea !== room.area.id;
+        if (inNewRoom || actor.model.position.distanceToSquared(new THREE.Vector3(state.x, GROUND, state.z)) > 100) {
+          actor.model.position.set(state.x, GROUND, state.z);
+        } else if (!talking) {
+          const dx = state.x - actor.model.position.x;
+          const dz = state.z - actor.model.position.z;
+          const len = Math.hypot(dx, dz);
+          const move = Math.min(len, Math.min(.08,dt) * 3.2);
+          if (len > .001) {
+            actor.model.position.x += dx / len * move;
+            actor.model.position.z += dz / len * move;
+            actor.stride += move;
+          }
+        }
+        guideLastArea = room.area.id;
+      } else actor.model.position.set(state.x, GROUND, state.z);
       actor.activity = talking ? '대화 중' : reacting ? record.reactionText : state.activity;
-      actor.stride = state.stride ?? 0;
+      if (!guiding) actor.stride = state.stride ?? 0;
+      actor.mark.visible = guiding;
       const looking = (talking || reacting) && player;
       const yaw = looking ? Math.atan2(player.x - state.x, player.z - state.z) : state.yaw;
       const offering = advanceGiftOffer(actor, dt);
-      const action = offering ? 'offer' : talking ? 'talk' : reacting ? 'greet' : state.action;
-      poseCastActor(actor, dt, time, action, yaw);
+      const action = offering ? 'offer' : talking ? 'talk' : reacting ? 'greet' :
+        guiding ? (Math.hypot(actor.model.position.x-state.x,actor.model.position.z-state.z)>.22 ? 'walk' : 'greet') : state.action;
+      const heading = guiding && action==='walk' ?
+        Math.atan2(state.x-actor.model.position.x, state.z-actor.model.position.z) : yaw;
+      poseCastActor(actor, dt, time, action, heading);
       work.update(actor, action, state, time);
       visitors.push(actor);
       return [record, (talking || reacting) ? { ...state, activity: actor.activity } : state];
@@ -229,5 +291,15 @@ export function createNpcRoutines(worldId, layout, baseRoster, roomFor) {
   }
 
   updateRoster(records.map(record => [record, record.duties[0]]));
-  return { managed, roster, prepare, update, get version() { return version; } };
+  return { managed, roster, prepare, update,
+    setGuide(id, destination = null) {
+      if (id !== null && (!managed.has(id) || !layout.byId[destination])) return false;
+      guideId = id;
+      guideDestination = id === null ? null : destination;
+      guideLastArea = null;
+      return true;
+    },
+    get guideId() { return guideId; },
+    get version() { return version; },
+  };
 }

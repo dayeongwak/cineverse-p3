@@ -12,6 +12,7 @@ const WORLDS = {
   frozen:{name:'겨울왕국',top:'#36536b',floor:'#66849c',key:'#d8f1ff',fill:'#a0b4ff'},
 };
 const $ = id=>document.getElementById(id);
+const faceZoom = $('face-zoom');
 const canvas = $('viewport');
 const error = $('error');
 const film=$('film'), character=$('character'), mood=$('mood'), action=$('action');
@@ -32,9 +33,10 @@ function updateOptions() {
   character.disabled=!rows.length;
 }
 function variant() {return document.querySelector('input[name="variant"]:checked')?.value??'after';}
-function signatureVisible(root,visible){
+function signatureVisible(root,choice){
   root.traverse(node=>{
-    if(node.name?.startsWith('Stage7 costume ('))node.visible=visible;
+    if(node.name?.startsWith('Stage7 costume ('))node.visible=choice!=='before';
+    if(node.name==='Stage8 face (head)')node.visible=choice==='face';
   });
 }
 function loadHero() {
@@ -61,7 +63,7 @@ function loadHero() {
   centerY=actor.height*.52;
   spin=.35; zoom=1;
   applyColors();
-  signatureVisible(hero,variant()==='after');
+  signatureVisible(hero,variant());
 }
 function applyColors() {
   const profile=WORLDS[film.value];
@@ -123,18 +125,28 @@ function frame(ms){
     poseCastActor(actor,dt,time,state,0);
     actor.model.rotation.y=spin;
   }
-  const distance=Math.max(2.8,centerY*2.9)*zoom;
-  camera.position.set(Math.sin(.33)*distance, centerY+.30, Math.cos(.33)*distance);
-  camera.lookAt(0,centerY,0);
+  let focusY=centerY;
+  let distance=Math.max(2.8,centerY*2.9)*zoom;
+  if(faceZoom.checked&&hero){
+    scene.updateMatrixWorld(true);
+    const face=hero.getObjectByName('Stage8 face (head)');
+    if(face){
+      focusY=face.getWorldPosition(new THREE.Vector3()).y+.025;
+      distance=Math.max(1.05,actor.height*.68)*zoom;
+    }
+  }
+  camera.position.set(Math.sin(.33)*distance, focusY + (faceZoom.checked?.09:.30), Math.cos(.33)*distance);
+  camera.lookAt(0,focusY,0);
   renderer.render(scene,camera);
 }
 film.addEventListener('change',()=>{updateOptions();loadHero();});
 character.addEventListener('change',loadHero);
 $('light').addEventListener('change',applyColors);
 document.querySelectorAll('input[name="variant"]').forEach(control=>{
-  control.addEventListener('change',()=>{if(hero)signatureVisible(hero,variant()==='after');});
+  control.addEventListener('change',()=>{if(hero)signatureVisible(hero,variant());});
 });
 $('reset-view').addEventListener('click',()=>{spin=.35;zoom=1;});
+faceZoom.addEventListener('change',()=>{zoom=1;});
 canvas.addEventListener('pointerdown',e=>{dragging=true;oldX=e.clientX;canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(dragging){spin+=(e.clientX-oldX)*.008;oldX=e.clientX;}});
 canvas.addEventListener('pointerup',()=>{dragging=false;});

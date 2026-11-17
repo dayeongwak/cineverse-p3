@@ -15,6 +15,8 @@ import { createPortalTravel } from './portal-travel.js';
 import { createPortalViews } from './portal-views.js';
 import { createPlayerAvatar, mountPlayerModel } from './worlds/player-avatar.js';
 import { createPetCompanion } from './worlds/pet-companion.js';
+import { createRenderBudget } from './worlds/render-budget.js';
+import { createCinematicPhotoMode } from './worlds/cinematic-photo.js';
 
 // ============================================================
 // 기본 설정
@@ -32,7 +34,10 @@ const renderer = new THREE.WebGLRenderer({
   preserveDrawingBuffer: true
 });
 
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderBudget = createRenderBudget(renderer, {
+  devicePixelRatio: globalThis.devicePixelRatio ?? 1,
+  deviceMemory: navigator.deviceMemory ?? 8,
+});
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -236,6 +241,7 @@ dog.obj.visible = false;
 const portalTravel = createPortalTravel({ scene, player, dog, ballMesh, colliders, ground, avatar });
 const companion = await createPetCompanion({ scene, player, dog });
 const portalViews = createPortalViews({ scene, player, dog, ballMesh, ground, companion });
+const photoMode = createCinematicPhotoMode({ renderer, camera, player, companion, portalTravel });
 
 // ============================================================
 // 캐릭터 이벤트
@@ -374,7 +380,7 @@ function select(obj) {
 }
 
 function click(mx, my) {
-  if (portalTravel.controlsLocked) return;
+  if (portalTravel.controlsLocked || photoMode.active) return;
   const ray = mouseRay(
     mx, my,
     innerWidth, innerHeight,
@@ -512,6 +518,18 @@ function afterWorldTravel() {
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (photoMode.active) {
+    if (photoMode.handleKey(e)) e.preventDefault();
+    return;
+  }
+  if (e.code === 'KeyO' && !e.repeat && !portalTravel.controlsLocked && !companion.openNow) {
+    if (photoMode.openMode(cam)) {
+      keys.clear();
+      walkTarget = null;
+      e.preventDefault();
+      return;
+    }
+  }
   if (companion.openNow) {
     if (companion.key(e)) e.preventDefault();
     return;
@@ -633,7 +651,7 @@ renderer.domElement.addEventListener(
 renderer.domElement.addEventListener(
   'pointermove',
   (e) => {
-    if (portalTravel.controlsLocked) return;
+    if (portalTravel.controlsLocked && !photoMode.active) return;
     const rotating =
       (e.buttons & 1) !== 0 ||
       (e.buttons & 2) !== 0;
@@ -645,6 +663,10 @@ renderer.domElement.addEventListener(
       Math.abs(e.movementY);
 
     if (dragged < CLICK_PIXELS) return;
+    if (photoMode.active) {
+      photoMode.drag(e.movementX, e.movementY);
+      return;
+    }
 
     cam.yaw -= e.movementX * 0.006;
 
@@ -687,6 +709,10 @@ renderer.domElement.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
+    if (photoMode.active) {
+      photoMode.zoom(e.deltaY);
+      return;
+    }
     if (portalTravel.controlsLocked) return;
 
     cam.dist = THREE.MathUtils.clamp(
@@ -785,7 +811,7 @@ function step(dt) {
   }
 
   // 플레이어 이동 전에 먼저 시선 방향을 바꾼다.
-  const locked = portalTravel.controlsLocked || companion.openNow;
+  const locked = portalTravel.controlsLocked || companion.openNow || photoMode.active;
   if (!locked) updateKeyboardCamera(dt);
 
   const sprint =
@@ -822,8 +848,9 @@ function step(dt) {
     ball.update(dt, colliders);
   }
 
-  companion.update(dt, portalTravel.petContext);
-  const filmScope = portalTravel.petContext.world;
+  const petContext = portalTravel.petContext;
+  companion.update(dt, petContext);
+  const filmScope = petContext.world;
   renderer.toneMappingExposure = THREE.MathUtils.damp(
     renderer.toneMappingExposure, FILM_EXPOSURE[filmScope] ?? 1.02, 2.6, dt
   );
@@ -837,6 +864,7 @@ function step(dt) {
   }
 
   updateCamera(dt);
+  photoMode.update(camera, dt, FILM_EXPOSURE[filmScope] ?? 1.02);
 
   sound.setListener(
     up(player.pos, player.cameraHeight),
@@ -861,6 +889,31 @@ function renderFrame() {
 // 애니메이션 루프
 // ============================================================
 
+// 이동 중 예외가 나더라도 requestAnimationFrame 루프가 조용히 멈추지 않도록 복구한다.
+const runtimeNotice = document.createElement('aside');
+runtimeNotice.hidden = true;
+runtimeNotice.setAttribute('role', 'alert');
+runtimeNotice.style.cssText = [
+  'position:fixed','z-index:120','top:16px','left:50%',
+  'transform:translateX(-50%)','max-width:min(610px,calc(100vw - 32px))',
+  'padding:13px 18px','color:#fff7e7','background:#412b31f2',
+  'border:1px solid #ffc2a0','border-radius:12px',
+  'font:13px/1.6 system-ui,sans-serif','box-shadow:0 12px 36px #140d1b66'
+].join(';');
+const runtimeMessage = document.createElement('span');
+const dismissNotice = document.createElement('button');
+dismissNotice.type = 'button';
+dismissNotice.textContent = '닫기';
+dismissNotice.style.cssText = 'margin-left:12px;cursor:pointer;background:#ffe5c4;color:#30202a;border:0;border-radius:6px;padding:4px 9px';
+dismissNotice.addEventListener('click', () => { runtimeNotice.hidden = true; });
+runtimeNotice.append(runtimeMessage, dismissNotice);
+document.body.append(runtimeNotice);
+
+function showRuntimeNotice(text) {
+  runtimeMessage.textContent = text;
+  runtimeNotice.hidden = false;
+}
+
 const hudFps = document.getElementById('fps');
 const startup = document.getElementById('startup');
 const clock = new THREE.Clock();
@@ -869,17 +922,51 @@ let fpsTime = 0;
 
 updateCamera(0);
 
+let recoveryCount = 0;
+let lastRecovery = -Infinity;
+
+renderer.domElement.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  showRuntimeNotice('그래픽 장치 연결이 끊어졌어. 브라우저 탭을 다시 열거나 그래픽 설정을 낮춰 줘.');
+  console.error('[Movie Worlds] WebGL 컨텍스트 손실 — 지도 이동 시 그래픽 메모리 점검 필요');
+});
+
 renderer.setAnimationLoop(() => {
   const elapsed = clock.getDelta();
-  step(Math.min(elapsed, .05));
-  renderFrame();
-
-  if (!startup.hidden) startup.hidden = true;
-  frames++;
-  fpsTime += elapsed;
-  if (fpsTime > .5) {
-    hudFps.textContent = `${Math.round(frames / fpsTime)} fps`;
-    frames = 0;
-    fpsTime = 0;
+  try {
+    step(Math.min(elapsed, .05));
+    renderFrame();
+    if (!startup.hidden) startup.hidden = true;
+    frames++;
+    fpsTime += elapsed;
+    if (fpsTime > .5) {
+      const fps = frames / fpsTime;
+      hudFps.textContent = `${Math.round(fps)} fps · ${renderBudget.ratio.toFixed(2)}×`;
+      renderBudget.sample(fps, fpsTime, document.visibilityState !== 'hidden');
+      frames = 0;
+      fpsTime = 0;
+    }
+  } catch (error) {
+    console.error('[Movie Worlds] 게임 업데이트/렌더링 오류:', error);
+    const enoughTimePassed = simT - lastRecovery > 8;
+    recoveryCount = enoughTimePassed ? 1 : recoveryCount + 1;
+    lastRecovery = simT;
+    if (recoveryCount > 2) {
+      renderer.setAnimationLoop(null);
+      showRuntimeNotice('게임을 계속 실행할 수 없는 오류가 반복됐어. F12 개발자 도구의 Console 오류를 확인하고 페이지를 새로고침해 줘.');
+      return;
+    }
+    try {
+      keys.clear();
+      walkTarget = null;
+      portalTravel.returnToCinema();
+      resetCamera();
+      afterWorldTravel();
+      showRuntimeNotice('장소 이동 또는 렌더링 중 오류가 발생해서 영화관으로 안전하게 복귀했어. 다시 시도하기 전에 F12 Console의 오류를 확인해 줘.');
+    } catch (recoveryError) {
+      console.error('[Movie Worlds] 영화관 복구 오류:', recoveryError);
+      renderer.setAnimationLoop(null);
+      showRuntimeNotice('복구에 실패했어. F12 Console의 오류를 확인하고 게임을 새로고침해 줘.');
+    }
   }
 });

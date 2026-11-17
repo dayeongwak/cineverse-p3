@@ -49,6 +49,24 @@ export function createWorldSave(storage) {
     marioCoins: knownStrings(saved?.marioCoins),
     marioSpent: Number.isSafeInteger(saved?.marioSpent) && saved.marioSpent >= 0 && saved.marioSpent <= 4 ? saved.marioSpent : 0,
     bestKartLap: Number.isFinite(saved?.bestKartLap) && saved.bestKartLap > 0 ? saved.bestKartLap : null,
+    hogwartsHouse: ['gryffindor','ravenclaw','hufflepuff','slytherin'].includes(saved?.hogwartsHouse) ? saved.hogwartsHouse : null,
+    quidditchBest: Number.isFinite(saved?.quidditchBest) && saved.quidditchBest > 0 ? saved.quidditchBest : null,
+    quidditchWins: Number.isSafeInteger(saved?.quidditchWins) && saved.quidditchWins >= 0 ? Math.min(999,saved.quidditchWins) : 0,
+    marioJumpBest: Number.isFinite(saved?.marioJumpBest) && saved.marioJumpBest > 0 ? saved.marioJumpBest : null,
+    marioJumpWins: Number.isSafeInteger(saved?.marioJumpWins) && saved.marioJumpWins >= 0 ? Math.min(999,saved.marioJumpWins) : 0,
+    heroKartWins: Number.isSafeInteger(saved?.heroKartWins) && saved.heroKartWins >= 0 ? Math.min(999,saved.heroKartWins) : 0,
+    spiritChores: saved?.spiritChores === true,
+    emotionTogether: saved?.emotionTogether === true,
+    frozenTogether: saved?.frozenTogether === true,
+    // Narrative progress is optional and is separate from free-roam activities.
+    storyChapters: Object.fromEntries(['wizard','spirit','emotion','mario','frozen']
+      .map(world => [world, Number.isSafeInteger(saved?.storyChapters?.[world])
+        ? Math.min(16, Math.max(0,saved.storyChapters[world])) : 0])),
+    storyChoices: Object.fromEntries(Object.entries(saved?.storyChoices &&
+      typeof saved.storyChoices === 'object' && !Array.isArray(saved.storyChoices)
+      ? saved.storyChoices : {}).filter(([world, choice]) =>
+        ['wizard','spirit','emotion','mario','frozen'].includes(world)
+        && typeof choice === 'string' && /^[a-z]{2,16}$/.test(choice))),
     emotion: typeof saved?.emotion === 'string' ? saved.emotion : null,
     dusk: saved?.dusk === true,
     levitationUses: Number.isSafeInteger(saved?.levitationUses) && saved.levitationUses > 0

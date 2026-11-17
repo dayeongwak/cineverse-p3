@@ -2,7 +2,7 @@
 import { getConversation } from './conversations.js';
 import { giftOptionFor, receiveNpcGift } from './npc-gifts.js';
 
-export function createConversationPanel() {
+export function createConversationPanel(extraOptions = () => []) {
   const card = document.createElement('section');
   card.className = 'world-dialogue';
   card.setAttribute('role', 'dialog');
@@ -86,6 +86,13 @@ export function createConversationPanel() {
           show(result.message, [['고마워! 다른 얘기도 할래', reopen], goodbye], '선물 교환');
         },
       ]);
+    }
+    const activities = extraOptions(actor);
+    for (const [label, action] of activities) {
+      options.unshift([label, () => {
+        close();
+        action();
+      }]);
     }
     options.push(goodbye);
     reopen();

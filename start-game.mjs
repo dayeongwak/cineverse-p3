@@ -21,7 +21,10 @@ const mime = {
 // ZIP의 dist는 이전 빌드일 수 있다. 소스가 더 최신이면 시작 전에 자동 빌드한다.
 // 게임을 실행했는데 이전 화면이 나오는 문제를 방지한다.
 const project = fileURLToPath(new URL('./', import.meta.url));
-const sourceRoots = [resolve(project, 'web'), resolve(project, 'index.html'), resolve(project, 'vite.config.mjs')];
+const sourceRoots = [
+  'web', 'assets', 'index.html', 'character-studio.html',
+  'scene.json', 'vite.config.mjs', 'package.json', 'package-lock.json',
+].map(name => resolve(project, name));
 
 async function latestSourceTime(path) {
   const info = await stat(path);
@@ -29,7 +32,7 @@ async function latestSourceTime(path) {
   const children = await readdir(path, { withFileTypes: true });
   let mostRecent = 0;
   for (const child of children) {
-    if (!child.isDirectory() && !child.name.endsWith('.js') && !child.name.endsWith('.css') && !child.name.endsWith('.html')) continue;
+    if (child.name === 'node_modules' || child.name === 'dist' || child.name === '.git') continue;
     mostRecent = Math.max(mostRecent, await latestSourceTime(resolve(path, child.name)));
   }
   return mostRecent;

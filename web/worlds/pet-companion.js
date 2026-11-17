@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { pushOut } from '../physics.js';
+import { PET_WORLD_HINTS, choosePetHint, passivePetDiscovery } from './pet-abilities.js';
 
 // The original starter-pack dog keeps its existing fetch and greeting AI.
 // The visible companion is independent so the pet can accompany world travel.
@@ -130,6 +131,7 @@ export function makePetCostume(scope, width = .66, height = .9) {
 
 function makeHud() {
   const hud = document.createElement('aside');
+  hud.className = 'movie-pet-hud';
   hud.setAttribute('aria-label', '펫 동행');
   hud.style.cssText = 'position:fixed;right:15px;bottom:16px;z-index:24;max-width:270px;border:1px solid #e8d7c080;background:#181922e8;color:#fff5df;padding:10px 13px;border-radius:14px;font:12px/1.6 system-ui;box-shadow:0 6px 23px #13121d55;pointer-events:none';
   const row = document.createElement('div');
@@ -167,6 +169,21 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
   const root = new THREE.Group();
   root.name = 'Travel companion';
   scene.add(root);
+  // A single lightweight GPU particle group, recolored for each film world.
+  const auraCount = 18;
+  const auraPositions = new Float32Array(auraCount * 3);
+  const auraGeometry = new THREE.BufferGeometry();
+  auraGeometry.setAttribute('position', new THREE.BufferAttribute(auraPositions, 3));
+  const auraMaterial = new THREE.PointsMaterial({
+    color: PET_WORLD_HINTS.lobby.color, size: .075, transparent: true,
+    opacity: .82, blending: THREE.AdditiveBlending, depthWrite: false,
+    sizeAttenuation: true,
+  });
+  const aura = new THREE.Points(auraGeometry, auraMaterial);
+  aura.name = 'Pet world discovery aura';
+  aura.frustumCulled = false;
+  aura.visible = false;
+  root.add(aura);
   const saved = readPetChoice(globalThis.localStorage);
   const ui = makeHud();
   const info = { ...saved };
@@ -188,6 +205,9 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
   let celebrate = 0;
   let loadingId = 0;
   let frame = 0;
+  let ambientCooldown = 4;
+  let ambientText = '';
+  let ambientUntil = 0;
   const worldPos = V();
   const destination = V();
   const heading = V();
@@ -293,27 +313,22 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
 
   function currentTargets() { return currentContext?.targets ?? []; }
   function findHint() {
-    const preferred = {
-      dog: 'item', cat: 'place', bunny: 'item', fox: 'npc', penguin: 'place',
-    }[info.type];
-    const highlights = {
-      wizard: /마법|지팡이|책|교수|수정/,
-      spirit: /수건|약탕|보일러|청소/,
-      emotion: /기억|버튼|구슬|감정/,
-      mario: /블록|코인|별|버섯|성/,
-      frozen: /얼음|눈|수정|왕궁/,
-    };
-    const options = currentTargets().filter(t =>
-      t && Number.isFinite(t.x) && Number.isFinite(t.z) && typeof t.name === 'string'
-      && Math.hypot(t.x - player.pos.x, t.z - player.pos.z) > 1.4
-    );
-    options.sort((a, b) => {
-      const score = t => Math.hypot(t.x - player.pos.x, t.z - player.pos.z)
-        - (t.kind === preferred ? 5.5 : 0)
-        - (highlights[scope]?.test(t.name) ? 1.5 : 0);
-      return score(a) - score(b);
-    });
-    return options[0] ?? null;
+    return choosePetHint(info.type, scope, currentTargets(), player.pos);
+  }
+
+  function updateDiscoveryAura(time) {
+    const strength = guide ? 1 : celebrate > 0 ? .9 : ambientUntil > time ? .55 : 0;
+    aura.visible = strength > 0;
+    if (!aura.visible) return;
+    auraMaterial.opacity = .64 * strength;
+    for (let i = 0; i < auraCount; i++) {
+      const a = (i * 2.399963 + time * .8);
+      const radius = .33 + (i % 4) * .08;
+      auraPositions[i * 3] = Math.cos(a) * radius;
+      auraPositions[i * 3 + 1] = .35 + ((i * .137 + time * .26) % 1) * .87;
+      auraPositions[i * 3 + 2] = Math.sin(a) * radius;
+    }
+    auraGeometry.attributes.position.needsUpdate = true;
   }
 
   function toggleGuide() {
@@ -357,6 +372,10 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
       guide = false;
       target = null;
       guideReached = false;
+      ambientText = '';
+      ambientUntil = 0;
+      ambientCooldown = 3.5;
+      auraMaterial.color.set(PET_WORLD_HINTS[scope]?.color ?? PET_WORLD_HINTS.lobby.color);
     }
     root.visible = !context?.hidden;
     if (!root.visible) { activeMixer?.update(dt); return; }
@@ -419,10 +438,26 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
       lastGuideMessage = `${target.name} 근처에 도착했어!`;
     }
     if (guide && !target) guide = false;
+    // Passive detection uses existing map entries only.  It never awards items
+    // or changes the world state, and runs at most once every several seconds.
+    if (!guide && !inLobby) {
+      ambientCooldown -= dt;
+      if (ambientCooldown <= 0) {
+        ambientCooldown = 8;
+        const clue = passivePetDiscovery(info.type, scope, currentTargets(), player.pos);
+        if (clue) {
+          ambientText = `${clue.name} 근처에서 단서를 찾았어`;
+          ambientUntil = frame + 3.2;
+        }
+      }
+    }
+    updateDiscoveryAura(frame);
     ui.row.textContent = `${info.name || PET_TYPES[info.type].defaultName} · ${PET_TYPES[info.type].name} · ${PET_COSTUMES[scope].name}`;
     ui.caption.textContent = guide
       ? `🐾 ${lastGuideMessage} · H 동행으로 돌아가기`
-      : 'P 펫 변경 · H 가까운 장소/NPC 찾아가기';
+      : ambientUntil > frame && ambientText
+        ? `✨ ${PET_WORLD_HINTS[scope]?.label ?? '탐색'} · ${ambientText}`
+        : `P 펫 변경 · H 탐색 · ${PET_WORLD_HINTS[scope]?.label ?? '길잡이'}`;
   }
 
   await select(info.type);

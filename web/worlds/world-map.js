@@ -281,6 +281,27 @@ export function createWorldMap(canOpen,goTo) {
   let lastDraw=-Infinity;
   let lastRoom;
   let lastRosterVersion;
+  const status = element('p', 'world-map-legend');
+  status.style.color = '#ffcb9d';
+  status.setAttribute('role', 'status');
+  status.hidden = true;
+  routePane.append(status);
+
+  function navigateTo(id) {
+    try {
+      const accepted = goTo(id);
+      if (accepted) {
+        status.hidden = true;
+        close();
+        return;
+      }
+      status.textContent = '지금은 해당 장소로 이동할 수 없어. 이동·대화가 끝난 뒤 다시 시도해 줘.';
+    } catch (error) {
+      console.error('[Movie Worlds] 지도 버튼 이동 오류', error);
+      status.textContent = '장소 이동 중 오류가 발생했어. Esc로 지도를 닫거나 R키로 로비로 돌아갈 수 있어.';
+    }
+    status.hidden = false;
+  }
 
   function close() {
     if(overlay.hidden)return;
@@ -306,7 +327,7 @@ export function createWorldMap(canOpen,goTo) {
         next.type='button';
         next.dataset.location=area.id;
         next.setAttribute('aria-label',area.name+'으로 순간이동');
-        next.addEventListener('click',()=>{if(goTo(area.id))close();});
+        next.addEventListener('click',()=>navigateTo(area.id));
         if(button)button.replaceWith(next);
         else buttons.append(next);
         button=next;
@@ -335,7 +356,7 @@ export function createWorldMap(canOpen,goTo) {
       button.dataset.location=id;
       const details=npcs.map(npc=>npc.activity?npc.name+' · '+npc.activity:npc.name);
       button.append(element('strong','',area.name),element('span','',details.join('\n')));
-      button.addEventListener('click',()=>{if(goTo(id))close();});
+      button.addEventListener('click',()=>navigateTo(id));
       locations.push(button);
     }
     rosterList.replaceChildren(...locations);
@@ -351,6 +372,7 @@ export function createWorldMap(canOpen,goTo) {
   function open() {
     if(!world || !canOpen())return;
     overlay.hidden=false;
+    status.hidden=true;
     compact.setAttribute('aria-expanded','true');
     renderDestinations();
     drawPlan(plan,room,floor,player,world.color,true,world.majorByArea.get(room.area.id)??[]);

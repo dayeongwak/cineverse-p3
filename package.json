@@ -4,7 +4,7 @@
   "description": "다섯 영화 세계를 탐험하는 Three.js 컴퓨터그래픽스 프로젝트",
   "scripts": {
     "start": "node start-game.mjs --open",
-    "dev": "vite --host 127.0.0.1",
+    "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test:smoke": "node --test tests/*.test.mjs"

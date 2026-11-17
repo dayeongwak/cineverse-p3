@@ -3,6 +3,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { contactShade, emblem, mushroomCrown } from './mario-props.js';
 import { addHeroCharacterArt } from './hero-character-art.js';
 import { addHeroSilhouette } from './hero-silhouettes.js';
+import { addHeroFaceSculpt } from './hero-face-sculpt.js';
+import { refineHeroHead } from './hero-model-refinement.js';
 
 const glove='#fff3db';
 const gold='#f5c452';
@@ -167,6 +169,8 @@ export function makeMarioCharacter(s,id,height,style){
   }
   if(plumber)ball(flesh,0,-.038,depth+.045,.099,.075,.089,head);
   const mouth=ball('#6e353e',0,-.145,depth+(turtle||kong?.111:.006),.055,.020,.014,head);
+  const faceSettings = { head, width: hw, eyeFront: depth*.93, eyeSpacing: eyeSpan,
+    eyesY, mouthY: -.145, mouthFront: depth + .035, originalMouth: mouth };
   if(style?.accessory==='glasses'){
     for(const side of [-1,1]){
       const rim=s.mesh(new THREE.TorusGeometry(.083,.011,7,25),s.paint('#43334b'),
@@ -198,6 +202,8 @@ export function makeMarioCharacter(s,id,height,style){
   // Film-specific fine costume details (without disturbing original joints).
   addHeroCharacterArt(id, { figure: body, torso, head });
   addHeroSilhouette(id, { figure: body, torso, head });
+  const heroFace = addHeroFaceSculpt(id, faceSettings);
+  refineHeroHead(id, head);
   const tool=joint(handSocket,0,0,0);
   box('#edca92',0,.033,.033,.18,.025,.23,tool);
   box('#98633c',.032,.057,.082,.034,.018,.13,tool);
@@ -232,6 +238,7 @@ export function makeMarioCharacter(s,id,height,style){
     for(const eye of eyes)eye.scale.y=blink*(mood==='excited'?1.24:mood==='sad'?.77:1);
     for(const [i,brow] of brows.entries())brow.position.y=shift(brow.position.y,eyesY+eyeHeight+.026+(mood==='angry'?(i?.013:-.014):0));
     mouth.scale.y=shift(mouth.scale.y,mood==='happy'||greeting?.030+Math.abs(wave)*.012:.020);
+    heroFace?.update(action, mood, time, dt);
     tool.visible=action==='write'||action==='book';
     wrench.visible=action==='scrub'||action==='trade';
     payload.visible=action==='carry';

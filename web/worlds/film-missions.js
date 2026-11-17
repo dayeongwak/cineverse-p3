@@ -210,18 +210,27 @@ export function installFilmMissions(room,world,context){
 export function missionStatus(world,state){
   const list=(entries,done)=>entries.map(entry=>({name:entry.name,done:done.includes(entry.id)}));
   switch(world){
-    case 'wizard': return {name:'마법 수정', rows:list(RUNES,state.runes),
-      note:learnedLevitation(state)?'보상 · 부유 마법':'세 수정을 켜면 부유 마법을 배워.'};
-    case 'spirit': return {name:'목욕탕 등불', rows:list(LANTERNS,state.lanterns),
-      note:'N · 밤과 황혼 전환'};
-    case 'emotion':return {name:'감정 구슬',rows:list(MEMORIES,state.memories),
-      note:'통제실의 구슬을 켜면 바닥과 조명이 바뀌어.'};
+    case 'wizard': return {name:'호그와트 활동과 마법 수정', rows:[
+      {name:'기숙사 배정받기',done:!!state.hogwartsHouse},
+      {name:'퀴디치 연습 완주',done:state.quidditchWins>0},
+      ...list(RUNES,state.runes),
+    ],note:state.hogwartsHouse ? '나의 기숙사 · '+({gryffindor:'그리핀도르',ravenclaw:'래번클로',hufflepuff:'후플푸프',slytherin:'슬리데린'}[state.hogwartsHouse]) : '대연회장에서 기숙사 배정 모자를 찾아봐.'};
+    case 'spirit': return {name:'목욕탕 등불과 치히로의 일과', rows:[
+      {name:'치히로와 수건 3개 정리',done:state.spiritChores},...list(LANTERNS,state.lanterns)],
+      note:'치히로에게 대화하면 함께 수건을 정리할 수 있어. · N 낮과 밤 전환'};
+    case 'emotion':return {name:'감정 구슬',rows:[
+      {name:'기쁨이와 기억 구슬 3개 정렬',done:state.emotionTogether},...list(MEMORIES,state.memories)],
+      note:'기쁨이에게 대화해 기억 구슬을 함께 분류해 봐.'};
     case 'mario':return {name:'별 코인과 카트',rows:[
       ...list(STAR_COINS,state.marioCoins),
       {name:'레인보우 로드 한 바퀴',done:state.bestKartLap!==null},
-    ],note:state.bestKartLap===null?'코인은 지도에서 민트색 점으로 표시돼.':'카트 최고 기록 · '+state.bestKartLap.toFixed(1)+'초'};
-    case 'frozen':return {name:'부유 마법',rows:[{name:'얼음 채집 호수의 얼음 조각',done:state.levitationUses>0}],
-      note:learnedLevitation(state)?'E · 얼음 조각에 부유 마법':'호그와트에서 배운 뒤 사용할 수 있어.'};
+      {name:'키노피오 카트 경기 완주',done:state.heroKartWins>0},
+      {name:'마리오 점프 코스 완주',done:state.marioJumpWins>0},
+    ],note:state.marioJumpBest!==null?'점프 최고 기록 · '+state.marioJumpBest.toFixed(1)+'초':'정글 왕국의 점프 발판을 찾아봐.'};
+    case 'frozen':return {name:'겨울왕국 마법',rows:[
+      {name:'엘사와 눈꽃 마법 3개 완성',done:state.frozenTogether},
+      {name:'얼음 채집 호수의 얼음 조각',done:state.levitationUses>0}],
+      note:learnedLevitation(state)?'엘사와 함께 눈꽃 만들기 · 호수에서 부유 마법':'엘사에게 눈꽃 마법을 배우고 호그와트에서 부유 마법을 배워 봐.'};
     default:return null;
   }
 }

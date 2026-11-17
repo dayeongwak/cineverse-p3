@@ -6,6 +6,8 @@ import { makeMarioCharacter } from './mario-people.js';
 import { polishNpcModel } from './npc-surface-polish.js';
 import { addHeroCharacterArt } from './hero-character-art.js';
 import { addHeroSilhouette } from './hero-silhouettes.js';
+import { addHeroFaceSculpt } from './hero-face-sculpt.js';
+import { refineHeroHead } from './hero-model-refinement.js';
 
 const INK = '#282230';
 const WALK_DIST = 2.25;
@@ -37,6 +39,7 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
   const head = joint(torso, 0, .84, 0);
   const eyes = [], brows = [];
   let mouth = null;
+  let faceSettings = null;
   const shoulders = [];
   const legs = [];
   const workProps = new Map();
@@ -169,6 +172,8 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     const nose = face.nose || 1;
     ball(skin,0,.040,eyeFront+.025,.044*nose,.063*nose,.042*nose,head);
     mouth=ball('#965b65',0,-.082,eyeFront+.029,.065,.016,.023,head);
+    faceSettings = { head, width: headWidth, eyeFront, eyeSpacing: eyeSpace,
+      eyesY: .126, mouthY: -.082, mouthFront: eyeFront + .066, originalMouth: mouth };
     if(face.freckles) for(const side of [-1,1]) {
       for(let i=0;i<5;i++) ball('#ab7060',side*(.092+i*.018),.043+Math.sin(i*2)*.011,
         eyeFront-.007-i*.010,.007,.006,.006,head);
@@ -238,6 +243,8 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
   // Per-film recognizable silhouettes and authored physical costume details.
   addHeroCharacterArt(id, { figure, torso, head });
   addHeroSilhouette(id, { figure, torso, head });
+  const heroFace = faceSettings ? addHeroFaceSculpt(id, faceSettings) : null;
+  refineHeroHead(id, head);
 
   const hand = shoulders[1] || torso;
   const handSocket = joint(hand,.017,shoulders.length ? -.51:.19,.118);
@@ -345,6 +352,8 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
       mouth.scale.y = lerpTo(mouth.scale.y,yTarget);
       mouth.position.y = lerpTo(mouth.position.y,smile ? -.075 : emotion === 'sad' ? -.098 : -.084);
     }
+
+    heroFace?.update(action, mood, time, dt);
 
     const propNow=workProps.get(action);
     if(propNow!==visibleProp) {

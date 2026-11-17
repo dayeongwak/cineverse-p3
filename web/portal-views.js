@@ -1,6 +1,7 @@
 
 import * as THREE from 'three';
 import { CINEMA_PORTALS } from './cinema-lobby.js';
+import { portalPreviewInterval } from './worlds/render-budget.js';
 
 // =======================================================
 // Real-time 3D portal previews
@@ -12,8 +13,8 @@ import { CINEMA_PORTALS } from './cinema-lobby.js';
 // 완전한 원근 보정 포털은 추후 구현한다.
 // =======================================================
 
-const PREVIEW_WIDTH = 384;
-const PREVIEW_HEIGHT = 576;
+const PREVIEW_WIDTH = 320;
+const PREVIEW_HEIGHT = 480;
 
 const WORLD_SKIES = {
   wizard: '#252d51',
@@ -421,16 +422,19 @@ export function createPortalViews({
     }
 
     let index = -1;
-
+    // The portals retain their previous texture between updates.  Distant
+    // portals do not need frequent off-screen scene draws.  The nearest one
+    // gets refreshed more often when the player approaches it.
+    const nearest = nearestIndex();
+    const p = entries[nearest]?.portal;
+    const distance = p ? Math.hypot(player.pos.x - p.x, player.pos.z - p.z) : Infinity;
+    const interval = portalPreviewInterval(distance);
     if (frameCount <= entries.length) {
-      // Render all five portals during the first frames.
       index = frameCount - 1;
-    } else if (frameCount % 24 === 0) {
-      // Periodically refresh the other portals.
-      index = Math.floor(frameCount / 24) % entries.length;
-    } else if (frameCount % 4 === 0) {
-      // Update the nearest portal more frequently.
-      index = nearestIndex();
+    } else if (frameCount % 72 === 0) {
+      index = Math.floor(frameCount / 72) % entries.length;
+    } else if (frameCount % interval === 0 && distance <= 11) {
+      index = nearest;
     }
 
     if (index >= 0) {

@@ -23,6 +23,10 @@ export const NPC_DUTIES={
     ],
   },
   spirit:{
+    haku:[
+      duty('bridge',-1.1,4.0,'look',0,'붉은 다리에서 길을 안내하는 중'),
+      duty('lobby',-1.1,4.0,'greet',0,'목욕탕 입구를 안내하는 중'),
+    ],
     chihiro:[
       duty('baths',2.76,4.25,'scrub',Math.PI,'약탕 바닥을 닦는 중'),
       duty('lobby',3.75,4.9,'carry',0,'접수 홀에 깨끗한 수건을 가져다두는 중'),

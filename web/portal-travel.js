@@ -23,10 +23,14 @@ import {
 } from './worlds/film-missions.js';
 import { createMissionPanel } from './worlds/mission-panel.js';
 import { createPortalVortex } from './portal-vortex.js';
+import { selectMapDestination, guardedRoomActivation } from './worlds/map-navigation.js';
 import { createLocation } from './worlds/architecture.js';
 import { installInteractiveFixtures } from './worlds/interactive-fixtures.js';
 import { applyFilmLighting } from './worlds/film-lighting.js';
 import { createConversationPanel } from './worlds/conversation-panel.js';
+import { createHeroAdventures, installHeroAdventureProps } from './worlds/hero-adventures.js';
+import { createFilmStoryMode } from './worlds/film-story-mode.js';
+import { installFilmStorySetpieces } from './worlds/film-story-setpieces.js';
 import { gateAt } from './worlds/layout-model.js';
 import {
   nearbyTrain,
@@ -82,50 +86,47 @@ const TRAVEL_TIME = {
 };
 
 function getRoom(world, id) {
-  if (world.rooms.has(id)) {
-    return world.rooms.get(id);
-  }
+  if (world.rooms.has(id)) return world.rooms.get(id);
 
   const area = world.layout.byId[id];
-  const group = new THREE.Group();
+  if (!area) throw new Error(`알 수 없는 장소: ${world.id}/${id}`);
 
+  const group = new THREE.Group();
   group.name = 'Location-' + id;
   group.visible = false;
   world.group.add(group);
 
-  const room = createLocation(group, area, world.id);
+  // 장소를 생성하다 실패하면 미완성 그룹을 장면에서 제거한다.
+  // world.rooms에는 정상적으로 준비된 장소만 등록한다.
+  try {
+    const room = createLocation(group, area, world.id);
+    if (world.id === 'wizard') decorateHogwarts(room);
 
-  if (world.id === 'wizard') {
-    decorateHogwarts(room);
+    installFilmMissions(room, world.id, world.missions);
+    installHeroAdventureProps(room, world.id, world.missions.adventures);
+    installFilmStorySetpieces(room, world.id);
+    installInteractiveFixtures(
+      room, world.id, world.missions.progress,
+      world.missions.message, world.missions.focusFixture
+    );
+
+    const spot = WARDROBE_SPOTS[world.id];
+    if (spot && id === spot.area) {
+      const title = placeWardrobe(room.s, world.id);
+      room.features.push({ x: spot.x, z: spot.z, label: title, color: '#e5a7d4' });
+    }
+
+    room.cast = createCast(
+      room.s, world.id, area.cast ?? {},
+      buildCrowd(world.id, room), world.routines.managed
+    );
+
+    world.rooms.set(id, room);
+    return room;
+  } catch (error) {
+    group.removeFromParent();
+    throw new Error(`${world.label ?? world.id} / ${area.name} 생성 실패: ${error.message}`, { cause: error });
   }
-
-  installFilmMissions(room, world.id, world.missions);
-  installInteractiveFixtures(room, world.id, world.missions.progress, world.missions.message, world.missions.focusFixture);
-
-  const spot = WARDROBE_SPOTS[world.id];
-
-  if (id === spot.area) {
-    const title = placeWardrobe(room.s, world.id);
-
-    room.features.push({
-      x: spot.x,
-      z: spot.z,
-      label: title,
-      color: '#e5a7d4',
-    });
-  }
-
-  room.cast = createCast(
-    room.s,
-    world.id,
-    area.cast ?? {},
-    buildCrowd(world.id, room),
-    world.routines.managed
-  );
-
-  world.rooms.set(id, room);
-
-  return room;
 }
 
 function buildWorld(scene, portal, missions) {
@@ -186,6 +187,7 @@ function buildWorld(scene, portal, missions) {
 
 function createPrompt() {
   const prompt = document.createElement('div');
+  prompt.className = 'world-location-prompt';
 
   prompt.style.cssText = [
     'display:none',
@@ -246,6 +248,18 @@ export function createPortalTravel({
   lobby.userData.player = player;
 
   let fixtureFocus = null;
+  const MAP_TRACE_KEY = 'movie-worlds-map-transition';
+  const markMapTravel = (id) => {
+    try {
+      sessionStorage.setItem(MAP_TRACE_KEY, JSON.stringify({
+        world: active?.id, from: room?.area.id, to: id, at: Date.now()
+      }));
+    } catch { /* 비공개 모드에서도 이동 가능 */ }
+  };
+  const clearMapTravel = () => {
+    try { sessionStorage.removeItem(MAP_TRACE_KEY); }
+    catch { /* 저장소를 사용할 수 없어도 진행 */ }
+  };
   const progress = createWorldSave();
   const lobbyColliders = colliders.slice();
   const lobbySky = scene.background;
@@ -288,12 +302,48 @@ export function createPortalTravel({
     },
   };
 
+  const adventures = createHeroAdventures({
+    progress,
+    notify: text => { missionPanel.show(active?.id, progress.state); missionPanel.message(text); },
+    context: () => ({
+      world: active?.id, area: room?.area.id, layout: active?.layout, room,
+      player, broomActive: broom.active, kartActive: !!room?.kart?.driving,
+    }),
+    guide: (id, destination) => active?.routines.setGuide(id, destination),
+    startBroom: () => {
+      if (room?.area.id !== 'pitch' || items.occupied || items.busy || broom.active) return false;
+      broom.start(room);
+      avatar?.action('drive');
+      return true;
+    },
+    startKart: () => {
+      if (room?.area.id !== 'rainbow' || !room.kart || room.kart.driving || items.busy) return false;
+      startKart();
+      return true;
+    },
+  });
+  missions.adventures = adventures;
+  // Story mode observes existing saved activities and chapter locations.
+  // It never changes portal topology, navigation or the missions themselves.
+  const story = createFilmStoryMode({
+    progress,
+    notify: text => missionPanel.message(text),
+    context: () => ({
+      world: active?.id, area: room?.area.id, room, player, layout: active?.layout,
+      ready: !!active && !!room && !vortex.active && !passage && !boarding && !ride && !climb &&
+        !dialogue.openNow && !map.openNow && !wardrobe.openNow && !items.busy &&
+        !adventures.busy && !adventures.playing && !room?.kart?.driving && !broom.active && !fixtureFocus,
+    }),
+  });
+
   const worlds = CINEMA_PORTALS.map(
     portal => buildWorld(scene, portal, missions)
   );
 
   const prompt = createPrompt();
-  const dialogue = createConversationPanel();
+  const dialogue = createConversationPanel(actor => [
+    ...adventures.chooseOffer(actor), ...story.dialogueOptions(actor),
+  ]);
   const vortex = createPortalVortex();
 
   const map = createWorldMap(
@@ -305,6 +355,7 @@ export function createPortalTravel({
       !dialogue.openNow &&
       !wardrobe.openNow &&
       !items.busy &&
+      !adventures.busy && !adventures.playing && !story.busy &&
       !fixtureFocus,
     teleportTo
   );
@@ -362,6 +413,7 @@ export function createPortalTravel({
   let previousFov = null;
   let climb = null;
   let timeOfLastUpdate;
+  let lastLobbyWorldRefresh = -Infinity;
   let cooldown = 0;
   let lastPrompt;
 
@@ -446,6 +498,7 @@ export function createPortalTravel({
     Math.hypot(player.pos.x - x, player.pos.z - z);
 
   function setPrompt(text) {
+    if (adventures.goal && !adventures.playing) text += ' · K 동행 종료';
     if (
       !broom.active &&
       active?.id === 'wizard' &&
@@ -527,75 +580,101 @@ export function createPortalTravel({
   }
 
   function enterRoom(id, key) {
-    if (broom.active) {
-      broom.stop();
-      avatar?.action(null);
-    }
+    const oldRoom = room;
+    const oldFloor = floor;
+    const oldPos = player.pos.clone();
+    const oldPrevious = previous.clone();
+    const oldYaw = cameraYaw;
+    const oldPlayerYaw = player.obj.rotation.y;
+    const oldLook = player.lookAt;
+    const oldColliders = colliders.slice();
+    const visited = active.seen.has(id);
+    let createdRoom = null;
 
-    if (room) {
-      room.group.visible = false;
-    }
+    const outcome = guardedRoomActivation(
+      () => getRoom(active, id),
+      next => {
+        createdRoom = next;
+        if (broom.active) {
+          broom.stop();
+          avatar?.action(null);
+        }
+        if (oldRoom && oldRoom !== next) oldRoom.group.visible = false;
+        room = next;
+        active.seen.add(id);
+        next.group.visible = true;
 
-    const next = getRoom(active, id);
-    room = next;
+        const gate = key === undefined
+          ? undefined
+          : next.area.gates.find(candidate => candidate.key === key);
+        setFloor(gate?.floor ?? 0);
 
-    active.seen.add(id);
-    room.group.visible = true;
+        if (gate) {
+          const trainDoor = next.trainBoards.find(door => door.gate.key === gate.key);
+          if (trainDoor) {
+            player.pos.copy(trainDoor.door).addScaledVector(trainDoor.outward, 2.04);
+            cameraYaw = Math.atan2(-trainDoor.outward.x, -trainDoor.outward.z);
+          } else {
+            player.pos.copy(inward(gate, next.area.entryInset ?? 2.04));
+            cameraYaw = Math.atan2(gate.dx, gate.dz);
+          }
+        } else {
+          const [x, z] = next.area.spawn ?? [0, next.area.depth / 4];
+          player.pos.set(x, 0, z);
+          cameraYaw = next.area.entryYaw ?? 0;
+        }
 
-    const gate = next.area.gates.find(
-      candidate => candidate.key === key
+        // 잘못된 출입 좌표 때문에 카메라 또는 충돌 계산이 무너지지 않도록 한다.
+        if (![player.pos.x, player.pos.y, player.pos.z, cameraYaw].every(Number.isFinite)) {
+          throw new Error('유효하지 않은 장소 진입 좌표');
+        }
+        player.obj.rotation.y = cameraYaw + Math.PI;
+        player.lookAt = null;
+        previous.copy(player.pos);
+        cooldown = 0.26;
+        setEnvironment();
+        items.enter({
+          world: active.id,
+          area: id,
+          group: next.group,
+          width: next.area.width,
+          depth: next.area.depth,
+          deck: () => room?.stairs?.decks?.[floor],
+        });
+        missionPanel.show(active.id, progress.state);
+      },
+      () => {
+        if (createdRoom && createdRoom !== oldRoom) createdRoom.group.visible = false;
+        room = oldRoom;
+        if (oldRoom) oldRoom.group.visible = true;
+        if (!visited) active.seen.delete(id);
+        floor = oldFloor;
+        colliders.splice(0, colliders.length, ...oldColliders);
+        player.pos.copy(oldPos);
+        player.obj.rotation.y = oldPlayerYaw;
+        player.lookAt = oldLook;
+        cameraYaw = oldYaw;
+        previous.copy(oldPrevious);
+        if (oldRoom) {
+          try {
+            setEnvironment();
+            items.enter({
+              world: active.id,
+              area: oldRoom.area.id,
+              group: oldRoom.group,
+              width: oldRoom.area.width,
+              depth: oldRoom.area.depth,
+              deck: () => room?.stairs?.decks?.[floor],
+            });
+          } catch (recoveryError) {
+            console.error('[Movie Worlds] 아이템/환경 복원 오류', recoveryError);
+          }
+        }
+      }
     );
 
-    setFloor(gate?.floor ?? 0);
-
-    if (gate) {
-      const trainDoor = next.trainBoards.find(
-        door => door.gate.key === gate.key
-      );
-
-      if (trainDoor) {
-        player.pos
-          .copy(trainDoor.door)
-          .addScaledVector(trainDoor.outward, 2.04);
-
-        cameraYaw = Math.atan2(
-          -trainDoor.outward.x,
-          -trainDoor.outward.z
-        );
-      } else {
-        player.pos.copy(
-          inward(gate, next.area.entryInset ?? 2.04)
-        );
-
-        cameraYaw = Math.atan2(gate.dx, gate.dz);
-      }
-    } else {
-      const [x, z] = room.area.spawn ?? [
-        0,
-        room.area.depth / 4,
-      ];
-
-      player.pos.set(x, 0, z);
-      cameraYaw = room.area.entryYaw ?? 0;
-    }
-
-    player.obj.rotation.y = cameraYaw + Math.PI;
-    player.lookAt = null;
-    previous.copy(player.pos);
-    cooldown = 0.26;
-
-    setEnvironment();
-
-    items.enter({
-      world: active.id,
-      area: id,
-      group: room.group,
-      width: room.area.width,
-      depth: room.area.depth,
-      deck: () => room?.stairs?.decks?.[floor],
-    });
-
-    missionPanel.show(active.id, progress.state);
+    if (!outcome.ok) throw outcome.error;
+    return true;
   }
 
   function open(world) {
@@ -610,6 +689,8 @@ export function createPortalTravel({
 
     enterRoom(world.layout.entry);
     applyAvatar();
+    adventures.leave();
+    story.leave();
 
     return true;
   }
@@ -625,6 +706,9 @@ export function createPortalTravel({
     }
 
     fixtureFocus = null;
+    adventures.leave();
+    story.leave();
+    clearMapTravel();
     avatar?.action(null);
     vortex.cancel(player);
     dialogue.close();
@@ -640,6 +724,7 @@ export function createPortalTravel({
     boarding?.board.setOpen(0);
     boarding = passage = climb = null;
     cover.hidden = true;
+    cover.textContent = '';
 
     map.hide();
     missionPanel.hide();
@@ -893,43 +978,41 @@ export function createPortalTravel({
     return true;
   }
 
+  function failMapTravel(error) {
+    console.error('[Movie Worlds] 지도 장소 이동 실패:', error);
+    passage = null;
+    clearMapTravel();
+    cover.hidden = true;
+    cover.style.opacity = '0';
+    cover.textContent = '';
+    player.lookAt = null;
+    setPrompt('지도 이동 오류 · R 영화관 복귀');
+    missionPanel.message('장소 이동 오류가 발생했어. 이전 장소를 유지했어. R키로 영화관에 돌아갈 수 있어.');
+    return false;
+  }
+
   function teleportTo(id) {
     if (
-      !active ||
-      !active.layout.byId[id] ||
-      vortex.active ||
-      passage ||
-      boarding ||
-      climb ||
-      speaker
-    ) {
-      return false;
-    }
+      !active || !active.layout.byId[id] ||
+      vortex.active || passage || boarding || climb ||
+      speaker || wardrobe.openNow || items.busy || fixtureFocus
+    ) return false;
 
-    broom.stop();
-    stopKart();
+    if (id === room.area.id && !ride) return true;
+    if (adventures.playing) return false;
 
-    if (id === room.area.id && !ride) {
+    try {
+      const destination = selectMapDestination(active.layout, id, room.area.id);
+      if (!destination) return false;
+      broom.stop();
+      stopKart();
+      if (ride) stopRide();
+      markMapTravel(id);
+      startPassage(destination);
       return true;
+    } catch (error) {
+      return failMapTravel(error);
     }
-
-    if (ride) {
-      stopRide();
-    }
-
-    const target = active.layout.byId[id];
-
-    const entry = target.spawn
-      ? undefined
-      : target.gates.find(gate => gate.floor === 0);
-
-    startPassage({
-      target: id,
-      key: entry?.key,
-      effect: 'map',
-    });
-
-    return true;
   }
 
   function startPassage(gate) {
@@ -955,8 +1038,11 @@ export function createPortalTravel({
     };
 
     cover.dataset.effect = effect;
-    cover.textContent =
-      gate.mode === 'ride' ? gate.label : '';
+    cover.textContent = gate.mode === 'ride'
+      ? gate.label
+      : effect === 'map'
+        ? `${active.layout.byId[gate.target]?.name ?? '다음 장소'}로 이동 중…`
+        : '';
     cover.style.opacity = '0';
     cover.hidden = false;
 
@@ -1010,9 +1096,14 @@ export function createPortalTravel({
     }
 
     if (t >= 0.5 && !passage.swapped) {
-      passage.swapped = true;
-      enterRoom(gate.target, gate.key);
-      changed = true;
+      // 새 장소가 초기화 도중 예외를 던져도 검은 로딩 화면에 갇히지 않는다.
+      try {
+        enterRoom(gate.target, gate.key);
+        passage.swapped = true;
+        changed = true;
+      } catch (error) {
+        return failMapTravel(error);
+      }
     }
 
     if (effect === 'pipe' && passage.swapped) {
@@ -1030,8 +1121,10 @@ export function createPortalTravel({
     }
 
     if (t === 1) {
+      if (effect === 'map') clearMapTravel();
       passage = null;
       cover.hidden = true;
+      cover.textContent = '';
     }
 
     return changed;
@@ -1052,6 +1145,7 @@ export function createPortalTravel({
   }
 
   function stopKart() {
+    if (adventures?.type === 'kart') adventures.stopChallenge?.('카트 경기를 종료했어.');
     if (!room?.kart?.driving) {
       return false;
     }
@@ -1074,6 +1168,7 @@ export function createPortalTravel({
     const lap = room.kart.update(dt, keys);
 
     if (lap !== null) {
+      adventures.onKartLap();
       const best = progress.state.bestKartLap;
 
       if (best === null || lap < best) {
@@ -1353,6 +1448,13 @@ export function createPortalTravel({
   }
 
   function handleKey(event) {
+    if (story.key(event)) return true;
+    const activityBeforeKey = adventures.type;
+    if (adventures.key(event)) {
+      if (event.code === 'Escape' && activityBeforeKey === 'quidditch' && broom.active) broom.land();
+      if (event.code === 'Escape' && activityBeforeKey === 'kart') stopKart();
+      return true;
+    }
     if (broom.active) {
       if (
         event.code === 'KeyE' ||
@@ -1612,6 +1714,7 @@ export function createPortalTravel({
       }
     }
     missionPanel.update(dt);
+    adventures.cooldown(dt);
 
     if (!ride) {
       items.update(dt);
@@ -1667,9 +1770,17 @@ export function createPortalTravel({
       }
     }
 
+    adventures.update(dt);
+    story.update(dt);
     previous.copy(player.pos);
 
-    for (const world of room ? [active] : worlds) {
+    // In the lobby the five offscreen worlds only serve as portal previews.
+    // Animate them at about 8 FPS rather than simulating five entire NPC and
+    // decoration systems on every display frame.  NPC schedules still use
+    // absolute time, so travel and dialogue states stay consistent.
+    const previewTick = !room && time - lastLobbyWorldRefresh >= .125;
+    if (previewTick) lastLobbyWorldRefresh = time;
+    for (const world of room ? [active] : previewTick ? worlds : []) {
       const current = room ?? world.entry;
 
       const nearPlayer =
@@ -1805,6 +1916,7 @@ export function createPortalTravel({
           ' · 걸어서 이동'
       );
     } else if (npc) {
+      adventures.welcome(npc);
       setPrompt(
         npc.name +
         ' · ' +
@@ -1891,6 +2003,7 @@ export function createPortalTravel({
   }
 
   function poseCamera(camera) {
+    if (story.poseCamera(camera, adjustCamera)) return;
     if (broom.active) {
       broom.camera(camera);
       return;
@@ -2004,7 +2117,9 @@ export function createPortalTravel({
         map.openNow ||
         wardrobe.openNow ||
         items.busy ||
-        !!fixtureFocus
+        !!fixtureFocus ||
+        adventures.busy ||
+        story.busy
       );
     },
 

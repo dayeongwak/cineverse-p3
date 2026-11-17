@@ -1,3 +1,4 @@
+
 import * as THREE from 'three';
 
 const PROFILES = {
@@ -38,13 +39,14 @@ const PROFILES = {
     grain: 0.015,
   },
   mario: {
-    filter: { saturation: 1.22, contrast: 1.14, brightness: 1.06, sepia: 0.01, hue: 0 },
-    fogColor: '#9ed9ff', fogDensity: 0.008,
-    background: '#9ddcff', envIntensity: 0.85,
-    sunColor: '#fff2b8', sunBoost: 1.16,
-    vignette: 0.08,
-    tint: 'linear-gradient(180deg, rgba(255,253,212,0.09) 0%, rgba(255,255,255,0) 35%, rgba(40,58,98,0.08) 100%)',
-    grain: 0.01,
+    // 원색은 살리고 과도한 화면 밝기와 흰빛을 낮춤
+    filter: { saturation: 1.07, contrast: 1.09, brightness: 0.95, sepia: 0.035, hue: -2 },
+    fogColor: '#8eafc1', fogDensity: 0.012,
+    background: '#7fb4d2', envIntensity: 0.67,
+    sunColor: '#f2d4aa', sunBoost: 0.95,
+    vignette: 0.19,
+    tint: 'linear-gradient(180deg, rgba(30,57,92,0.16) 0%, rgba(255,234,192,0.015) 42%, rgba(20,28,47,0.22) 100%)',
+    grain: 0.024,
   },
   frozen: {
     filter: { saturation: 0.95, contrast: 1.12, brightness: 1.03, sepia: 0.02, hue: 10 },
@@ -59,33 +61,88 @@ const PROFILES = {
 
 const AREA_OVERRIDES = {
   wizard: {
-    lake: { fogColor: '#6e86a0', fogDensity: 0.021, filter: { saturation: 0.79, contrast: 1.09, brightness: 0.92, sepia: 0.10, hue: -10 }, vignette: 0.30 },
+    lake: {
+      fogColor: '#6e86a0',
+      fogDensity: 0.021,
+      filter: { saturation: 0.79, contrast: 1.09, brightness: 0.92, sepia: 0.10, hue: -10 },
+      vignette: 0.30,
+    },
     forest: { fogColor: '#6f7d85', fogDensity: 0.023 },
   },
   spirit: {
-    boiler: { fogColor: '#9c7362', fogDensity: 0.018, filter: { saturation: 0.96, contrast: 1.07, brightness: 0.97, sepia: 0.18, hue: -6 } },
+    boiler: {
+      fogColor: '#9c7362',
+      fogDensity: 0.018,
+      filter: { saturation: 0.96, contrast: 1.07, brightness: 0.97, sepia: 0.18, hue: -6 },
+    },
     bridge: { vignette: 0.22 },
   },
   emotion: {
-    darkMind: { fogColor: '#8d7abb', fogDensity: 0.015, filter: { saturation: 1.00, contrast: 1.08, brightness: 0.96, sepia: 0.05, hue: -4 } },
+    darkMind: {
+      fogColor: '#8d7abb',
+      fogDensity: 0.015,
+      filter: { saturation: 1.00, contrast: 1.08, brightness: 0.96, sepia: 0.05, hue: -4 },
+    },
   },
   mario: {
-    castle: { filter: { saturation: 1.17, contrast: 1.12, brightness: 1.04, sepia: 0.03, hue: -6 }, background: '#bbd8ff' },
-    volcano: { filter: { saturation: 1.08, contrast: 1.14, brightness: 0.97, sepia: 0.08, hue: -12 }, fogColor: '#aa7f85', fogDensity: 0.018 },
+    // layout-mario.js의 실제 area.id 기준
+    mushroom: {
+      filter: { brightness: 0.96, saturation: 1.08 },
+      fogColor: '#9cb5c3',
+      fogDensity: 0.011,
+    },
+    peachCastle: {
+      filter: { brightness: 0.94, saturation: 1.03, contrast: 1.09 },
+      background: '#b5a5bc',
+      fogColor: '#afa5b9',
+      envIntensity: 0.60,
+      vignette: 0.23,
+    },
+    jungle: {
+      filter: { brightness: 0.94, saturation: 1.04 },
+      background: '#729586',
+      fogColor: '#789a84',
+      fogDensity: 0.017,
+      envIntensity: 0.59,
+    },
+    rainbow: {
+      filter: { brightness: 0.92, saturation: 1.06, contrast: 1.09 },
+      background: '#232444',
+      fogColor: '#363252',
+      fogDensity: 0.007,
+      envIntensity: 0.59,
+      vignette: 0.29,
+    },
+    darklands: {
+      filter: { brightness: 0.90, saturation: 1.00, contrast: 1.10, hue: -5 },
+      background: '#342838',
+      fogColor: '#624351',
+      fogDensity: 0.019,
+      envIntensity: 0.51,
+      vignette: 0.31,
+    },
   },
   frozen: {
-    iceHall: { fogColor: '#d9f2ff', fogDensity: 0.020, filter: { saturation: 0.90, contrast: 1.16, brightness: 1.06, sepia: 0.00, hue: 12 }, vignette: 0.12 },
+    iceHall: {
+      fogColor: '#d9f2ff',
+      fogDensity: 0.020,
+      filter: { saturation: 0.90, contrast: 1.16, brightness: 1.06, sepia: 0.00, hue: 12 },
+      vignette: 0.12,
+    },
     snow: { fogDensity: 0.019 },
   },
 };
 
-function mergeProfile(world, area) {
+export function filmLookFor(world, area) {
   const base = PROFILES[world] ?? PROFILES.lobby;
   const override = AREA_OVERRIDES[world]?.[area] ?? {};
   return {
     ...base,
     ...override,
-    filter: { ...base.filter, ...(override.filter ?? {}) },
+    filter: {
+      ...base.filter,
+      ...(override.filter ?? {}),
+    },
   };
 }
 
@@ -94,18 +151,24 @@ function ensureOverlay() {
   wrap.id = 'film-grade-overlay';
   wrap.style.cssText = [
     'position:fixed', 'inset:0', 'pointer-events:none', 'z-index:25',
-    'mix-blend-mode:normal'
+    'mix-blend-mode:normal',
   ].join(';');
 
   const tint = document.createElement('div');
-  tint.style.cssText = 'position:absolute;inset:0;opacity:.12;transition:background .4s ease,opacity .4s ease';
+  tint.style.cssText =
+    'position:absolute;inset:0;opacity:.12;transition:background .4s ease,opacity .4s ease';
+
   const vignette = document.createElement('div');
-  vignette.style.cssText = 'position:absolute;inset:-2%;opacity:.16;transition:opacity .4s ease,background .4s ease';
+  vignette.style.cssText =
+    'position:absolute;inset:-2%;opacity:.16;transition:opacity .4s ease,background .4s ease';
+
   const grain = document.createElement('div');
   grain.style.cssText = [
-    'position:absolute','inset:-15%','opacity:.03','mix-blend-mode:soft-light',
+    'position:absolute', 'inset:-15%', 'opacity:.03',
+    'mix-blend-mode:soft-light',
     'background-image:radial-gradient(circle, rgba(255,255,255,.5) 0.7px, transparent 0.8px)',
-    'background-size:4px 4px','transform:translateZ(0)'
+    'background-size:4px 4px',
+    'transform:translateZ(0)',
   ].join(';');
 
   wrap.append(tint, vignette, grain);
@@ -116,23 +179,43 @@ function ensureOverlay() {
 export function createGraphicsDirector({ renderer, scene, sun }) {
   const overlay = ensureOverlay();
   const baseSunIntensity = sun.intensity;
-  const filterState = { saturation: 1, contrast: 1, brightness: 1, sepia: 0, hue: 0 };
+  const filterState = {
+    saturation: 1,
+    contrast: 1,
+    brightness: 1,
+    sepia: 0,
+    hue: 0,
+  };
   const envState = { value: scene.environmentIntensity ?? 0.6 };
-  const fogColor = scene.fog?.color?.clone?.() ?? new THREE.Color('#b8d6f7');
-  const bgColor = scene.background?.clone?.() ?? new THREE.Color('#b8d6f7');
+  const fogColor = scene.fog?.color?.clone?.() ??
+    new THREE.Color('#b8d6f7');
+  const bgColor = scene.background?.clone?.() ??
+    new THREE.Color('#b8d6f7');
   const sunColor = sun.color.clone();
+
   let density = scene.fog?.density ?? 0.012;
   let activeWorld = 'lobby';
   let activeArea = 'cinema';
+  let marioExposureBlend = 0;
 
   function applyFilter() {
-    renderer.domElement.style.filter = `saturate(${filterState.saturation.toFixed(3)}) contrast(${filterState.contrast.toFixed(3)}) brightness(${filterState.brightness.toFixed(3)}) sepia(${filterState.sepia.toFixed(3)}) hue-rotate(${filterState.hue.toFixed(1)}deg)`;
+    renderer.domElement.style.filter =
+      `saturate(${filterState.saturation.toFixed(3)}) ` +
+      `contrast(${filterState.contrast.toFixed(3)}) ` +
+      `brightness(${filterState.brightness.toFixed(3)}) ` +
+      `sepia(${filterState.sepia.toFixed(3)}) ` +
+      `hue-rotate(${filterState.hue.toFixed(1)}deg)`;
   }
 
   function setOverlay(profile) {
     overlay.tint.style.background = profile.tint;
-    overlay.tint.style.opacity = String(Math.min(0.28, 0.06 + profile.vignette * 0.55));
-    overlay.vignette.style.background = `radial-gradient(circle at 50% 50%, rgba(255,255,255,0) 42%, rgba(6,8,14,${profile.vignette.toFixed(3)}) 100%)`;
+    overlay.tint.style.opacity = String(
+      Math.min(0.28, 0.06 + profile.vignette * 0.55)
+    );
+    overlay.vignette.style.background =
+      `radial-gradient(circle at 50% 50%, ` +
+      `rgba(255,255,255,0) 42%, ` +
+      `rgba(6,8,14,${profile.vignette.toFixed(3)}) 100%)`;
     overlay.vignette.style.opacity = '1';
     overlay.grain.style.opacity = String(profile.grain);
   }
@@ -141,29 +224,65 @@ export function createGraphicsDirector({ renderer, scene, sun }) {
     update(world, area, dt) {
       if (world) activeWorld = world;
       if (area) activeArea = area;
-      const profile = mergeProfile(activeWorld, activeArea);
+
+      const profile = filmLookFor(activeWorld, activeArea);
       const speed = 1 - Math.exp(-3.2 * dt);
+
       for (const key of Object.keys(filterState)) {
-        filterState[key] += (profile.filter[key] - filterState[key]) * speed;
+        filterState[key] +=
+          (profile.filter[key] - filterState[key]) * speed;
       }
       applyFilter();
-      envState.value += ((profile.envIntensity ?? envState.value) - envState.value) * speed;
+
+      // 마리오 세계의 과한 노출만 제한한다.
+      marioExposureBlend = THREE.MathUtils.damp(
+        marioExposureBlend,
+        activeWorld === 'mario' ? 1 : 0,
+        4,
+        dt
+      );
+
+      const maxExposure = THREE.MathUtils.lerp(
+        1.25,
+        0.97,
+        marioExposureBlend
+      );
+
+      renderer.toneMappingExposure = Math.min(
+        renderer.toneMappingExposure,
+        maxExposure
+      );
+
+      envState.value +=
+        ((profile.envIntensity ?? envState.value) -
+          envState.value) * speed;
       scene.environmentIntensity = envState.value;
+
       fogColor.lerp(new THREE.Color(profile.fogColor), speed);
       bgColor.lerp(new THREE.Color(profile.background), speed);
       sunColor.lerp(new THREE.Color(profile.sunColor), speed);
-      density += ((profile.fogDensity ?? density) - density) * speed;
+      density +=
+        ((profile.fogDensity ?? density) - density) * speed;
+
       sun.color.copy(sunColor);
-      sun.intensity += ((baseSunIntensity * (profile.sunBoost ?? 1)) - sun.intensity) * speed;
+      sun.intensity +=
+        ((baseSunIntensity * (profile.sunBoost ?? 1)) -
+          sun.intensity) * speed;
+
       if (scene.fog) {
         scene.fog.color.copy(fogColor);
         scene.fog.density = density;
       }
+
       if (scene.background?.isColor) {
         scene.background.copy(bgColor);
       }
+
       setOverlay(profile);
     },
-    get state() { return { world: activeWorld, area: activeArea }; },
+
+    get state() {
+      return { world: activeWorld, area: activeArea };
+    },
   };
 }

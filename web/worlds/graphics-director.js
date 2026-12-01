@@ -1,5 +1,7 @@
 
 import * as THREE from 'three';
+import { filmColorFor } from './film-color-bible.js';
+import { shouldApplyScreenGrade } from './visual-performance-policy.js';
 
 const PROFILES = {
   lobby: {
@@ -12,11 +14,11 @@ const PROFILES = {
     grain: 0.02,
   },
   wizard: {
-    filter: { saturation: 0.82, contrast: 1.08, brightness: 0.94, sepia: 0.12, hue: -6 },
-    fogColor: '#8b96a7', fogDensity: 0.018,
-    background: '#7d90ab', envIntensity: 0.42,
-    sunColor: '#ffd8af', sunBoost: 0.92,
-    vignette: 0.28,
+    filter: { saturation: 0.84, contrast: 1.09, brightness: 0.92, sepia: 0.13, hue: -5 },
+    fogColor: '#7f8994', fogDensity: 0.019,
+    background: '#6f7e8d', envIntensity: 0.40,
+    sunColor: '#f0c895', sunBoost: 0.90,
+    vignette: 0.30,
     tint: 'linear-gradient(180deg, rgba(88,107,130,0.10) 0%, rgba(46,40,51,0.04) 45%, rgba(31,26,35,0.22) 100%), radial-gradient(circle at 50% 24%, rgba(247,217,176,0.10) 0%, rgba(255,255,255,0) 34%)',
     grain: 0.05,
   },
@@ -39,21 +41,21 @@ const PROFILES = {
     grain: 0.015,
   },
   mario: {
-    // 원색은 살리고 과도한 화면 밝기와 흰빛을 낮춤
-    filter: { saturation: 1.07, contrast: 1.09, brightness: 0.95, sepia: 0.035, hue: -2 },
-    fogColor: '#8eafc1', fogDensity: 0.012,
-    background: '#7fb4d2', envIntensity: 0.67,
-    sunColor: '#f2d4aa', sunBoost: 0.95,
-    vignette: 0.19,
-    tint: 'linear-gradient(180deg, rgba(30,57,92,0.16) 0%, rgba(255,234,192,0.015) 42%, rgba(20,28,47,0.22) 100%)',
-    grain: 0.024,
+    // Movie-facing palette: clearer pastel skies but less overexposed than before.
+    filter: { saturation: 1.07, contrast: 1.05, brightness: 0.98, sepia: 0, hue: -1 },
+    fogColor: '#d4eefc', fogDensity: 0.0065,
+    background: '#80c4ec', envIntensity: 0.67,
+    sunColor: '#ffe0ad', sunBoost: 0.98,
+    vignette: 0.08,
+    tint: 'linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,0) 60%)',
+    grain: 0.009,
   },
   frozen: {
-    filter: { saturation: 0.95, contrast: 1.12, brightness: 1.03, sepia: 0.02, hue: 10 },
-    fogColor: '#cfe6f6', fogDensity: 0.016,
-    background: '#c8e7fb', envIntensity: 0.78,
-    sunColor: '#e6f7ff', sunBoost: 1.08,
-    vignette: 0.14,
+    filter: { saturation: 0.93, contrast: 1.13, brightness: 0.99, sepia: 0.01, hue: 6 },
+    fogColor: '#c7dfee', fogDensity: 0.017,
+    background: '#a9c8df', envIntensity: 0.69,
+    sunColor: '#e8f6ff', sunBoost: 1.01,
+    vignette: 0.16,
     tint: 'linear-gradient(180deg, rgba(222,244,255,0.16) 0%, rgba(132,188,224,0.07) 40%, rgba(76,109,148,0.12) 100%), radial-gradient(circle at 50% 20%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 36%)',
     grain: 0.02,
   },
@@ -87,16 +89,18 @@ const AREA_OVERRIDES = {
   mario: {
     // layout-mario.js의 실제 area.id 기준
     mushroom: {
-      filter: { brightness: 0.96, saturation: 1.08 },
-      fogColor: '#9cb5c3',
-      fogDensity: 0.011,
+      filter: { brightness: 0.99, saturation: 1.10, contrast: 1.05 },
+      background: '#7ec8ef',
+      fogColor: '#d6effc',
+      fogDensity: 0.0055,
+      envIntensity: 0.68,
     },
     peachCastle: {
-      filter: { brightness: 0.94, saturation: 1.03, contrast: 1.09 },
-      background: '#b5a5bc',
-      fogColor: '#afa5b9',
-      envIntensity: 0.60,
-      vignette: 0.23,
+      filter: { brightness: 0.95, saturation: 1.04, contrast: 1.10 },
+      background: '#cbbccc',
+      fogColor: '#dcd0db',
+      envIntensity: 0.52,
+      vignette: 0.26,
     },
     jungle: {
       filter: { brightness: 0.94, saturation: 1.04 },
@@ -124,26 +128,40 @@ const AREA_OVERRIDES = {
   },
   frozen: {
     iceHall: {
-      fogColor: '#d9f2ff',
-      fogDensity: 0.020,
-      filter: { saturation: 0.90, contrast: 1.16, brightness: 1.06, sepia: 0.00, hue: 12 },
-      vignette: 0.12,
+      fogColor: '#d2effb',
+      fogDensity: 0.018,
+      filter: { saturation: 0.91, contrast: 1.16, brightness: 1.00, sepia: 0.00, hue: 7 },
+      envIntensity: 0.77,
+      vignette: 0.14,
     },
     snow: { fogDensity: 0.019 },
   },
 };
 
+const cachedFilmLooks = new Map();
 export function filmLookFor(world, area) {
+  // The profile is immutable. Recreating two nested objects every animation
+  // frame needlessly pressures the garbage collector during gameplay.
+  const key = `${world}/${area}`;
+  if (cachedFilmLooks.has(key)) return cachedFilmLooks.get(key);
   const base = PROFILES[world] ?? PROFILES.lobby;
   const override = AREA_OVERRIDES[world]?.[area] ?? {};
-  return {
+  // Reference-matched grade must override the old generic world palette.
+  // All changes are bounded to environmental colour and exposure, never
+  // destructive edits of NPC materials or skin tones.
+  const reference = filmColorFor(world, area) ?? {};
+  const profile = {
     ...base,
     ...override,
+    ...reference,
     filter: {
       ...base.filter,
       ...(override.filter ?? {}),
+      ...(reference.filter ?? {}),
     },
   };
+  cachedFilmLooks.set(key, profile);
+  return profile;
 }
 
 function ensureOverlay() {
@@ -197,14 +215,26 @@ export function createGraphicsDirector({ renderer, scene, sun }) {
   let activeWorld = 'lobby';
   let activeArea = 'cinema';
   let marioExposureBlend = 0;
+  let filterTick = Infinity;
+  let lastFilterCss = '';
+  let lastOverlayProfile = null;
+  let screenGradeEnabled = true;
+  let targetFogColor = new THREE.Color();
+  let targetBackgroundColor = new THREE.Color();
+  let targetSunColor = new THREE.Color();
 
   function applyFilter() {
-    renderer.domElement.style.filter =
+    const css =
       `saturate(${filterState.saturation.toFixed(3)}) ` +
       `contrast(${filterState.contrast.toFixed(3)}) ` +
       `brightness(${filterState.brightness.toFixed(3)}) ` +
       `sepia(${filterState.sepia.toFixed(3)}) ` +
       `hue-rotate(${filterState.hue.toFixed(1)}deg)`;
+    // A full-screen filter write every frame can force expensive compositing.
+    if (css !== lastFilterCss) {
+      renderer.domElement.style.filter = css;
+      lastFilterCss = css;
+    }
   }
 
   function setOverlay(profile) {
@@ -228,16 +258,40 @@ export function createGraphicsDirector({ renderer, scene, sun }) {
       const profile = filmLookFor(activeWorld, activeArea);
       const speed = 1 - Math.exp(-3.2 * dt);
 
+      if (profile !== lastOverlayProfile) {
+        setOverlay(profile);
+        targetFogColor.set(profile.fogColor);
+        targetBackgroundColor.set(profile.background);
+        targetSunColor.set(profile.sunColor);
+        lastOverlayProfile = profile;
+        // New scenes should apply their visual grade immediately.
+        filterTick = Infinity;
+      }
+
       for (const key of Object.keys(filterState)) {
         filterState[key] +=
           (profile.filter[key] - filterState[key]) * speed;
       }
-      applyFilter();
+      // The performance preset keeps the physically lit 3D scene but skips
+      // browser-side full-screen filters, vignette and grain composition.
+      const shouldGrade = shouldApplyScreenGrade(document.body?.dataset.graphicsMode);
+      if (screenGradeEnabled !== shouldGrade) {
+        screenGradeEnabled = shouldGrade;
+        overlay.wrap.style.display = shouldGrade ? '' : 'none';
+        filterTick = Infinity;
+        lastFilterCss = '';
+        if (!shouldGrade) renderer.domElement.style.filter = 'none';
+      }
+      filterTick += dt;
+      if (screenGradeEnabled && filterTick >= .12) {
+        filterTick = 0;
+        applyFilter();
+      }
 
-      // 마리오 세계의 과한 노출만 제한한다.
+      // Keep cinematic night contrast on Rainbow Road without crushing sunny Mushroom Kingdom.
       marioExposureBlend = THREE.MathUtils.damp(
         marioExposureBlend,
-        activeWorld === 'mario' ? 1 : 0,
+        activeWorld === 'mario' && ['rainbow','darklands'].includes(activeArea) ? 1 : 0,
         4,
         dt
       );
@@ -258,9 +312,9 @@ export function createGraphicsDirector({ renderer, scene, sun }) {
           envState.value) * speed;
       scene.environmentIntensity = envState.value;
 
-      fogColor.lerp(new THREE.Color(profile.fogColor), speed);
-      bgColor.lerp(new THREE.Color(profile.background), speed);
-      sunColor.lerp(new THREE.Color(profile.sunColor), speed);
+      fogColor.lerp(targetFogColor, speed);
+      bgColor.lerp(targetBackgroundColor, speed);
+      sunColor.lerp(targetSunColor, speed);
       density +=
         ((profile.fogDensity ?? density) - density) * speed;
 
@@ -278,7 +332,6 @@ export function createGraphicsDirector({ renderer, scene, sun }) {
         scene.background.copy(bgColor);
       }
 
-      setOverlay(profile);
     },
 
     get state() {

@@ -83,20 +83,23 @@ test('맥고나걸과 대화하여 배정 모자 4개 질문에 답하면 기숙
 
 test('다섯 영화 모두 주인공이 목적지와 활동을 제안함', () => {
   const cases = [['mcgonagall','wizard'],['harry','wizard'],['chihiro','spirit'],
-    ['joy','emotion'],['mario','mario'],['pitToad','mario'],['anna','frozen']];
+    ['joy','emotion'],['pitToad','mario'],['anna','frozen']];
   for (const [id, world] of cases) assert.ok(heroOffer(id, world), id);
   assert.equal(heroOffer('mario','wizard'), null);
+  assert.equal(heroOffer('mario','mario'), null, '콩 점프 코스 제안 제거');
 });
 
-test('기숙사·퀴디치·점프·카트 3D 실습 장소를 만들고 E 인터랙션을 등록', () => withDocument(() => {
+test('영화 속 기숙사·퀴디치·카트 체험만 등록하고 콩 발판을 제거', () => withDocument(() => {
   const adventures = setup().adventures;
   for (const [world, area] of [['wizard','great'],['wizard','pitch'],['mario','jungle'],['mario','rainbow']]) {
     const group = new THREE.Group();
     const room = { s: createStage(group, []), group, area: {id:area},
       features:[],interactables:[] };
     installHeroAdventureProps(room,world,adventures);
-    assert.ok(room.interactables.some(i => i.label.includes('E ·')), world+'/'+area);
-    if (area !== 'rainbow') assert.ok(group.children.length > 0);
+    if (area === 'jungle') assert.equal(room.interactables.length,0,'콩 점프 미션 제거');
+    else assert.ok(room.interactables.some(i => i.label.includes('E ·')), world+'/'+area);
+    if (area === 'jungle') assert.equal(group.children.length,0,'콩 발판 모델 제거');
+    else if (area !== 'rainbow') assert.ok(group.children.length > 0);
   }
 }));
 
@@ -114,25 +117,12 @@ test('퀴디치에서 빗자루 슛 3개 성공하면 승리 횟수와 최고 �
   assert.ok(progress.saves > 0);
 }));
 
-test('마리오 점프 코스는 Space 점프·발판 착지·실패 복귀를 처리', () => withDocument(() => {
-  const { adventures, ctx, progress } = setup('mario','jungle');
-  assert.equal(adventures.startChallenge('jump'), true);
-  for (let stage=1;stage<JUMP_PLATFORMS.length;stage++) {
-    assert.equal(adventures.key({code:'Space',repeat:false}), true);
-    const target = JUMP_PLATFORMS[stage];
-    ctx.player.pos.x=target.x;
-    ctx.player.pos.z=target.z;
-    let updated=false;
-    for(let i=0;i<80;i++) {
-      adventures.update(.015);
-      if(adventures.stage===stage+1 || (stage===JUMP_PLATFORMS.length-1 && !adventures.playing)) { updated=true; break; }
-    }
-    assert.equal(updated,true,`failed landing at platform ${stage}`);
-  }
-  assert.equal(adventures.playing,false);
-  assert.equal(progress.state.marioJumpWins,1);
-  assert.ok(progress.state.marioJumpBest>0);
-  assert.equal(ctx.player.pos.y,0);
+test('동키콩 경기장에서는 발판 게임을 시작할 수 없고 과거 기록은 보존', () => withDocument(() => {
+  const { adventures, progress } = setup('mario','jungle');
+  assert.equal(adventures.startChallenge('jump'), false);
+  assert.equal(adventures.playing, false);
+  assert.equal(progress.state.marioJumpWins, 0);
+  assert.equal(progress.saves,0);
 }));
 
 test('카트 한 바퀴 완주시 별도의 경기 기록이 남음', () => withDocument(() => {
@@ -160,8 +150,7 @@ test('기존 저장 데이터를 유지하면서 새 배정·경기 기록을 �
 
 test('치히로·기쁨이·엘사와 순서대로 3개 소품을 조작하면 공동 활동 완료', () => withDocument(() => {
   const groups=[['spirit','baths','chores','spiritChores'],
-    ['emotion','headquarters','memoryPuzzle','emotionTogether'],
-    ['frozen','iceHall','icePuzzle','frozenTogether']];
+    ['emotion','headquarters','memoryPuzzle','emotionTogether']];
   for(const [world,area,type,save] of groups){
     const {adventures,progress}=setup(world,area);
     assert.equal(adventures.startChallenge(type),true);
@@ -170,4 +159,9 @@ test('치히로·기쁨이·엘사와 순서대로 3개 소품을 조작하면 �
     assert.equal(adventures.playing,false);
     assert.equal(progress.state[save],true);
   }
+}));
+
+test('겨울왕국에는 별도 눈꽃 3회 클릭 미니게임이 없음',()=>withDocument(()=>{
+  const {adventures}=setup('frozen','iceHall');
+  assert.equal(adventures.startChallenge('icePuzzle'),false);
 }));

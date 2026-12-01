@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { inferSurfaceKind, worldMaterial } from './material-library.js';
+import { shouldCastStageShadow, shouldCastInstancedShadow } from './visual-performance-policy.js';
 
 const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
 const sphereGeometry = new THREE.SphereGeometry(1, 16, 12);
@@ -8,23 +10,21 @@ const roofGeometry = new THREE.CylinderGeometry(0, 1, 1, 4, 1, false, Math.PI / 
 const lighter = new THREE.Color();
 const iconMaterial = new THREE.MeshBasicMaterial({ color: '#ffe8a7' });
 
-export function createStage(group, colliders) {
-  const materials = new Map();
+export function createStage(group, colliders, palette = null) {
   const effects = [];
 
-  function paint(color, glow = false) {
-    const key = String(color) + (glow ? ':light' : '');
-    if (!materials.has(key)) {
-      materials.set(key, new THREE.MeshStandardMaterial({
-        color, roughness: 0.76, emissive: glow ? color : 0, emissiveIntensity: glow ? 0.62 : 0,
-      }));
-    }
-    return materials.get(key);
+  function paint(color, glow = false, kind = 'auto') {
+    // Explicitly-authored PBR materials remain untouched; this factory is used
+    // only for the primitive colours that previously all shared roughness .76.
+    const surface = kind === 'auto' ? inferSurfaceKind(color, palette) : kind;
+    return worldMaterial(color, surface, glow);
   }
 
   function mesh(geometry, material, x, y, z, w, h, d, parent = group) {
     const object = new THREE.Mesh(geometry, material);
-    object.castShadow = true;
+    // Tiny trim, handles, decorations and studs have negligible silhouettes,
+    // but enabling every shadow caster multiplies GPU draw calls.
+    object.castShadow = shouldCastStageShadow(w, h, d, geometry === boxGeometry);
     object.receiveShadow = true;
     object.position.set(x, y, z);
     object.scale.set(w, h, d);
@@ -37,8 +37,8 @@ export function createStage(group, colliders) {
       hi: [x + w / 2, z + d / 2], height });
   }
 
-  function box(color, x, y, z, w, h, d, parent) {
-    return mesh(boxGeometry, paint(color), x, y, z, w, h, d, parent);
+  function box(color, x, y, z, w, h, d, parent, surface = 'auto') {
+    return mesh(boxGeometry, paint(color, false, surface), x, y, z, w, h, d, parent);
   }
 
   function wall(color, x, y, z, w, h, d) {
@@ -46,12 +46,12 @@ export function createStage(group, colliders) {
     return box(color, x, y, z, w, h, d);
   }
 
-  function ball(color, x, y, z, w, h = w, d = w, parent) {
-    return mesh(sphereGeometry, paint(color), x, y, z, w, h, d, parent);
+  function ball(color, x, y, z, w, h = w, d = w, parent, surface = 'auto') {
+    return mesh(sphereGeometry, paint(color, false, surface), x, y, z, w, h, d, parent);
   }
 
-  function column(color, x, y, z, r, h, parent) {
-    return mesh(tubeGeometry, paint(color), x, y, z, r, h, r, parent);
+  function column(color, x, y, z, r, h, parent, surface = 'auto') {
+    return mesh(tubeGeometry, paint(color, false, surface), x, y, z, r, h, r, parent);
   }
 
   function cone(color, x, y, z, r, h, parent) {
@@ -63,29 +63,44 @@ export function createStage(group, colliders) {
   }
 
   function glow(color, x, y, z, radius, parent) {
-    return mesh(sphereGeometry, paint(color, true), x, y, z, radius, radius, radius, parent);
+    // Emissive ornaments are decorations, not opaque light-blocking props.
+    // Keeping them out of the shadow pass avoids strange dark patches under
+    // large glow balls and cuts an unnecessary shadow draw call.
+    const glowMesh = mesh(sphereGeometry, paint(color, true), x, y, z,
+      radius, radius, radius, parent);
+    glowMesh.castShadow = false;
+    glowMesh.receiveShadow = false;
+    return glowMesh;
   }
 
   function label(text, x, y, z, width, color = '#fff3ce', parent = group) {
     const canvas = document.createElement('canvas');
-    canvas.width = 768;
-    canvas.height = 160;
+    canvas.width = 512;
+    canvas.height = 112;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#171c26e8';
-    ctx.fillRect(5, 8, 758, 144);
+    ctx.fillRect(4, 6, 504, 100);
     ctx.strokeStyle = color;
     ctx.lineWidth = 3;
-    ctx.strokeRect(5, 8, 758, 144);
-    ctx.font = '600 54px system-ui, sans-serif';
+    ctx.strokeRect(4, 6, 504, 100);
+    ctx.font = '600 36px system-ui, sans-serif';
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 384, 82, 716);
+    ctx.fillText(text, 256, 58, 472);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false }));
     sprite.position.set(x, y, z);
-    sprite.scale.set(width, width * .21, 1);
+    // Never allow decorative name sprites to become wall-sized billboards.
+    const displayedWidth = Math.min(2.65, Math.max(1.25, width * .44));
+    sprite.scale.set(displayedWidth, displayedWidth * .21, 1);
+    const worldPosition = new THREE.Vector3();
+    sprite.onBeforeRender = (_renderer, _scene, camera) => {
+      sprite.getWorldPosition(worldPosition);
+      const distance = camera.position.distanceTo(worldPosition);
+      sprite.material.opacity = THREE.MathUtils.smoothstep(distance, 2.0, 4.5);
+    };
     parent.add(sprite);
     return sprite;
   }
@@ -104,7 +119,15 @@ export function createStage(group, colliders) {
     const points = new THREE.Points(geometry, new THREE.PointsMaterial({
       color, size, opacity, transparent: true, depthWrite: false,
     }));
-    points.frustumCulled = false;
+    // W10L1: conservative frustum bounding sphere. Dynamic particle vertex
+    // positions are modified after initial creation, so the default sphere
+    // (centered on the initial zero buffer) would incorrectly hide effects.
+    // The bound covers every possible position including sideways sine drift.
+    const cx = origin[0], cy = origin[1] + span[1] * .5, cz = origin[2];
+    const boundRadius = Math.hypot(Math.abs(span[0]) * .5 + .52,
+      Math.abs(span[1]) * .5, Math.abs(span[2]) * .5) + size * 2;
+    geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), boundRadius);
+    points.frustumCulled = true;
     group.add(points);
     const update = (time) => {
       for (let i = 0; i < count; i++) {
@@ -131,7 +154,7 @@ export function createStage(group, colliders) {
       batch.setMatrixAt(i, transform.matrix);
       if (vary) batch.setColorAt(i, lighter.setScalar(.72 + .28 * ((i * .618) % 1)));
     });
-    batch.castShadow = !vary;
+    batch.castShadow = shouldCastInstancedShadow(dimensions, vary);
     batch.receiveShadow = true;
     batch.instanceMatrix.needsUpdate = true;
     group.add(batch);

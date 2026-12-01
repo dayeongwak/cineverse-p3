@@ -74,14 +74,7 @@ export const COOPERATIVE_TASKS = Object.freeze({
       {name:'분홍 기억 구슬',x:5.8,z:3.5,color:'#edadd9'},
     ],
   },
-  icePuzzle: {
-    world:'frozen', area:'iceHall', title:'엘사와 눈꽃 마법 완성', save:'frozenTogether',
-    stations:[
-      {name:'첫 번째 눈꽃',x:-3.4,z:4.7,color:'#c2f6ff'},
-      {name:'두 번째 눈꽃',x:0,z:2.7,color:'#9bdaff'},
-      {name:'세 번째 눈꽃',x:3.3,z:4.7,color:'#e9faff'},
-    ],
-  },
+
 });
 
 export const QUIDDITCH_HOOPS = Object.freeze([
@@ -99,12 +92,10 @@ const ACTORS = {
   haku: { world: 'spirit', name: '하쿠', action: 'guide', area: 'bridge', label: '붉은 다리까지 안내받기' },
   joy: { world: 'emotion', name: '기쁨이', action: 'memoryPuzzle', area: 'headquarters', label: '기억 구슬 함께 정리하기' },
   sadness: { world: 'emotion', name: '슬픔이', action: 'guide', area: 'headquarters', label: '기억 보관실 함께 살펴보기' },
-  mario: { world: 'mario', name: '마리오', action: 'jump', area: 'jungle', label: '함께 점프 코스 도전하기' },
   pitToad: { world: 'mario', name: '카트 키노피오', action: 'kart', area: 'rainbow', label: '레인보우 로드 카트 경기' },
   toad: { world: 'mario', name: '키노피오', action: 'guide', area: 'peachCastle', label: '피치 성 안내받기' },
   peach: { world: 'mario', name: '피치', action: 'kart', area: 'rainbow', label: '카트 경기 참가하기' },
   anna: { world: 'frozen', name: '안나', action: 'guide', area: 'market', label: '아렌델 시장 함께 가기' },
-  elsa: { world: 'frozen', name: '엘사', action: 'icePuzzle', area: 'iceHall', label: '함께 눈꽃 마법 만들기' },
 };
 
 export function heroOffer(id, worldId) {
@@ -146,7 +137,7 @@ function makeHud() {
  * The manager owns one active challenge. The portal controller supplies the
  * current context, starts the existing broom/kart systems and handles travel.
  */
-export function createHeroAdventures({ progress, notify, context, guide, startBroom, startKart }) {
+export function createHeroAdventures({ progress, notify, context, guide, startBroom, startKart, onChallengeResult = () => {} }) {
   const director = createHeroActionDirector({ stations: COOPERATIVE_TASKS, platforms: JUMP_PLATFORMS, hoops: QUIDDITCH_HOOPS });
   const overlay = makeOverlay();
   const hud = makeHud();
@@ -193,10 +184,13 @@ export function createHeroAdventures({ progress, notify, context, guide, startBr
           const houseId = determineHouse(answers);
           progress.state.hogwartsHouse = houseId;
           progress.save();
+          globalThis.dispatchEvent?.(new CustomEvent('cineverse-hogwarts-house-sorted', {
+            detail: { houseId },
+          }));
           const house = HOUSES.find(entry => entry.id === houseId);
           notify('기숙사 배정 완료 · ' + house.name);
           showOverlay('🎉 ' + house.name + '!',
-            house.virtue + '을(를) 중요하게 생각하는 너에게 잘 어울리는 기숙사야. 배정 결과는 저장돼.',
+            house.virtue + '을(를) 중요하게 생각하는 너에게 어울리는 기숙사야. 교복·목도리·기숙사 문장이 자동으로 바뀌고 저장돼.',
             [['대연회장으로 돌아가기', closeOverlay]]);
         }
       }]));
@@ -225,6 +219,7 @@ export function createHeroAdventures({ progress, notify, context, guide, startBr
   }
 
   function startChallenge(type) {
+    if (type === 'jump' || type === 'icePuzzle') return false; // retired, not part of the films
     const ctx = context();
     if (challenge || open) return false;
     if (director.demonstrating) director.cancelDemonstration();
@@ -232,11 +227,6 @@ export function createHeroAdventures({ progress, notify, context, guide, startBr
       if (ctx?.world !== 'wizard' || ctx.area !== 'pitch' || !startBroom()) return false;
       challenge = { type, stage: 0, seconds: 110, initial: 110, rivalPoints: 0, rivalTimer: 25, shot: null };
       notify('퀴디치 경기 시작! 상대 팀보다 먼저 3골을 넣어. 골대 가까이서 F로 퀘이플을 던져!');
-    } else if (type === 'jump') {
-      if (ctx?.world !== 'mario' || ctx.area !== 'jungle') return false;
-      ctx.player.pos.set(JUMP_PLATFORMS[0].x, JUMP_PLATFORMS[0].y, JUMP_PLATFORMS[0].z);
-      challenge = { type, stage: 1, seconds: 90, vy: 0, grounded: true, initial: 90 };
-      notify('마리오 점프 도전! WASD로 움직이고 Space로 뛰어 다음 발판에 착지해.');
     } else if (type === 'kart') {
       if (ctx?.world !== 'mario' || ctx.area !== 'rainbow' || !startKart()) return false;
       challenge = { type, seconds: 180, initial: 180 };
@@ -265,7 +255,7 @@ export function createHeroAdventures({ progress, notify, context, guide, startBr
     }
     const stage = challenge.stage ?? 0;
     const name = { jump: '🍄 마리오 점프 미션', quidditch: '🧹 퀴디치 득점 경기', kart: '🏎️ 레인보우 로드 경기' }[challenge.type] ?? COOPERATIVE_TASKS[challenge.type]?.title;
-    const progressText = challenge.type === 'jump' ? `${stage}/${JUMP_PLATFORMS.length - 1} 발판` :
+    const progressText = challenge.type === 'jump' ? `${Math.max(0, stage - 1)}/${JUMP_PLATFORMS.length - 1} 발판 착지` :
       challenge.type === 'quidditch' ? `우리 팀 ${stage * 10}점 : 상대 팀 ${challenge.rivalPoints}점` :
       challenge.type === 'kart' ? '1바퀴 완주' : `${stage}/3 완료`;
     hud.textContent = name + ' · ' + progressText + ' · 남은 시간 ' + Math.ceil(challenge.seconds) + '초' +
@@ -292,6 +282,9 @@ export function createHeroAdventures({ progress, notify, context, guide, startBr
       ctx.player.pos.set(0, 0, 11.6);
     }
     if (message) notify(message);
+    if (prior.type === 'quidditch' && message) {
+      onChallengeResult('quidditch', {type: message.includes('취소') || message.includes('중단') ? 'cancel' : 'failed', reason: message});
+    }
   }
 
   function completed() {
@@ -320,6 +313,7 @@ export function createHeroAdventures({ progress, notify, context, guide, startBr
     director.completed();
     stopChallenge();
     notify('🎉 ' + achievement + ' 성공! ' + elapsed.toFixed(1) + '초 · 기록 저장 완료');
+    if (previous.type === 'quidditch') onChallengeResult('quidditch', {type:'finish', elapsed});
   }
 
   function chooseOffer(actor) {
@@ -509,6 +503,9 @@ export function createHeroAdventures({ progress, notify, context, guide, startBr
       return true;
     }
     if (challenge) {
+      // Do not open unrelated interactions or the map in mid-air; this
+      // preserves the jump controls and checkpoint state.
+      if (challenge.type === 'jump' && ['KeyE','Tab'].includes(event.code)) return true;
       if (event.code === 'Escape') {
         if (!event.repeat) stopChallenge('활동을 중단했어.');
         return true;
@@ -631,17 +628,6 @@ export function installHeroAdventureProps(room, worldId, actions) {
       root.visible = actions.type === 'quidditch' && actions.stage <= i;
       root.children[0].material.color.set(actions.stage === i ? '#ffe69a' : '#788d91');
     }));
-  }
-  if (worldId === 'mario' && id === 'jungle') {
-    for (const [index, part] of JUMP_PLATFORMS.entries()) {
-      s.box(index ? '#f4d68f' : '#cf6b62', part.x, part.y - .20, part.z, 2.15, .40, 2.15);
-      s.box('#fff0b4', part.x, part.y + .015, part.z, 2.07, .03, 2.07);
-      s.glow(index % 2 ? '#fcea87' : '#abdf8c', part.x, part.y + .15, part.z, .10);
-      s.box('#bd775a', part.x, Math.max(.18, part.y / 2), part.z, .13, Math.max(.3, part.y - .20), .14);
-    }
-    room.features.push({ x: 0, z: 9, label: '마리오 점프 발판 코스', color: '#ffca58' });
-    room.interactables.push({ x: 0, z: 9, radius: 2.5, floor: 0,
-      label: 'E · 마리오 점프 미션 시작 (WASD + Space)', run: () => actions.startChallenge('jump') });
   }
   if (worldId === 'mario' && id === 'rainbow') {
     room.features.push({ x: 0, z: 17, label: '키노피오의 카트 경기 접수', color: '#ffcc75' });

@@ -75,7 +75,8 @@ export const HERO_ART_IDS = Object.freeze([
 export function addHeroCharacterArt(id, { figure, torso, head }) {
   if (!HERO_ART_IDS.includes(id)) return 0;
   let count = 0;
-  const before = [figure, torso, head].reduce((n, p) => n + p.children.length, 0);
+  const beforeByJoint = [figure, torso, head].map(joint => joint.children.length);
+  const before = beforeByJoint.reduce((a,b) => a+b, 0);
   switch(id) {
     case 'harry': {
       // Fine-rimmed round spectacles and bridge (over existing simple lenses).
@@ -92,11 +93,13 @@ export function addHeroCharacterArt(id, { figure, torso, head }) {
       break;
     }
     case 'hermione': {
-      for(const side of [-1,1]) for(let i=0;i<8;i++) {
-        const x=side*(.18+(i%3)*.024);
-        const y=.31-i*.079;
-        strand(head,[[x,y,-.01],[x+side*.048,y-.038,.014],[x-side*.01,y-.085,.016],
-          [x+side*.044,y-.117,-.014]],.027,i%3===0?'#93694f':'#78503c','hair','curl');
+      // Broad, connected-looking curls rather than 16 thin tentacle strands.
+      for(const side of [-1,1]) for(let i=0;i<4;i++) {
+        const x=side*(.19+(i%2)*.030);
+        const y=.28-i*.14;
+        strand(head,[[x,y,-.055],[x+side*.047,y-.050,.005],
+          [x-side*.008,y-.095,.018],[x+side*.038,y-.15,-.038]],
+          .020,i%3===0?'#93694f':'#78503c','hair','curl');
       }
       // Gold robe clasp and book-bag strap.
       strand(torso,[[-.28,.56,.09],[-.09,.29,.26],[.17,-.04,.26]],.028,'#87614c','fabric');
@@ -104,8 +107,12 @@ export function addHeroCharacterArt(id, { figure, torso, head }) {
       break;
     }
     case 'ron': {
-      for(let i=0;i<6;i++) bead(head,[-.20+i*.071,.338-(i%3)*.028,.132],
-        [.074,.070,.063],i%2?'#b66237':'#9e4c2d','hair');
+      // Ginger hairline follows the scalp, without detached berry-like tufts.
+      for(let i=0;i<4;i++) {
+        const x=-.18+i*.12;
+        strand(head,[[x,.34,.04],[x+.035,.315,.12],[x-.016,.247,.17]],
+          .024,i%2?'#b66237':'#9e4c2d','hair','ginger fringe');
+      }
       strand(torso,[[-.13,.54,.18],[0,.42,.276],[.15,.53,.18]],.016,'#b4a48a','fabric');
       break;
     }
@@ -212,23 +219,19 @@ export function addHeroCharacterArt(id, { figure, torso, head }) {
       break;
     }
     case 'elsa': {
-      for(let i=0;i<12;i++) {
-        const y=.37-Math.floor(i/3)*.14;
-        const x=(-1+i%3)*.15;
-        gem(torso,[x,y,.293],[.040,.077,.025],i%2?'#c3f4ff':'#ecfaff');
-      }
-      rosette(torso,[0,.57,.286],'#8cd6e5','#ecfaff');
+      // A few flush ice-thread lines instead of twelve protruding crystals.
+      for(const side of [-1,1]) strand(torso,[[side*.16,.34,.266],[side*.12,.15,.284],
+        [side*.22,-.08,.244]],.009, '#c8ebf4','ice','gown embroidery');
+      gem(torso,[0,.49,.282],[.038,.058,.013],'#d9faff');
       // Fine strands near the swept-back braid.
       for(let i=0;i<5;i++) strand(head,[[-.11+i*.035,.35,-.14],[.08+i*.02,.30,.03],
         [.20,.19-i*.048,.17]],.013,'#e8d9ba','hair');
       break;
     }
     case 'anna': {
-      for(let i=0;i<8;i++) {
-        const y=.35-Math.floor(i/4)*.19;
-        const x=(-1.5+i%4)*.11;
-        rosette(torso,[x,y,.286],i%2?'#e68b8c':'#7cc1b9','#e9bd80');
-      }
+      for(const side of [-1,1]) strand(torso,[[side*.16,.35,.258],
+        [side*.11,.10,.278],[side*.17,-.11,.258]],.009,
+        '#c68b8b','fabric','embroidered dress panel');
       strand(torso,[[-.22,.54,.16],[0,.39,.28],[.22,.54,.16]],.024,'#bc8899','fabric');
       break;
     }
@@ -258,11 +261,9 @@ export function addHeroCharacterArt(id, { figure, torso, head }) {
       break;
     }
     case 'peach': {
-      for(let i=0;i<7;i++) {
-        const a=i*2.399;
-        rosette(torso,[Math.cos(a)*.24,-.24-i*.05,.22],'#ffd6f0','#f5cb6b');
-      }
-      rosette(head,[0,.33,.12],'#e28a9e');
+      // Restrained princess accents. The former seven floating rosettes made
+      // her look like a toy covered in detachable stickers.
+      bead(torso, [0, -.10, .28], [.035, .036, .016], '#f7dab6', 'brass', 'Princess dress brooch');
       break;
     }
     case 'toad': {
@@ -277,7 +278,15 @@ export function addHeroCharacterArt(id, { figure, torso, head }) {
       break;
     }
   }
-  const after = [figure, torso, head].reduce((n, p) => n + p.children.length, 0);
+  // Mark the actual sculpted details (not a second overlapping costume layer).
+  // Character Studio uses this metadata to show a truthful before/after view.
+  const joints = [figure, torso, head];
+  const added = joints.map((joint, index) =>
+    joint.children.slice(beforeByJoint[index]));
+  for (const parts of added) for (const node of parts) {
+    node.userData.cineverseHeroDetail = true;
+  }
+  const after = joints.reduce((n, p) => n + p.children.length, 0);
   count = after - before;
   return count;
 }

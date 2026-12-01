@@ -12,9 +12,7 @@ const schedule = [
   ['wizard', 'pitch', 'quidditch', 'harry'],
   ['spirit', 'baths', 'chores', 'chihiro'],
   ['emotion', 'headquarters', 'memoryPuzzle', 'joy'],
-  ['mario', 'jungle', 'jump', 'mario'],
   ['mario', 'rainbow', 'kart', 'peach'],
-  ['frozen', 'iceHall', 'icePuzzle', 'elsa'],
 ];
 const director = () => createHeroActionDirector({ stations: COOPERATIVE_TASKS, platforms: JUMP_PLATFORMS, hoops: QUIDDITCH_HOOPS });
 const context = (world,area) => ({world,area,room:{group:new THREE.Group()},player:{pos:new THREE.Vector3(0,0,4)}});
@@ -35,16 +33,14 @@ test('모든 영화 공동 활동에 실제 위치를 사용하는 시범 경로
   assert.equal(buildDemonstration('unknown',args),null);
 });
 
-test('마리오 시범은 실제 높이 변화가 있고, 퀴디치는 끝부분에 공 던지기 동작',()=>{
-  const jump=buildDemonstration('jump',args);
-  const yStart=sampleDemonstration(jump,0).y;
-  const yFlight=sampleDemonstration(jump,jump.duration/4).y;
-  assert.ok(yFlight>yStart+.5);
-  const spell=buildDemonstration('quidditch',args);
-  assert.equal(sampleDemonstration(spell,spell.duration*.90).action,'throw');
+test('퀴디치 시범은 실제 슛 동작이 있고 콩 점프 시범은 제거',()=>{
+  assert.equal(buildDemonstration('jump',args),null);
+  assert.equal(buildDemonstration('icePuzzle',args),null);
+  const quidditch=buildDemonstration('quidditch',args);
+  assert.equal(sampleDemonstration(quidditch,quidditch.duration*.90).action,'throw');
 });
 
-test('기존 NPC 모델 하나만 사용하여 6가지 시범을 재생·정리',()=>{
+test('허용한 영화 연출은 원래 NPC 모델 하나로 재생·정리',()=>{
   for(const [world,area,type,id] of schedule){
     const ctx=context(world,area), d=director();
     assert.equal(d.startDemonstration(ctx,type),true);
@@ -64,19 +60,17 @@ test('기존 NPC 모델 하나만 사용하여 6가지 시범을 재생·정리'
   }
 });
 
-test('시범이 다른 지역으로 새어 나가지 않고, 취소 시 바로 원래 NPC로 복귀',()=>{
-  const d=director(),c=context('frozen','iceHall');
-  assert.equal(d.startDemonstration(c,'icePuzzle'),true);
+test('허용한 퀴디치 시범은 다른 지역으로 넘어갈 때 종료',()=>{
+  const d=director(),c=context('wizard','pitch');
+  assert.equal(d.startDemonstration(c,'quidditch'),true);
   d.update(c,null,.03);
   assert.equal(d.cancelDemonstration(),true);
   assert.equal(d.cancelDemonstration(),false);
   assert.equal(c.room.group.userData.heroScene,undefined);
-  assert.equal(d.startDemonstration(c,'quidditch'),false);
-  d.startDemonstration(c,'icePuzzle');
+  d.startDemonstration(c,'quidditch');
   d.update(c,null,.03);
-  d.update(context('frozen','market'),null,.03);
+  d.update(context('wizard','great'),null,.03);
   assert.equal(d.demonstrating,false);
-  assert.equal(c.room.group.userData.heroScene,undefined);
 });
 
 test('실제 활동 시작 시 시범이 중단되고 공동 미션 동작이 시작됨',()=>{
@@ -117,27 +111,18 @@ class FakeElement {
   focus(){}
   get firstElementChild(){return this.children[0]??null;}
 }
-test('대화에서 시범 시작, Esc 취소, 미션 진행도 미변경',()=>{
+test('제거된 마리오 발판 미션과 시범은 대화 메뉴에 나타나지 않음',()=>{
   const old=globalThis.document;
   globalThis.document={createElement:()=>new FakeElement(),body:{append(){}}};
   try {
-    const c=context('mario','jungle'), messages=[],state={marioJumpWins:0},progress={state,save(){throw Error('시범은 저장하면 안 됨');}};
-    const game=createHeroAdventures({progress,notify:s=>messages.push(s),context:()=>c,guide:()=>true,startBroom:()=>true,startKart:()=>true});
-    const options=game.chooseOffer({id:'mario'});
-    const demo=options.find(([label])=>label.includes('시범'));
-    assert.ok(demo);
-    demo[1]();
-    assert.equal(game.demonstrating,true);
-    game.update(.1);
-    assert.equal(c.room.group.userData.heroScene.id,'mario');
-    assert.equal(game.key({code:'Escape',repeat:false}),true);
-    assert.equal(game.demonstrating,false);
-    assert.equal(state.marioJumpWins,0);
-    assert.equal(c.room.group.userData.heroScene,undefined);
-    game.leave();
+    const c=context('mario','jungle'),progress={state:{},save(){throw Error('no save')}};
+    const game=createHeroAdventures({progress,notify:()=>{},context:()=>c,
+      guide:()=>true,startBroom:()=>true,startKart:()=>true});
+    assert.deepEqual(game.chooseOffer({id:'mario'}),[]);
+    assert.equal(game.startDemonstration('jump'),false);
+    assert.equal(game.startChallenge('jump'),false);
   } finally {globalThis.document=old;}
 });
-
 
 test('해리의 시범 슛에는 골대 방향으로 실제 이동하는 3D 공이 나타남',()=>{
   const d=director(),c=context('wizard','pitch');

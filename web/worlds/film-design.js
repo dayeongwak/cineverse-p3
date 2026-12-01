@@ -1,16 +1,19 @@
 import { wizardArt } from './art-hogwarts.js';
-import { spiritArt } from './art-spirited.js';
-import { emotionArt } from './art-emotion.js';
 import { frozenArt } from './art-frozen.js';
 import { createSnowfall } from './snowfall.js';
 
-const scenery={wizard:wizardArt,spirit:spiritArt,emotion:emotionArt,frozen:frozenArt};
-
-export function decorateFilm(ctx,world){
-  scenery[world]?.[ctx.area.id]?.(ctx);
-  if(world==='frozen'&&(!ctx.area.indoor||ctx.area.openRoof)){
-    const {width,depth}=ctx.area;
-    const snow=createSnowfall(ctx.s.group,width+5,depth+6);
+// Focused three-film presentation: the authored rooms and landmarks stay;
+// the cumulative floating beauty/atmosphere overlays are removed. This does
+// NOT change doors, NPC scripts, story triggers, gameplay or save data.
+const scenery = { wizard: wizardArt, frozen: frozenArt };
+export function decorateFilm(ctx, world) {
+  if (!(world === 'wizard' && ctx.s.group.userData?.railwayRebuilt &&
+      ['kingsCross','platform'].includes(ctx.area.id))) {
+    scenery[world]?.[ctx.area.id]?.(ctx);
+  }
+  // One purposeful seasonal effect. Avoid weather indoors or in other films.
+  if (world === 'frozen' && (!ctx.area.indoor || ctx.area.openRoof)) {
+    const snow = createSnowfall(ctx.s.group, ctx.area.width + 5, ctx.area.depth + 6);
     ctx.s.effects.push(snow.update);
   }
 }

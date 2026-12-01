@@ -11,127 +11,25 @@ import {
 } from './avatar-style.js';
 
 import { disposeAvatar } from './player-avatar.js';
+import { SHOP } from './world-economy.js';
+import { createBackpack } from './backpack.js';
 
-// 로비는 화면 버튼 방식.
-// 다른 세계의 기존 의상 거울은 유지.
-export const WARDROBE_SPOTS = {
-  lobby: {
-    area: 'screen-only',
-    x: -8.24,
-    z: 4.7,
-  },
-  wizard: {
-    area: 'entry',
-    x: 7.4,
-    z: 5.7,
-  },
-  spirit: {
-    area: 'quarters',
-    x: 3.62,
-    z: 3.78,
-  },
-  emotion: {
-    area: 'headquarters',
-    x: 8.42,
-    z: 7.62,
-  },
-  mario: {
-    area: 'mushroom',
-    x: -8.68,
-    z: 8.95,
-  },
-  frozen: {
-    area: 'foyer',
-    x: -6.36,
-    z: 3.02,
-  },
-};
+// 모든 영화 세계에 같은 화면 버튼을 제공한다. 기존 외형 저장값은 유지.
+// 더 이상 알아보기 어려운 장식 거울/부스를 3D 공간에 배치하지 않는다.
+export const WARDROBE_SPOTS = Object.freeze(Object.fromEntries(
+  ['lobby', 'wizard', 'spirit', 'emotion', 'mario', 'frozen']
+    .map(id => [id, { area: 'screen-only' }])
+));
 
-// 기존 3D 의상 거울 생성
-export function placeWardrobe(s, scope) {
-  const title = STYLES[scope].name;
+export const ACTIVE_WARDROBE_WORLDS = Object.freeze([
+  'lobby', 'wizard', 'mario', 'frozen',
+]);
 
-  // 로비에는 더 이상 거울을 생성하지 않는다.
-  if (scope === 'lobby') {
-    return title;
-  }
-
-  const { x, z } = WARDROBE_SPOTS[scope];
-
-  const color = {
-    wizard: '#7b557b',
-    spirit: '#ab6546',
-    emotion: '#a36fcc',
-    mario: '#d86357',
-    frozen: '#61a3c0',
-  }[scope];
-
-  const root = new THREE.Group();
-
-  root.name = 'Wardrobe ' + scope;
-  root.position.set(x, 0, z);
-
-  s.group.add(root);
-
-  const backing = s.box(
-    color,
-    0, 1.2, 0,
-    1.51, 2.39, .22,
-    root
-  );
-
-  backing.rotation.y = .12;
-
-  const mirror = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.18, 1.67),
-    new THREE.MeshPhysicalMaterial({
-      color: '#b6def0',
-      metalness: .61,
-      roughness: .29,
-      clearcoat: .83,
-      emissive: '#648598',
-      emissiveIntensity: .4,
-    })
-  );
-
-  mirror.position.set(0, 1.40, .142);
-  mirror.rotation.y = .12;
-
-  root.add(mirror);
-
-  for (const side of [-1, 1]) {
-    s.box(
-      '#e4c597',
-      side * .715,
-      1.2,
-      .14,
-      .043,
-      2.22,
-      .041,
-      root
-    );
-
-    s.glow(
-      '#ffdda0',
-      side * .549,
-      2.23,
-      .184,
-      .065,
-      root
-    );
-  }
-
-  s.label(
-    title,
-    0,
-    2.67,
-    .18,
-    1.97,
-    '#fff3d9',
-    root
-  );
-
-  return title;
+// 기존 placeWardrobe API는 유지하지만 공간 속 거울은 생성하지 않는다
+export function placeWardrobe(_stage, scope) {
+  // 호환 API: 포털/저장 로직은 이 함수를 그대로 호출할 수 있다.
+  // 버튼은 createWardrobePanel()에서 공통으로 한 번만 만든다.
+  return STYLES[scope]?.name ?? '캐릭터 / 의상 꾸미기';
 }
 
 function element(tag, className = '', text = '') {
@@ -262,6 +160,12 @@ function installStyles() {
     .cinema-wardrobe-button[hidden] {
       display: none !important;
     }
+    /* 진행 중인 시네마틱/레이스에는 편집 버튼을 노출하지 않는다. */
+    body.movie-photo-active .cinema-wardrobe-button,
+    body:has(.kart-hud:not([hidden])) .cinema-wardrobe-button,
+    body:has(.world-passage:not([hidden])) .cinema-wardrobe-button {
+      display: none !important;
+    }
 
     .wardrobe-panel {
       width: min(880px, 100%);
@@ -377,17 +281,17 @@ export function createWardrobePanel(
     () => progress.state
   );
 
-  // 로비 우측 상단의 캐릭터 꾸미기 버튼
+  // 영화관과 모든 활성 세계에서 동일한 꾸미기 버튼을 보여 준다.
   const launch = button(
     '🎭 캐릭터 꾸미기',
-    () => open('lobby')
+    () => open(avatar?.currentScope ?? 'lobby')
   );
 
   launch.className = 'cinema-wardrobe-button';
 
   launch.setAttribute(
     'aria-label',
-    '영화 속 캐릭터와 의상 꾸미기'
+    '캐릭터와 의상 꾸미기 열기'
   );
 
   launch.hidden = true;
@@ -429,7 +333,7 @@ export function createWardrobePanel(
 
   closeControl.setAttribute(
     'aria-label',
-    '꾸미기 닫기'
+    '꾸미기 창 닫기'
   );
 
   header.append(title, closeControl);
@@ -437,7 +341,7 @@ export function createWardrobePanel(
   const description = element(
     'p',
     'wardrobe-description',
-    '영화 세계를 고른 뒤 캐릭터로 변신하거나, 내 모습에 영화 속 의상만 입혀 봐. 선택한 모습은 다른 세계로 이동해도 유지돼.'
+    '원하는 영화 세계를 고른 뒤 캐릭터로 변신하거나, 내 모습에 영화 의상만 입힐 수 있어. 선택한 모습은 다른 세계로 이동해도 유지돼.'
   );
 
   // 영화 세계 선택 탭
@@ -753,9 +657,9 @@ export function createWardrobePanel(
     tabs.replaceChildren();
 
     for (
-      const [id, style] of
-      Object.entries(STYLES)
+      const id of ACTIVE_WARDROBE_WORLDS
     ) {
+      const style = STYLES[id];
       const tab = button(
         style.name,
         () => {
@@ -914,6 +818,34 @@ export function createWardrobePanel(
           }
         );
       }
+
+      // 다섯 영화 공통 상점에서 구매한 가방을 선택한다.
+      const owned = progress.state.shopOwned ?? ['canvas'];
+      const bags = Object.fromEntries(
+        Object.entries(SHOP)
+          .filter(([id, product]) =>
+            product.kind === 'bag' && owned.includes(id)
+          )
+          .map(([id, product]) => [id, product.name])
+      );
+
+      addInput(
+        'bagStyle',
+        '가방 디자인',
+        bags,
+        progress.state.bagStyle ?? 'canvas',
+        value => {
+          if (!Object.hasOwn(bags, value)) return;
+
+          progress.state.bagStyle = value;
+          progress.save();
+
+          window.dispatchEvent(
+            new Event('movie-worlds-bag-change')
+          );
+          updatePreview();
+        }
+      );
     }
 
     addInput(
@@ -1027,6 +959,11 @@ export function createWardrobePanel(
       draft
     );
 
+    // 실제 캐릭터와 동일한 가방을 3D 미리보기에도 표시한다.
+    const previewBag = createBackpack({ obj: visual.root });
+    previewBag.update(progress.state.bagStyle ?? 'canvas');
+    previewBag.setHeight(visual.focus);
+
     scene.add(visual.root);
 
     const center =
@@ -1064,19 +1001,21 @@ export function createWardrobePanel(
     scope = onlyMood
       ? (
         preferred &&
-          preferred !== 'auto'
+          preferred !== 'auto' &&
+          ACTIVE_WARDROBE_WORLDS.includes(preferred)
           ? preferred
           : world
       )
       : (
         world === 'lobby' &&
           preferred &&
-          preferred !== 'auto'
+          preferred !== 'auto' &&
+          ACTIVE_WARDROBE_WORLDS.includes(preferred)
           ? preferred
           : world
       );
 
-    if (!STYLES[scope]) {
+    if (!ACTIVE_WARDROBE_WORLDS.includes(scope) || !STYLES[scope]) {
       scope = 'lobby';
     }
 
@@ -1128,9 +1067,9 @@ export function createWardrobePanel(
 
   // 게임의 기존 렌더 루프에서 호출
   function render(time) {
-    // 로비에서만 화면 버튼 표시
+    // 영화관/해리포터/마리오/겨울왕국에서 공통으로 항상 보이는 버튼.
     launch.hidden =
-      avatar?.currentScope !== 'lobby' ||
+      !ACTIVE_WARDROBE_WORLDS.includes(avatar?.currentScope ?? 'lobby') ||
       !overlay.hidden;
 
     if (
@@ -1171,9 +1110,10 @@ export function createWardrobePanel(
     visual = null;
 
     launch.hidden =
-      avatar?.currentScope !== 'lobby';
+      !ACTIVE_WARDROBE_WORLDS.includes(avatar?.currentScope ?? 'lobby');
 
-    focused?.focus?.();
+    (document.body.classList.contains('mw-clean-ui')
+      ? document.getElementById('mw-menu-trigger') : focused)?.focus?.();
   }
 
   return {

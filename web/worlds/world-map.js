@@ -139,12 +139,13 @@ function drawPlan(canvas,room,floor,player,accent,detailed,major) {
   const ids=new Set(major.map(npc=>npc.id));
   const pins=[];
   for(const actor of room.cast?.actors??[]){
-    if(!ids.has(actor.id)||(actor.floor??0)!==floor)continue;
+    const storyTarget=actor.model?.userData?.storyTarget === true;
+    if((!ids.has(actor.id)&&!storyTarget)||(actor.floor??0)!==floor||!actor.model.visible)continue;
     const {x,z}=actor.model.position;
     const [mx,my]=point(x,z);
-    dot(ctx,mx,my,detailed?5.4:3.4,'#25202c');
-    dot(ctx,mx,my,detailed?3.9:2.3,NPC_INK);
-    if(detailed)pins.push({x:mx,y:my,name:actor.name});
+    dot(ctx,mx,my,storyTarget?(detailed?8:6):(detailed?5.4:3.4),'#25202c');
+    dot(ctx,mx,my,storyTarget?(detailed?6.2:4.2):(detailed?3.9:2.3),storyTarget?'#ffe298':NPC_INK);
+    if(detailed)pins.push({x:mx,y:my,name:storyTarget?`❗ ${actor.name}`:actor.name});
   }
   const [px,py]=point(player.pos.x,player.pos.z);
   const labels=[];
@@ -206,6 +207,8 @@ function drawRoutes(canvas,world,activeId,seen) {
     const [x,y]=pos(area);
     const current=area.id===activeId;
     const visited=seen.has(area.id);
+    const questTarget=typeof document!=='undefined' && document.body?.dataset?.storyTargetArea===area.id;
+    if(questTarget)dot(ctx,x,y,13,'#ffe39c');
     dot(ctx,x,y,current?9.2:6.3,current?world.color:visited?'#d8dde8':'#8b96ab');
     if(current)dot(ctx,x,y,3,'#252d3c');
     const cast=world.majorByArea.get(area.id);
@@ -333,7 +336,8 @@ export function createWorldMap(canOpen,goTo) {
         button=next;
       }
       const residents=(world.majorByArea.get(area.id)??[]).map(npc=>npc.name).join(', ');
-      button.title=residents?area.name+' · '+residents:area.name+' (순간이동)';
+      const guided=typeof document!=='undefined' && document.body?.dataset?.storyTargetArea===area.id;
+      button.title=(guided?'❗ 다음 스토리 장소 · ':'') + (residents?area.name+' · '+residents:area.name+' (순간이동)');
       button.style.left=x+'%';
       button.style.top=y+'%';
       button.style.width=width+'%';

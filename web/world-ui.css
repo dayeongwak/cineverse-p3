@@ -375,3 +375,485 @@
   .avatar-preview { height:170px; }
   .held-item-panel { bottom:105px; }
 }
+
+
+/* NPC conversations: a visual-novel style panel, never a scrollable list.
+   During a conversation, the regular gameplay HUD is temporarily subdued.
+   Choice pagination is handled by conversation-panel.js. */
+.world-dialogue {
+  z-index: 60;
+  left: 50% !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: max(14px, env(safe-area-inset-bottom)) !important;
+  transform: translateX(-50%);
+  width: min(650px, calc(100vw - 28px)) !important;
+  max-width: calc(100vw - 28px) !important;
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+  padding: 14px 18px 13px;
+  border: 1px solid #efcf96a6;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #272531fa, #171820fc);
+  box-shadow: 0 14px 45px #080c1cbc;
+}
+.world-dialogue #world-dialogue-speaker {
+  font-size: 14px;
+  letter-spacing: .015em;
+}
+.world-dialogue p {
+  font-size: 15px;
+  line-height: 1.48;
+  margin: 7px 0 11px;
+  word-break: keep-all;
+}
+.world-dialogue .world-dialogue-choice {
+  margin-top: 5px;
+  font-size: 12px;
+}
+.world-dialogue-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.world-dialogue-buttons button {
+  min-width: 0;
+  min-height: 34px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.world-dialogue-paging {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 9px;
+  color: #e8d5b4;
+  font-size: 12px;
+}
+.world-dialogue-paging[hidden] { display: none !important; }
+.world-dialogue-paging button {
+  padding: 5px 10px;
+  min-height: 29px;
+  border-radius: 8px;
+  border: 1px solid #ddc69a7a;
+  background: #403848;
+  color: #fff0d1;
+  cursor: pointer;
+  font: 600 12px system-ui, 'Malgun Gothic', sans-serif;
+}
+.world-dialogue-paging button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+.world-dialogue-paging button:not(:disabled):hover,
+.world-dialogue-paging button:focus-visible { outline: 2px solid #ffe3ad; }
+body:has(.world-dialogue:not([hidden])) :is(
+  #hud, #movie-clock, .cinema-wardrobe-button,
+  #world-tools-dock, #world-map-small, .world-places,
+  .mission-panel, .mission-notice, #movie-progress-hud,
+  .movie-pet-hud, .held-item-panel, .story-objective,
+  .kart-hud, .journey-hud
+) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+@media (max-width: 600px) {
+  .world-dialogue {
+    width: calc(100vw - 20px) !important;
+    max-width: calc(100vw - 20px) !important;
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    padding: 11px 12px 10px;
+  }
+  .world-dialogue p { font-size: 13px; margin: 5px 0 8px; line-height: 1.38; }
+  .world-dialogue-buttons { grid-template-columns: 1fr; gap: 5px; }
+  .world-dialogue-buttons button { min-height: 30px; padding: 6px 8px; }
+}
+@media (max-height: 490px) {
+  .world-dialogue {
+    bottom: 6px !important;
+    padding: 8px 12px 8px;
+  }
+  .world-dialogue #world-dialogue-speaker { font-size: 12px; }
+  .world-dialogue p { font-size: 13px; line-height: 1.32; margin: 4px 0 6px; }
+  .world-dialogue-choice { margin-top: 3px; }
+  .world-dialogue-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .world-dialogue-buttons button { min-height: 28px; padding: 4px 6px; font-size: 11px; }
+  .world-dialogue-paging { margin-top: 6px; }
+  .world-dialogue-paging button { padding: 3px 8px; min-height: 25px; font-size: 11px; }
+}
+
+/* -----------------------------------------------------------------------
+   P3 visual refinement: coherent world accents, spacious glass HUD,
+   readable navigation signs. Static CSS only; no additional render passes.
+   ----------------------------------------------------------------------- */
+body { --movie-accent: #f1d2a2; --movie-accent-soft: #efd6b537; --movie-card: #171e2fe8; }
+body[data-film-world="wizard"] { --movie-accent: #dbbbf0; --movie-accent-soft: #b9a2e83b; --movie-card: #1b1d36ed; }
+body[data-film-world="spirit"] { --movie-accent: #ffc58d; --movie-accent-soft: #ed967439; --movie-card: #2b202bef; }
+body[data-film-world="emotion"] { --movie-accent: #f6a9df; --movie-accent-soft: #dda1e548; --movie-card: #282043ed; }
+body[data-film-world="mario"] { --movie-accent: #ffdf83; --movie-accent-soft: #f8cd7440; --movie-card: #20293aed; }
+body[data-film-world="frozen"] { --movie-accent: #c0ecff; --movie-accent-soft: #8dc8f84a; --movie-card: #1b2b40ed; }
+:where(.world-dialogue,.world-places,.world-map-dialog,.world-map-compact,.mission-panel,.mission-notice,.world-location-prompt,#hud,#movie-clock,#movie-progress-hud,.story-objective) {
+  border-color: color-mix(in srgb, var(--movie-accent) 66%, transparent) !important;
+  box-shadow: 0 14px 34px #0b0c1b56, inset 0 1px 0 #ffffff14 !important;
+}
+:where(.world-dialogue,.world-places,.mission-panel,.world-map-compact,.story-objective) {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--movie-card) 95%, white), var(--movie-card)) !important;
+  backdrop-filter: blur(9px);
+}
+.world-dialogue { border-radius: 18px; }
+.world-dialogue p { letter-spacing: .005em; }
+.world-dialogue-buttons button { border-radius: 10px; padding: 9px 11px; transition: background .16s ease, border-color .16s ease; }
+.world-dialogue-buttons button:hover,.world-dialogue-buttons button:focus-visible { background: var(--movie-accent-soft); border-color: var(--movie-accent); }
+#world-dialogue-speaker,.world-places h2,.mission-panel summary,.world-map-header h2 { color: var(--movie-accent); }
+.world-map-dialog { background: linear-gradient(145deg,#242c43,#141b2b) !important; border-radius: 18px; }
+.world-map-header { border-color: var(--movie-accent-soft); }
+.world-map-compact { border-radius: 13px; }
+.world-map-destination:focus-visible { outline: 2px solid var(--movie-accent); outline-offset: 2px; }
+.world-location-prompt { border-radius: 12px !important; background: #161d2ff2 !important; color: #fff7e9 !important; }
+#movie-location-chapter {
+  position: fixed; z-index: 24; pointer-events: none;
+  top: clamp(68px, 14vh, 150px); left: 50%; transform: translate(-50%, -12px);
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  box-sizing: border-box; width: max-content; max-width: min(410px,calc(100vw - 28px));
+  padding: 12px 22px 13px; text-align: center;
+  border: 1px solid var(--movie-accent); border-radius: 17px;
+  background: linear-gradient(140deg,#171b2ce9,#242438e8);
+  color: #fff4e4; box-shadow: 0 17px 46px #050a1a88;
+  font: 500 12px/1.4 system-ui,'Malgun Gothic',sans-serif;
+  opacity: 0; transition: opacity .30s ease,transform .30s ease;
+}
+#movie-location-chapter[hidden] { display: none !important; }
+#movie-location-chapter.movie-chapter-show { opacity: 1; transform: translate(-50%, 0); }
+.movie-chapter-kicker { color: var(--movie-accent); letter-spacing: .10em; font-size: 10px; font-weight: 800; }
+.movie-chapter-title { font-size: clamp(15px,2.2vw,21px); line-height: 1.3; }
+.movie-chapter-hint { color: #e8dfd4; font-size: 11px; }
+@media (max-height: 610px) {
+  #movie-location-chapter { top: 8px; padding: 7px 15px; max-width: 290px; }
+  .movie-chapter-hint { display:none; }
+  #movie-location-chapter.movie-chapter-show { opacity: .95; }
+}
+@media (max-width: 700px) {
+  #movie-location-chapter { top: max(55px,10vh); padding: 9px 13px; }
+  .movie-chapter-hint { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #movie-location-chapter,.world-dialogue-buttons button { transition: none; }
+}
+
+/* Keep core story instructions readable in very short game windows. */
+@media (max-height: 620px) {
+  body.movie-world-exploring .story-objective {
+    max-height: 92px !important; overflow: hidden !important;
+    padding: 7px 10px !important; border-radius: 11px !important;
+    font-size: 11px !important; line-height: 1.32 !important;
+  }
+  body.movie-world-exploring .mission-panel {
+    max-width: min(270px,calc(100vw - 24px)) !important;
+    padding: 7px 10px !important;
+  }
+  body.movie-world-exploring .mission-notice {
+    max-width: min(350px,calc(100vw - 24px)) !important;
+    padding: 7px 11px !important; font-size: 11px !important;
+  }
+  body.movie-world-exploring #movie-progress-hud {
+    max-width: min(275px,calc(100vw - 24px)) !important;
+  }
+  body.movie-world-exploring .world-places {
+    max-height: min(145px,32vh) !important;
+  }
+}
+
+/* -----------------------------------------------------------------------
+   Final beauty pass: softer HUD glass, richer accent glow, cleaner cards.
+   ----------------------------------------------------------------------- */
+body.movie-world-exploring::before,
+body.movie-world-exploring::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+body.movie-world-exploring::before {
+  background:
+    radial-gradient(circle at 50% -10%, color-mix(in srgb, var(--movie-accent) 18%, transparent) 0%, transparent 38%),
+    radial-gradient(circle at 50% 120%, rgba(255,255,255,.05) 0%, transparent 44%);
+  opacity: .65;
+}
+body.movie-world-exploring::after {
+  background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(0,0,0,0) 22%, rgba(0,0,0,.08) 100%);
+  mix-blend-mode: soft-light;
+}
+
+:where(.journey-hud,.kart-hud,#movie-progress-hud,.mission-panel,.story-objective,.held-item-panel,.movie-pet-hud) {
+  border-color: color-mix(in srgb, var(--movie-accent) 70%, transparent) !important;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--movie-card) 94%, #ffffff08), color-mix(in srgb, var(--movie-card) 98%, #0f1625)) !important;
+  box-shadow: 0 16px 34px #0a0f1f5c, inset 0 1px 0 #ffffff17, inset 0 0 0 1px #ffffff08;
+  backdrop-filter: blur(11px);
+}
+
+.kart-hud,
+.journey-hud,
+#movie-progress-hud {
+  border-radius: 15px !important;
+}
+.kart-hud strong,
+.journey-hud strong,
+#movie-progress-hud strong {
+  color: var(--movie-accent);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--movie-accent) 26%, transparent);
+}
+.story-objective,
+.mission-panel,
+.mission-notice {
+  border-radius: 16px !important;
+}
+.story-objective h2,
+.mission-panel summary,
+.mission-notice strong {
+  color: var(--movie-accent) !important;
+}
+.world-map-compact canvas,
+.world-map-pane canvas {
+  box-shadow: inset 0 0 0 1px #ffffff14;
+  background: linear-gradient(180deg, #111a2b, #0d1423);
+}
+.world-map-location::before {
+  content: '✦ ';
+  color: var(--movie-accent);
+}
+
+/* 2026-11-25: second art pass / refined, film-specific screen furniture */
+.world-dialogue,
+.world-map-dialog,
+.world-places {
+  border-width: 1px;
+  box-shadow: 0 20px 48px #080e2066, 0 2px 8px #00000026,
+    inset 0 1px 0 #ffffff18 !important;
+}
+.world-dialogue::before,
+.world-map-dialog::before {
+  content: '';
+  display: block;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--movie-accent), transparent);
+  opacity: .8;
+  pointer-events: none;
+}
+.world-dialogue::before { margin: -6px 6px 10px; }
+.world-map-dialog::before { margin: 0 16px; }
+.world-dialogue-buttons button {
+  box-shadow: inset 0 1px 0 #ffffff0d;
+  transition: transform .15s ease, background .15s ease, border-color .15s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .world-dialogue-buttons button:not(:disabled):hover { transform: translateY(-1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world-dialogue-buttons button { transition: none; }
+}
+
+/* Third art direction pass · cinematic chapter and story interface. */
+#movie-location-chapter {
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--movie-accent) 78%, transparent) !important;
+  backdrop-filter: blur(15px) saturate(1.16);
+  box-shadow: 0 18px 40px #060b1c80, inset 0 1px 0 #ffffff24,
+    0 0 24px color-mix(in srgb, var(--movie-accent) 15%, transparent);
+}
+#movie-location-chapter::before {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 0;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--movie-accent), transparent);
+}
+.movie-chapter-kicker {
+  text-shadow: 0 0 11px color-mix(in srgb,var(--movie-accent) 32%,transparent);
+}
+.movie-chapter-title {
+  font-weight: 850;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+#guided-story-tracker {
+  border-color: color-mix(in srgb,var(--movie-accent) 62%,transparent) !important;
+  background: linear-gradient(144deg, color-mix(in srgb,var(--movie-card) 94%,white),var(--movie-card)) !important;
+  box-shadow: 0 14px 36px #030a1b70, inset 0 1px 0 #ffffff22 !important;
+  backdrop-filter: blur(13px);
+}
+#guided-story-tracker .guided-story-tracker-title {
+  color: var(--movie-accent);
+  text-shadow: 0 0 12px color-mix(in srgb,var(--movie-accent) 20%,transparent);
+}
+.world-map-dialog .world-map-destination:hover,
+.world-map-dialog .world-map-destination:focus-visible {
+  background: color-mix(in srgb, var(--movie-accent) 15%, transparent);
+  border-color: var(--movie-accent);
+}
+@media(prefers-reduced-transparency: reduce) {
+  #movie-location-chapter, #guided-story-tracker { backdrop-filter: none; }
+}
+@media(prefers-reduced-motion: reduce) {
+  #movie-location-chapter,
+  .guided-story-buttons button { animation: none !important; transition: none !important; }
+}
+
+/* Fourth cinematic pass: subtle letterboxing during room arrival only. */
+.film-arrival-bars {
+  position: fixed; inset: 0; z-index: 22; pointer-events: none;
+  opacity: 0; will-change: opacity;
+}
+.film-arrival-bars::before,
+.film-arrival-bars::after {
+  content: ''; position: absolute; left: 0; right: 0;
+  height: clamp(11px, 2.4vh, 31px);
+  background: linear-gradient(#0b0c17ed, #111622c9);
+}
+.film-arrival-bars::before { top: 0; }
+.film-arrival-bars::after { bottom: 0; background: linear-gradient(#111622c9, #0b0c17ed); }
+body:has(.world-dialogue:not([hidden])) .film-arrival-bars,
+body.guided-story-active .film-arrival-bars,
+body.movie-photo-active .film-arrival-bars { display: none; }
+@media (prefers-reduced-motion: reduce) { .film-arrival-bars { display: none !important; } }
+
+/* A softer story overlay leaves the actual 3D world visible behind dialogue. */
+body #guided-story-overlay {
+  background: linear-gradient(180deg, #06091645 0%, #0609167d 56%, #060916ab 100%);
+  backdrop-filter: blur(2px) saturate(1.1);
+}
+body #guided-story-card {
+  border-color: color-mix(in srgb, var(--guided-accent, #ffe2ab) 73%, #ffffff38);
+  border-radius: 23px;
+  background: linear-gradient(155deg, #30374bea 0%, #161f35f4 60%, #1c243bf5 100%);
+  box-shadow: 0 29px 86px #040817bc, 0 0 32px color-mix(in srgb, var(--guided-accent, #f9e3ac) 13%, transparent), inset 0 1px 0 #ffffff1b;
+}
+body #guided-story-card .guided-story-speaker {
+  color: var(--guided-accent, #ffdbb5);
+  letter-spacing: .025em;
+}
+body #guided-story-card .guided-story-buttons button {
+  box-shadow: 0 5px 14px #070c1f36, inset 0 1px 0 #ffffff7a;
+}
+body #guided-story-card .guided-story-buttons button.guided-secondary {
+  box-shadow: inset 0 1px 0 #ffffff16;
+}
+@media (max-width: 600px), (prefers-reduced-transparency: reduce) {
+  body #guided-story-overlay { backdrop-filter: none; }
+}
+
+
+/* Usability clean-up: keep the play area unobstructed. */
+#movie-clock-settings[hidden], #hud-settings[hidden] { display:none!important; }
+#movie-clock { backdrop-filter:blur(8px); }
+#movie-clock:focus-within {border-color:#ffe2ab!important;}
+#hud { backdrop-filter:blur(8px); }
+#hud .hud-hint { font-size:11px; opacity:.80; }
+#hud .hud-actions button { white-space:nowrap; }
+.world-dialogue-buttons button {min-height:36px;line-height:1.35;}
+.world-dialogue:focus-within {border-color:var(--movie-accent)!important;}
+.world-places {max-height:min(44vh,340px);}
+@media (max-width:760px) {
+  #hud {max-width:265px;}
+  #hud .hud-hint {max-width:230px;}
+  #movie-clock {left:8px!important;top:8px!important;}
+  #movie-clock-settings {min-width:200px!important;}
+}
+@media (max-height:620px) {
+  #hud {padding:6px 9px!important;}
+  #hud .hud-hint {display:none;}
+  #movie-clock {padding:4px 8px!important;}
+}
+
+/* Focus 3: quiet, non-obstructing arrival breadcrumb; overrides older V1–V4 banners. */
+#movie-location-chapter {
+  left: 50% !important; top: max(54px, env(safe-area-inset-top)) !important;
+  bottom: auto !important; transform: translate(-50%, -4px) !important;
+  width: max-content !important; max-width: min(235px, calc(100vw - 36px)) !important;
+  min-width: 0 !important; padding: 5px 11px !important; gap: 1px !important;
+  border-radius: 9px !important;
+  box-shadow: 0 5px 14px #080b1766 !important;
+  background: #182030df !important;
+  backdrop-filter: none !important;
+  opacity: 0 !important; pointer-events: none !important;
+  overflow: hidden !important;
+}
+#movie-location-chapter.movie-chapter-show {
+  transform: translate(-50%, 0) !important; opacity: .90 !important;
+}
+#movie-location-chapter .movie-chapter-kicker { font-size: 8px !important; letter-spacing: .06em !important; }
+#movie-location-chapter .movie-chapter-title { font-size: 12px !important; font-weight: 700 !important;
+  overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important; max-width: 212px !important; }
+#movie-location-chapter .movie-chapter-hint { display: none !important; }
+#movie-location-chapter::before { display: none !important; }
+@media (max-height: 550px) { #movie-location-chapter { top: 6px !important; } }
+/* The focused version keeps the play view unobstructed during room changes. */
+body .film-arrival-bars { display: none !important; }
+
+/* UI/UX audit: avoid stacking two versions of the story objective. The
+   guided !-NPC narrative is authoritative when available in the active room. */
+body:has(#guided-story-tracker:not([hidden])) .story-objective:not(#guided-story-tracker) {
+  display: none !important;
+}
+
+/* Disable redundant world HUDs when a modal is open. The spellbook and story
+   panels are the only interactive surfaces while they are foregrounded. */
+body:has(#hw-spellbook:not([hidden])) :is(
+  #movie-location-chapter, #guided-story-tracker, .world-location-prompt
+) { visibility: hidden !important; }
+body:has(.world-dialogue:not([hidden])) :is(
+  #hw-spell-hud, #guided-story-tracker, #movie-location-chapter
+) { visibility: hidden !important; }
+body:has(.world-map-backdrop:not([hidden])) :is(
+  #hw-spell-hud, #movie-location-chapter
+) { visibility: hidden !important; }
+body:has(.wardrobe-backdrop:not([hidden])) :is(
+  #hw-spell-hud, #movie-location-chapter
+) { visibility: hidden !important; }
+
+/* Short screens: dialogue readability takes priority over rigid no-scroll
+   layouts. Normally 2-4 options fit without scrolling; overflow is a fallback
+   instead of silently clipping long Korean responses. */
+@media (max-height: 520px) {
+  .world-dialogue {
+    max-height: calc(100dvh - 16px) !important;
+    overflow-y: auto !important;
+    scrollbar-width: thin;
+  }
+  #guided-story-tracker { max-height: 92px; overflow: hidden; }
+}
+@media (pointer: coarse) {
+  .world-dialogue-buttons button,
+  .world-dialogue-paging button,
+  #hw-spellbook button,
+  .wardrobe-panel button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 700px) {
+  #hw-spell-hud { max-width: min(190px, calc(100vw - 24px)); }
+  #guided-story-tracker { width: min(236px, calc(100vw - 24px)); }
+}
+
+/* Guided outing: small directional cue, never blocks interaction. */
+.cineverse-npc-guide-hint {
+  position:fixed; z-index:36; left:50%; bottom:clamp(42px,8vh,80px);
+  transform:translateX(-50%); max-width:min(370px,calc(100vw - 30px));
+  padding:8px 14px; border-radius:16px; text-align:center;
+  background:#182131df; color:#ffefd3; border:1px solid #e3cba275;
+  box-shadow:0 5px 22px #0006; font:600 12px/1.45 system-ui,sans-serif;
+  white-space:normal; pointer-events:none; backdrop-filter:blur(9px);
+}
+.cineverse-npc-guide-hint[hidden] {display:none!important;}
+body:has(.world-dialogue:not([hidden])) .cineverse-npc-guide-hint,
+body:has(.world-map-backdrop:not([hidden])) .cineverse-npc-guide-hint {display:none!important;}
+@media(max-height:540px){.cineverse-npc-guide-hint{bottom:10px; font-size:11px;}}

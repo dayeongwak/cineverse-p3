@@ -284,15 +284,87 @@ function grainTexture(kind){
   return texture;
 }
 
-export function finishMaterial(color,size,kind){
-  const [repeatX,repeatY,roughness,relief]=FINISH[kind]??FINISH.stone;
-  const map=grainTexture(kind).clone();
-  map.repeat.set(Math.max(1,size[0]/repeatX),Math.max(1,size[1]/repeatY));
-  const options={color,map,bumpMap:map,bumpScale:relief,roughness};
-  if(kind==='water'||kind==='ice'||kind==='lacquer'||kind==='memory'){
+// Add physically meaningful fine relief to the hand-drawn building finishes.
+// Existing colour artwork is retained; the extra maps are derived once per
+// surface family, so every wall does not allocate a new pixel buffer.
+const finishDetails = new Map();
+function detailTexture(bytes, size) {
+  const tex = new THREE.DataTexture(bytes, size, size, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+export function finishDetailMaps(kind) {
+  if (finishDetails.has(kind)) return finishDetails.get(kind);
+  const canvas = grainTexture(kind).image;
+  const size = canvas.width;
+  const pixel = canvas.getContext('2d').getImageData(0, 0, size, size).data;
+  const height = new Float32Array(size * size);
+  const normals = new Uint8Array(size * size * 4);
+  const rough = new Uint8Array(size * size * 4);
+  const heights = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const p = i * 4;
+    height[i] = (pixel[p] * .299 + pixel[p + 1] * .587 + pixel[p + 2] * .114) / 255;
+  }
+  function at(x, y) {
+    return height[((y + size) % size) * size + ((x + size) % size)];
+  }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const p = (y * size + x) * 4;
+    const h = height[y * size + x];
+    const dx = (at(x + 1, y) - at(x - 1, y)) * 2.0;
+    const dy = (at(x, y + 1) - at(x, y - 1)) * 2.0;
+    const inv = 1 / Math.hypot(dx, dy, 1);
+    normals[p] = Math.round(((-dx * inv) * .5 + .5) * 255);
+    normals[p + 1] = Math.round(((-dy * inv) * .5 + .5) * 255);
+    normals[p + 2] = Math.round(((inv) * .5 + .5) * 255);
+    normals[p + 3] = 255;
+    const optical = ['ice', 'water', 'memory', 'lacquer', 'ceramic'].includes(kind)
+      ? .73 + h * .25 : .87 + (1 - h) * .13;
+    const val = Math.round(Math.min(1, optical) * 255);
+    rough[p] = rough[p + 1] = rough[p + 2] = val;
+    rough[p + 3] = 255;
+    heights[p] = heights[p + 1] = heights[p + 2] = Math.round(h * 255);
+    heights[p + 3] = 255;
+  }
+  const maps = {
+    normalMap: detailTexture(normals, size),
+    roughnessMap: detailTexture(rough, size),
+    heightMap: detailTexture(heights, size),
+  };
+  finishDetails.set(kind, maps);
+  return maps;
+}
+
+export function finishMaterial(color, size, kind) {
+  const [repeatX, repeatY, roughness, relief] = FINISH[kind] ?? FINISH.stone;
+  const repeatU = Math.max(1, size[0] / repeatX);
+  const repeatV = Math.max(1, size[1] / repeatY);
+  const map = grainTexture(kind).clone();
+  map.repeat.set(repeatU, repeatV);
+  map.needsUpdate = true;
+  const details = finishDetailMaps(kind);
+  const normalMap = details.normalMap.clone();
+  const roughnessMap = details.roughnessMap.clone();
+  normalMap.repeat.set(repeatU, repeatV);
+  roughnessMap.repeat.set(repeatU, repeatV);
+  normalMap.needsUpdate = roughnessMap.needsUpdate = true;
+  const options = {
+    color, map, normalMap, roughnessMap,
+    normalScale: new THREE.Vector2(Math.max(.22, relief * 8), Math.max(.22, relief * 8)),
+    roughness,
+  };
+  if (['water', 'ice', 'lacquer', 'memory', 'ceramic'].includes(kind)) {
     return new THREE.MeshPhysicalMaterial({
-      ...options,metalness:kind==='ice'?.12:kind==='water'?.08:.04,
-      clearcoat:kind==='lacquer'?.65:.50,clearcoatRoughness:.24,
+      ...options,
+      metalness: kind === 'ice' ? .10 : kind === 'water' ? .06 : .02,
+      clearcoat: kind === 'lacquer' ? .65 : kind === 'ice' ? .76 : .50,
+      clearcoatRoughness: kind === 'ice' ? .13 : .24,
     });
   }
   return new THREE.MeshStandardMaterial(options);

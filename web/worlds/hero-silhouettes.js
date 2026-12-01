@@ -123,18 +123,33 @@ function collars(torso,primary,accent) {
   tube(torso,[[-.22,.54,.19],[0,.46,.263],[.22,.54,.19]],.021,accent,'gold');
 }
 function braidedHair(head,color,side=1,back=false) {
-  const points=Array.from({length:7},(_,i)=>{
-    const t=i/6;
-    return [side*(.19+.032*Math.sin(i*2.2)),.29-.68*t,
-      (back?-.22:.11)+.085*t];
-  });
-  for(let i=0;i<points.length-1;i++){
-    const [x,y,z]=points[i];
-    const braid=bead(head,color,[x,y,z],[.065*(1-i/9),.085*(1-i/10),.066*(1-i/9)],'hair');
-    braid.rotation.z=side*(i%2?-.40:.40);
+  // Three coherent woven hair ribbons, not an obvious chain of separate balls.
+  // The entire braid stays attached to the animated head joint.
+  const strandColors=color==='#e8dcc0'
+    ? ['#eadfc8','#d5c7aa','#f4e8d5']
+    : ['#c68150','#a45f3c','#e09a63'];
+  const center=t=>[
+    side*(.19+.017*Math.sin(t*Math.PI*2)),
+    .25-.68*t,
+    (back?-.23:.095)+.10*t,
+  ];
+  for(let strand=0;strand<3;strand++){
+    const points=[];
+    for(let i=0;i<=22;i++){
+      const t=i/22;
+      const [x,y,z]=center(t);
+      const theta=t*Math.PI*9.0+strand*2*Math.PI/3;
+      const taper=.027*(1-.75*t);
+      points.push([x+side*Math.cos(theta)*taper,
+        y+Math.sin(theta)*taper*.65,
+        z+Math.sin(theta)*taper*.72]);
+    }
+    tube(head,points,.018,strandColors[strand],'hair');
   }
-  tube(head,points,.020,color,'hair');
+  const tip=center(1);
+  bead(head,color,tip,[.027,.040,.031],'hair');
 }
+
 function sleeveCuffs(torso,base,trim,wide=.37) {
   for(const side of [-1,1]){
     bead(torso,base,[side*wide,.07,.035],[.105,.18,.18],'velvet');
@@ -292,14 +307,12 @@ export function addHeroSilhouette(id,{figure:sourceFigure,torso:sourceTorso,head
       break;
     case 'peach':
       // Ruffled hem and cape-like, layered pink satin skirt.
-      skirt(torso,'#f7adce',.31,.55,.69,-.06,'velvet');
-      for(let i=0;i<10;i++){
-        const a=i*Math.PI*2/10;
-        bead(torso,'#ffe2ec',[Math.cos(a)*.50,-.70,Math.sin(a)*.42],
-          [.075,.042,.08]);
-      }
+      // Keep the original single-piece gown. A second full skirt created a bulky,
+      // intersecting double silhouette and obscured the character's waist.
+      // Continuous satin shaping avoids dangling bead-like dress ornaments.
       for(const side of [-1,1])bead(torso,'#f7bbd5',[side*.30,.16,.04],[.16,.15,.16],'velvet');
-      gem(torso,'#65b5e4',[0,.47,.30],[.085,.10,.029]);
+      // A small gold brooch sits on the bodice, below the neck (not on her mouth).
+      gem(torso,'#f2d58c',[0,-.035,.287],[.048,.050,.020]);
       break;
     case 'toad':
       // Vest flaps along the torso; the mushroom cap is defined in mario-people.js.
@@ -326,7 +339,7 @@ export function addHeroSilhouette(id,{figure:sourceFigure,torso:sourceTorso,head
           length:1.14,flare:.12,slant:side*.065,kind:'ice'});
       }
       braidedHair(head,'#e8dcc0',1,false);
-      snowSparkles(torso,'#f0fbff',12);
+      // The satin cape and woven braid provide the silhouette; no gem confetti.
       break;
     case 'anna':
       skirt(figure,'#3a607b',.26,.47,.80,.72,'velvet');

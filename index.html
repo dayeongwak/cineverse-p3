@@ -1,77 +1,601 @@
 <!doctype html>
 <html lang="ko">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>스크린 너머의 세계들</title>
+
+  <title>CINEVERSE</title>
+
   <link rel="stylesheet" href="./web/world-ui.css">
+
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #161a23; font-family: system-ui, sans-serif; }
-    canvas { display: block; }
-    #hud { position: fixed; bottom: 12px; left: 12px; max-width: 435px; padding: 8px 12px; border-radius: 8px;
-           background: rgba(20, 30, 40, .55); color: #fff; font-size: 13px; line-height: 1.5; pointer-events: none; }
-    #startup { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center;
-               padding: 1.5rem; text-align: center; background: #161a23; color: #fff; }
-    #startup[hidden] { display: none; }
-    #startup-error { color: #ffb1a2; }
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #161a23;
+      font-family: system-ui, "Malgun Gothic", sans-serif;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    #hud {
+      position: fixed;
+      z-index: 28;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: max(12px, env(safe-area-inset-left));
+      box-sizing: border-box;
+      width: min(302px, calc(100vw - 24px));
+      padding: 8px 11px;
+      border: 1px solid #d9c3988c;
+      border-radius: 14px;
+      background: #191b28df;
+      box-shadow: 0 8px 25px #080a164d;
+      color: #fff1db;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .hud-actions { display:flex;gap:5px;align-items:center; }
+    #hud-settings[hidden] {display:none!important;}
+    #hud-settings {margin-top:9px;border-top:1px solid #ffffff22;padding-top:4px;}
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hud-title {
+      font-weight: 750;
+      letter-spacing: .02em;
+    }
+
+    #hud button {
+      padding: 5px 7px;
+      border-radius: 8px;
+      border: 1px solid #efd6a69c;
+      background: #343247;
+      color: #ffeac5;
+      font: 600 12px/1.2 system-ui, sans-serif;
+      cursor: pointer;
+    }
+
+    #hud button:hover,
+    #hud button:focus-visible {
+      outline: 2px solid #f6d9a0;
+      outline-offset: 2px;
+    }
+
+    .hud-hint {
+      display: block;
+      margin-top: 5px;
+      color: #e4d5c2;
+    }
+
+    #fps {
+      display: block;
+      margin-top: 4px;
+      color: #cbd9dc;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .quality-line {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .quality-line label {
+      color: #f9dfb6;
+    }
+
+    #graphics-quality {
+      min-width: 0;
+      width: 100%;
+      padding: 5px 7px;
+      border-radius: 8px;
+      background: #323444;
+      border: 1px solid #9a8d79;
+      color: #fff3df;
+      font: 12px system-ui, sans-serif;
+    }
+
+    #graphics-quality:focus-visible {
+      outline: 2px solid #f3d39f;
+    }
+
+    #graphics-note {
+      display: block;
+      font-size: 11px;
+      margin-top: 4px;
+      color: #c3bbc1;
+    }
+
+    #help-panel[hidden] {
+      display: none !important;
+    }
+
+    #help-panel {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      box-sizing: border-box;
+      background: #070a15ba;
+    }
+
+    .help-sheet {
+      box-sizing: border-box;
+      width: min(550px, 100%);
+      max-height: min(760px, 86vh);
+      overflow: auto;
+      padding: 23px;
+      border-radius: 20px;
+      border: 1px solid #ebd19aab;
+      background: linear-gradient(155deg,
+          #272c3c,
+          #1d1f2a);
+      color: #fff1df;
+      box-shadow: 0 25px 60px #0506119e;
+    }
+
+    .help-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .help-sheet h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+
+    .mw-help-more {border-top:1px solid #ffffff24;margin-top:14px;padding-top:12px;}
+    .mw-help-more summary {cursor:pointer;color:#f5dbb2;font-weight:650;font-size:13px;padding:10px 0;}
+    .mw-help-more summary:focus-visible {outline:2px solid #f5dbb2;outline-offset:3px;}
+    .help-sheet h3 {
+      font-size: 13px;
+      color: #ffdfa5;
+      margin: 18px 0 7px;
+    }
+
+    .help-sheet p {
+      margin: 6px 0 12px;
+      font-size: 12px;
+      color: #ddcfbb;
+      line-height: 1.65;
+    }
+
+    .help-sheet dl {
+      display: grid;
+      grid-template-columns: minmax(90px, 145px) 1fr;
+      gap: 7px 12px;
+      margin: 0;
+      font-size: 13px;
+    }
+
+    .help-sheet dt {
+      font-weight: 700;
+      color: #ffe0a6;
+    }
+
+    .help-sheet dd {
+      margin: 0;
+      color: #f3e9dc;
+    }
+
+    #help-close {
+      cursor: pointer;
+      padding: 7px 12px;
+      border: 1px solid #decca5;
+      border-radius: 9px;
+      background: #4a4150;
+      color: #fff3e3;
+      font-weight: 650;
+    }
+
+    #help-close:focus-visible {
+      outline: 2px solid #ffe9ba;
+    }
+
+    #startup {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-content: center;
+      padding: 1.5rem;
+      text-align: center;
+      background: #161a23;
+      color: #fff;
+    }
+
+    #startup[hidden] {
+      display: none;
+    }
+
+    #startup-error {
+      color: #ffb1a2;
+    }
+
+    body.movie-photo-active #help-panel {
+      display: none !important;
+    }
+
+    @media (max-width: 500px) {
+      #hud {
+        font-size: 11px;
+        width: min(280px, calc(100vw - 24px));
+        padding: 8px 10px;
+      }
+
+      .help-sheet {
+        padding: 17px;
+      }
+
+      .help-sheet dl {
+        grid-template-columns: 110px 1fr;
+        font-size: 12px;
+      }
+    }
   </style>
+  <link rel="stylesheet" href="./web/polished-experience.css">
+  <link rel="stylesheet" href="./web/conversation-upgrade.css">
 </head>
+
 <body>
-  <div id="hud">
-    <strong>스크린 너머의 세계들</strong><br>
-    ↑↓ 전진·후진 / ←→ 방향과 시선 회전<br>
-    WASD 이동 · Shift 달리기<br>
-    마우스 드래그 회전 · 휠 확대/축소<br>
-    E 상호작용 · Tab 지도 · J 활동 · R 영화관<br>
-    L 영화 스토리 · K 주인공 동행 종료 · 퀴디치 F 슛 · 마리오 Space 점프<br>
-    로비: 벽면 영화 포스터 클릭 / 가까이서 E · 직원에게 E 대화<br>
-    I 소품 · F 사용 · G 내려놓기 · V 기분<br>P 펫 선택·이름 · H 펫 탐색 · O 영화 장면 촬영
-    <span id="fps"></span>
+
+  <!-- 간결한 게임 정보 UI -->
+  <aside id="hud" aria-label="게임 정보 및 그래픽 설정">
+
+    <div class="hud-top">
+      <span class="hud-title">CINEVERSE</span>
+
+      <span class="hud-actions">
+        <button id="hud-settings-toggle" type="button" aria-controls="hud-settings" aria-expanded="false" title="화질 설정">⚙ 설정</button>
+        <button id="help-toggle" type="button" aria-controls="help-panel" aria-expanded="false">? 도움말</button>
+      </span>
+    </div>
+
+    <span class="hud-hint">
+      WASD 이동 · E 대화 · Tab 지도 · F2 메뉴 · F1 전체 조작법
+    </span>
+
+    <span id="fps" aria-live="off">
+      FPS 측정 중…
+    </span>
+
+    <div id="hud-settings" hidden>
+    <div class="quality-line">
+      <label for="graphics-quality">화질 설정</label>
+
+      <select id="graphics-quality" aria-describedby="graphics-note">
+        <option value="auto">자동 (권장)</option>
+        <option value="quality">선명한 화면</option>
+        <option value="performance">성능 우선</option>
+      </select>
+    </div>
+
+    <small id="graphics-note">
+      기기 성능에 맞춰 해상도 조정
+    </small>
+    </div>
+  </aside>
+
+  <!-- 게임 조작 도움말 -->
+  <div id="help-panel" hidden>
+
+    <section class="help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
+
+      <div class="help-head">
+        <h2 id="help-title">
+          게임 조작 도움말
+        </h2>
+
+        <button id="help-close" type="button">
+          닫기 (Esc)
+        </button>
+      </div>
+
+      <p>
+        영화관에서 해리 포터·슈퍼 마리오·겨울왕국 중 원하는 세계를 골라 E로 입장해.
+        스토리는 머리 위에 !가 뜬 NPC를 찾아 E로 대화하면 진행돼.
+      </p>
+
+      <h3>이동과 카메라</h3>
+
+      <dl>
+        <dt>WASD</dt>
+        <dd>캐릭터 이동</dd>
+
+        <dt>↑ ↓ / ← →</dt>
+        <dd>전진·후진 / 시선 방향 회전</dd>
+
+        <dt>Shift</dt>
+        <dd>달리기</dd>
+
+        <dt>마우스 드래그</dt>
+        <dd>카메라 회전</dd>
+
+        <dt>마우스 휠 / C</dt>
+        <dd>확대·축소 / 카메라 초기화</dd>
+      </dl>
+
+      <h3>영화 세계 탐험</h3>
+      <p>평소 화면은 현재 목표·상호작용 안내·미니맵만 표시해. 가방, 꾸미기, 펫, 레벨과 시간 설정은 우측 상단 「☰ 메뉴」 또는 F2로 열어.</p>
+
+      <dl>
+        <dt>E</dt>
+        <dd>대화·상호작용·상영관 입장</dd>
+
+        <dt>Tab / J</dt>
+        <dd>지도 / 활동</dd>
+
+        <dt>L / K</dt>
+        <dd>영화 스토리 / 주인공 동행 종료</dd>
+
+        <dt>R</dt>
+        <dd>영화관으로 돌아가기</dd>
+
+        <dt>I / F / G</dt>
+        <dd>가방 인벤토리 / 소품 사용 / 내려놓기</dd>
+
+        <dt>V</dt>
+        <dd>캐릭터·의상 꾸미기</dd>
+
+        <dt>P / H</dt>
+        <dd>펫 선택·이름 / 펫 탐색</dd>
+      </dl>
+
+      <details class="mw-help-more">
+        <summary>고급 조작과 세계별 단축키 보기</summary>
+      <h3>특별 기능</h3>
+
+      <dl>
+        <dt>O</dt>
+        <dd>영화 장면 촬영 모드</dd>
+
+        <dt>F12</dt>
+        <dd>스크린샷 저장</dd>
+
+        <dt>M</dt>
+        <dd>음소거 전환</dd>
+
+        <dt>B</dt>
+        <dd>구매한 개인 빗자루 탑승 (야외)</dd>
+
+        <dt>비행 중 Space / Q / E</dt>
+        <dd>상승 / 하강 / 착륙</dd>
+
+        <dt>Z / X</dt>
+        <dd>앉기·일어서기 / 눕기·일어서기</dd>
+
+        <dt>Space</dt>
+        <dd>점프 (일반 탐험)</dd>
+
+        <dt>퀴디치 F</dt>
+        <dd>골대 근처에서 슛 · 경기 시작 시 빗자루 대여</dd>
+
+        <dt>호그와트 U / Q</dt>
+        <dd>마법책 열기 / 배운 주문 시전</dd>
+
+        <dt>마리오 카트 Q / F</dt>
+        <dd>레이스 아이템 사용 (호그와트 주문과 세계별로 구분)</dd>
+
+        <dt>마리오 카트 Shift</dt>
+        <dd>쿠파 군단의 공격 순간 회피</dd>
+
+        <dt>마리오 Space</dt>
+        <dd>탐험 점프 / 카트 브레이크 (상황에 따라 다름)</dd>
+      </dl>
+
+      <p>
+        개인 빗자루는 가방과 상점 중 <strong>상점</strong>에서 구매한 뒤 이용할 수 있어.
+        호그와트 퀴디치 미션에서는 구매와 관계없이 <strong>경기용 빗자루를 대여</strong>해.
+        소지품은 <strong>I 또는 🎒 가방</strong>, 새 아이템 구매는 <strong>🛍️ 상점</strong>을 이용해 줘.
+      </p>
+
+      <p>
+        NPC 대화 중에는 숫자키로 선택하고, 대화가 끝난 뒤 다시 이동할 수 있어.
+        화질 설정은 ☰ 메뉴의 게임 설정에서 변경할 수 있어.
+      </p>
+      </details>
+
+    </section>
   </div>
+
+  <!-- 게임 시작 화면 -->
   <div id="startup">
-    <p id="startup-message" role="status">영화관 불러오는 중…</p>
+    <p id="startup-message" role="status">
+      영화관 불러오는 중…
+    </p>
+
     <p id="startup-error" role="alert" hidden></p>
   </div>
+
   <script>
+    const helpPanel = document.getElementById('help-panel');
+    const helpToggle = document.getElementById('help-toggle');
+    const helpClose = document.getElementById('help-close');
+    // Keep the play screen clean; graphics controls open only on demand.
+    const hudSettings = document.getElementById('hud-settings');
+    const hudSettingsToggle = document.getElementById('hud-settings-toggle');
+    hudSettingsToggle.addEventListener('click', () => {
+      hudSettings.hidden = !hudSettings.hidden;
+      hudSettingsToggle.setAttribute('aria-expanded', String(!hudSettings.hidden));
+    });
+
+    function setHelp(open) {
+      if (
+        document.body.classList.contains('movie-photo-active')
+      ) {
+        return;
+      }
+
+      helpPanel.hidden = !open;
+      helpToggle.setAttribute(
+        'aria-expanded',
+        String(open)
+      );
+
+      if (open) {
+        // 눌린 상태로 남은 이동 키를 초기화
+        window.dispatchEvent(new Event('blur'));
+        helpClose.focus();
+      } else {
+        (document.body.classList.contains('mw-clean-ui')
+          ? document.getElementById('mw-menu-trigger') : helpToggle)?.focus();
+      }
+    }
+
+    helpToggle.addEventListener('click', () => {
+      setHelp(helpPanel.hidden);
+    });
+
+    helpClose.addEventListener('click', () => {
+      setHelp(false);
+    });
+
+    helpPanel.addEventListener('click', e => {
+      if (e.target === helpPanel) {
+        setHelp(false);
+      }
+    });
+
+    window.addEventListener('keydown', event => {
+
+      if (event.target?.id === 'graphics-quality') {
+        // 설정 선택 도중 캐릭터 이동 방지
+        event.stopImmediatePropagation();
+        return;
+      }
+
+      if (event.key === 'Escape' && !hudSettings.hidden) {
+        hudSettings.hidden = true;
+        hudSettingsToggle.setAttribute('aria-expanded', 'false');
+      }
+
+      if (event.key === 'F1') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        if (!event.repeat) {
+          setHelp(helpPanel.hidden);
+        }
+
+        return;
+      }
+
+      if (!helpPanel.hidden) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        if (event.key === 'Escape') {
+          setHelp(false);
+        }
+      }
+
+    }, true);
+
     function showStartupError(message) {
       const startup = document.getElementById('startup');
-      if (startup.hidden) return;
+
+      if (startup.hidden) {
+        return;
+      }
+
       const notice = document.getElementById('startup-error');
+
       document.getElementById('startup-message').hidden = true;
+
       notice.textContent = '실행 오류 · ' + message;
       notice.hidden = false;
     }
-    // 게임 로딩 화면이 끝없이 남지 않게 상태를 점검한다.
-    // 이동 직후 페이지가 다시 시작된 경우 어느 장소에서 발생했는지도 로그에 남긴다.
+
+    // 지도 이동 이후 페이지가 재시작되었는지 확인
     try {
       const key = 'movie-worlds-map-transition';
-      const previous = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+
+      const previous = JSON.parse(
+        sessionStorage.getItem(key) ?? 'null'
+      );
+
       sessionStorage.removeItem(key);
-      if (previous && Date.now() - previous.at < 120000) {
-        console.warn('[Movie Worlds] 지도 이동 중 페이지 재시작 감지:', previous);
+
+      if (
+        previous &&
+        Date.now() - previous.at < 120000
+      ) {
+        console.warn(
+          '[Movie Worlds] 지도 이동 중 페이지 재시작 감지:',
+          previous
+        );
+
         document.getElementById('startup-message').textContent =
           '이전 지도 이동 중 페이지가 다시 시작됐어. 영화관을 복구하는 중…';
       }
-    } catch { /* 저장소 접근이 막혀도 진행 */ }
+
+    } catch {
+      // 저장소 접근이 차단되어도 게임 시작
+    }
+
+    // 로딩 중 오류 표시
     setTimeout(() => {
       if (!document.getElementById('startup').hidden) {
-        showStartupError('첫 화면 준비가 오래 걸리고 있어. F12 Console의 오류를 확인하거나 새로고침해 줘.');
+        showStartupError(
+          '첫 화면 준비가 오래 걸리고 있어. F12 Console의 오류를 확인하거나 새로고침해 줘.'
+        );
       }
     }, 18000);
+
     if (location.protocol === 'file:') {
-      showStartupError('START-MOVIE-WORLDS.cmd를 실행해 영화관을 열어 주세요.');
+
+      showStartupError(
+        'START-MOVIE-WORLDS.cmd를 실행해 영화관을 열어 주세요.'
+      );
+
     } else {
+
       addEventListener('error', event => {
-        console.error('[Movie Worlds] 실행 중 리소스/스크립트 오류:', event.message || event.target?.src || event.target?.href || event);
-        showStartupError(event.message || '게임 리소스를 불러오지 못했어. F12 Console을 확인해 줘.');
+
+        console.error(
+          '[Movie Worlds] 실행 중 리소스/스크립트 오류:',
+          event.message ||
+          event.target?.src ||
+          event.target?.href ||
+          event
+        );
+
+        showStartupError(
+          event.message ||
+          '게임 리소스를 불러오지 못했어. F12 Console을 확인해 줘.'
+        );
+
       }, true);
-      addEventListener('unhandledrejection', event => showStartupError(event.reason?.message ?? event.reason));
+
+      addEventListener('unhandledrejection', event => {
+        showStartupError(
+          event.reason?.message ?? event.reason
+        );
+      });
+
     }
   </script>
-  <!-- Vite가 엔트리 모듈을 직접 관리하도록 정적 모듈 진입점을 사용한다.
-       개발 서버 재시작 도중 동적 import()가 실패하면 시작 화면에
-       'Failed to fetch dynamically imported module'만 남던 문제를 개선한다. -->
+
+  <!-- Vite 게임 엔트리 -->
   <script type="module" src="./web/main.js"
-          onerror="showStartupError('게임 시작 모듈을 불러오지 못했어. 실행 중인 Vite 서버와 F12 Console의 오류를 확인해 줘.')"></script>
+    onerror="showStartupError('게임 시작 모듈을 불러오지 못했어. 실행 중인 Vite 서버와 F12 Console의 오류를 확인해 줘.')"></script>
+
 </body>
+
 </html>

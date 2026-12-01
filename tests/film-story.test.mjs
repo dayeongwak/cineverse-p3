@@ -55,12 +55,12 @@ test('다섯 세계의 연속 장면은 모두 실제 레이아웃 구역을 대
 test('기존 경기·기숙사·협동 활동의 실제 저장 데이터를 스토리 조건으로 사용',()=>{
   const state={hogwartsHouse:null,quidditchWins:0,marioJumpWins:0,heroKartWins:0,
     spiritChores:false,frozenTogether:false,emotionTogether:false,memories:[],marioCoins:[]};
-  for(const name of ['house','quidditch','chores','memories3','emotionTogether','jump','kart','coins4','ice']){
+  for(const name of ['house','quidditch','chores','memories3','emotionTogether','kongAlly','kart','ice']){
     assert.equal(storyRequirementMet(name,state),false,name);
   }
   Object.assign(state,{hogwartsHouse:'gryffindor',quidditchWins:1,spiritChores:true,emotionTogether:true,
-    marioJumpWins:1,heroKartWins:1,frozenTogether:true,memories:['a','b','c'],marioCoins:['a','b','c','d']});
-  for(const name of ['house','quidditch','chores','memories3','emotionTogether','jump','kart','coins4','ice']){
+    marioKongAlly:true,heroKartWins:1,frozenTogether:true,memories:['a','b','c'],marioCoins:['a','b','c','d']});
+  for(const name of ['house','quidditch','chores','memories3','emotionTogether','kongAlly','kart','ice']){
     assert.equal(storyRequirementMet(name,state),true,name);
   }
 });
@@ -145,7 +145,7 @@ test('다섯 영화의 모든 장면을 실제 장소 및 완료 조건을 따�
     Object.assign(state,{
       hogwartsHouse:'gryffindor',quidditchWins:1,spiritChores:true,
       memories:['joy','sadness','anger'],emotionTogether:true,
-      marioJumpWins:1,heroKartWins:1,marioCoins:['fountain','palace','arena','fortress'],
+      marioKongAlly:true,heroKartWins:1,marioCoins:['fountain','palace','arena','fortress'],
       frozenTogether:true,
     });
     for(const [i,chapter] of spec.chapters.entries()){

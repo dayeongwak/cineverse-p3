@@ -1,7 +1,4 @@
 
-import {
-    FILM_SCENE_QUESTS,
-} from './film-quests.js';
 import { ITEMS } from './item-models.js';
 
 // 다섯 영화 공통 진행도.
@@ -34,32 +31,19 @@ export const SHOP = Object.freeze({
     },
 });
 
-const WORLDS = [
-    'wizard',
-    'spirit',
-    'emotion',
-    'mario',
-    'frozen',
-];
+const WORLDS = ['wizard','mario','frozen'];
 
 const MILESTONES = [
     ['house', s => !!s.hogwartsHouse, 80, 65],
     ['quidditch', s => s.quidditchWins > 0, 125, 110],
-    ['chores', s => s.spiritChores, 95, 75],
-    ['emotionFriends', s => s.emotionTogether, 100, 90],
-    ['frozenFriends', s => s.frozenTogether, 100, 90],
+    ['frozenCastle', s => (s.guidedStory?.frozen ?? 0) >= 4, 110, 85],
     ['kartWin', s => s.heroKartWins > 0, 115, 100],
     ['kartLap', s => s.bestKartLap !== null, 60, 55],
-    ['jumpWin', s => s.marioJumpWins > 0, 100, 85],
-    ['levitation', s => s.levitationUses > 0, 90, 80],
+    ['kongAlly', s => s.marioKongAlly === true, 160, 120],
 ];
 
-const COLLECTIONS = [
-    ['wizard', 'runes', 35, 25],
-    ['spirit', 'lanterns', 35, 25],
-    ['emotion', 'memories', 35, 25],
-    ['mario', 'marioCoins', 35, 25],
-];
+// No reward is newly granted for unrelated collectibles on legacy saves.
+const COLLECTIONS = [];
 
 export function levelForXP(xp) {
     let level = 1;
@@ -159,19 +143,6 @@ export function awardCompletedMissions(state) {
                     coins
                 );
             }
-        }
-    }
-
-    // 새 영화별 장면 미션 11개 보상
-    for (const quest of FILM_SCENE_QUESTS) {
-        if (
-            state.sceneQuests?.includes(quest.id)
-        ) {
-            grant(
-                `scene:${quest.id}`,
-                quest.xp,
-                quest.coins
-            );
         }
     }
 
@@ -784,9 +755,14 @@ export function installEconomyUI(state, save) {
     // 지도가 나중에 생성되어도 자동으로 위치 갱신
     positionDock();
 
+    // World changes and resizing update immediately. A slow fallback also
+    // catches mini-map activation without 350 ms DOM/layout polling.
     globalThis.setInterval?.(
         positionDock,
-        350
+        1500
+    );
+    globalThis.addEventListener?.(
+        'movie-worlds-location', positionDock
     );
 
     globalThis.addEventListener?.(
@@ -810,7 +786,8 @@ export function installEconomyUI(state, save) {
             'false'
         );
 
-        returnFocus?.focus?.();
+        (document.body.classList.contains('mw-clean-ui')
+            ? document.getElementById('mw-menu-trigger') : returnFocus)?.focus?.();
     }
 
     function open(next) {

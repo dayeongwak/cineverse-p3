@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { CAST } from './worlds/cast.js';
 import { createStage } from './worlds/stage.js';
-import { makeCastActor, poseCastActor } from './worlds/people.js';
+import { makeCastActor, makeModel, poseCastActor } from './worlds/people.js';
+import { defaultLook, STYLES } from './worlds/avatar-style.js';
 import { SIGNATURE_HERO_IDS } from './worlds/hero-silhouettes.js';
 
 const WORLDS = {
+  lobby:{name:'영화관 기본 모습',top:'#373441',floor:'#64545f',key:'#fff0dd',fill:'#d9c9ed'},
   wizard:{name:'해리 포터',top:'#2b3148',floor:'#5c4550',key:'#ffdfb2',fill:'#aab9d9'},
   spirit:{name:'센과 치히로',top:'#4c343e',floor:'#744b49',key:'#ffcd9e',fill:'#b8c4d6'},
   emotion:{name:'인사이드 아웃',top:'#5c4276',floor:'#625383',key:'#ffedcd',fill:'#b5c6ff'},
@@ -29,15 +31,41 @@ let referenceURL;
 function updateOptions() {
   character.replaceChildren();
   const rows=(CAST[film.value]??[]).filter(row=>SIGNATURE_HERO_IDS.includes(row[0]));
+  character.add(new Option('★ 내 플레이어 캐릭터','__player__'));
   for(const row of rows)character.add(new Option(row[1],row[0]));
-  character.disabled=!rows.length;
+  character.value='__player__';
+  character.disabled=false;
 }
 function variant() {return document.querySelector('input[name="variant"]:checked')?.value??'after';}
 function signatureVisible(root,choice){
   root.traverse(node=>{
+    // Today's characters have their hero details on the real animated joints.
+    // Do not rely on the removed second costume overlay for comparisons.
+    if(node.userData.cineverseHeroDetail)node.visible=choice!=='before';
     if(node.name?.startsWith('Costume overlay ('))node.visible=choice!=='before';
+    if(node.name==='Unified smooth face')node.userData.setStudioVariant?.(choice);
     if(node.name==='Detailed face (head)')node.visible=choice==='face';
   });
+}
+function playerLook(world) {
+  let progress={};
+  try {progress=JSON.parse(localStorage.getItem('movie-worlds-progress-v1')??'{}')??{};}catch{}
+  const home={...defaultLook('lobby'),...progress.looks?.lobby};
+  const wardrobe=world==='lobby'?home:{...defaultLook(world),...progress.looks?.[world]};
+  for (const key of ['face','eyes','eyebrows','hair','skin','hairColor','eyeColor','shoeColor'])
+    wardrobe[key]=home[key];
+  wardrobe.appearanceMode='costume';wardrobe.character=null;
+  return {wardrobe,house:world==='wizard'?progress.hogwartsHouse:null};
+}
+function createStudioPlayer(stage,world) {
+  const {wardrobe,house}=playerLook(world);
+  const model=makeModel(stage,`player-${world}`,'human',
+    [wardrobe.outfitColor,wardrobe.skin,wardrobe.hairColor], STYLES.lobby.height,
+    {style:wardrobe,playerAvatar:true,cuteAvatar:true,hogwartsHouse:house,
+      cloak:world==='wizard',hat:world==='mario'?'cap':null});
+  model.root.name='Preview: my player avatar';
+  return {id:'__player__',name:'내 플레이어 캐릭터',model:model.root,pose:model.pose,
+    stride:0,phase:0,height:STYLES.lobby.height,mood:'calm'};
 }
 function loadHero() {
   if (!renderer || !character.value) return;
@@ -50,8 +78,9 @@ function loadHero() {
   if(!cached) {
     const group=new THREE.Group();
     const stage=createStage(group,[]);
-    const row=CAST[film.value].find(row=>row[0]===character.value);
-    const created=makeCastActor(stage,row,undefined,0);
+    const created=character.value==='__player__'
+      ? createStudioPlayer(stage,film.value)
+      : makeCastActor(stage,CAST[film.value].find(row=>row[0]===character.value),undefined,0);
     created.model.position.set(0,0,0);
     group.add(created.model);
     cached={group,actor:created};
@@ -61,7 +90,7 @@ function loadHero() {
   scene.add(hero);
   $('model-name').textContent=`${WORLDS[film.value].name} / ${actor.name}`;
   centerY=actor.height*.52;
-  spin=.35; zoom=1;
+  spin=0; zoom=1;
   applyColors();
   signatureVisible(hero,variant());
 }
@@ -129,7 +158,7 @@ function frame(ms){
   let distance=Math.max(2.8,centerY*2.9)*zoom;
   if(faceZoom.checked&&hero){
     scene.updateMatrixWorld(true);
-    const face=hero.getObjectByName('Detailed face (head)');
+    const face=hero.getObjectByName('Unified smooth face') || hero.getObjectByName('Detailed face (head)');
     if(face){
       focusY=face.getWorldPosition(new THREE.Vector3()).y+.025;
       distance=Math.max(1.05,actor.height*.68)*zoom;
@@ -145,7 +174,10 @@ $('light').addEventListener('change',applyColors);
 document.querySelectorAll('input[name="variant"]').forEach(control=>{
   control.addEventListener('change',()=>{if(hero)signatureVisible(hero,variant());});
 });
-$('reset-view').addEventListener('click',()=>{spin=.35;zoom=1;});
+$('reset-view').addEventListener('click',()=>{spin=0;zoom=1;faceZoom.checked=false;});
+$('front-view').addEventListener('click',()=>{spin=0;zoom=.91;faceZoom.checked=false;});
+$('side-view').addEventListener('click',()=>{spin=Math.PI/2;zoom=.91;faceZoom.checked=false;});
+$('full-view').addEventListener('click',()=>{spin=0;zoom=1.17;faceZoom.checked=false;});
 faceZoom.addEventListener('change',()=>{zoom=1;});
 canvas.addEventListener('pointerdown',e=>{dragging=true;oldX=e.clientX;canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(dragging){spin+=(e.clientX-oldX)*.008;oldX=e.clientX;}});

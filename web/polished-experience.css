@@ -1,0 +1,140 @@
+/* Movie Worlds / visual hierarchy pass.
+   Keeps the 3D scene visible and the same calm surfaces across all worlds. */
+:root {
+  --mw-surface: #242830ed;
+  --mw-surface-solid: #252931;
+  --mw-surface-raised: #323841;
+  --mw-outline: #bda77e66;
+  --mw-text: #f4f0e8;
+  --mw-secondary: #c7c4c2;
+  --mw-accent: #e6c58c;
+}
+
+/* Gameplay elements should be readable but not dominate the environment. */
+body .world-map-compact {
+  border: 1px solid var(--mw-outline);
+  background: #20242cd9;
+  border-radius: 12px;
+  box-shadow: 0 5px 16px #05080d55;
+  color: var(--mw-text);
+}
+body .world-map-compact .world-map-location {
+  font-size: 11px;
+  font-weight: 620;
+}
+body .world-map-compact canvas {
+  border-radius: 7px;
+}
+body :is(.mission-notice,.story-objective,#guided-story-tracker,.world-location-prompt) {
+  border-color: #bca88063 !important;
+  border-radius: 11px !important;
+  box-shadow: 0 5px 18px #05070a55 !important;
+  background: #202630e9 !important;
+  color: var(--mw-text) !important;
+}
+body .world-location-prompt {
+  max-width: min(370px,calc(100vw - 24px)) !important;
+  padding: 8px 12px !important;
+  line-height: 1.5 !important;
+}
+body .mission-notice { max-width:min(410px,calc(100vw - 24px)); }
+
+/* NPC conversation prioritizes the speaker, the line, and a clear next action. */
+body .world-dialogue {
+  border: 1px solid #bfae926d;
+  border-radius: 15px;
+  background: #20242bed;
+  color: var(--mw-text);
+  box-shadow: 0 15px 45px #07091099;
+  padding: 17px 18px 16px;
+  max-height: min(66dvh, 570px);
+  overflow-y: auto;
+}
+body #world-dialogue-speaker {
+  color: var(--mw-accent);
+  font-size: 13px;
+  font-weight: 720;
+}
+body .world-dialogue p {
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 9px 0 15px;
+}
+body .world-dialogue-buttons { gap: 8px; }
+body .world-dialogue-buttons button {
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid #d8d3c028;
+  border-radius: 9px;
+  background: #ffffff0b;
+  color: var(--mw-text);
+  font-size: 13px;
+  line-height: 1.45;
+  transition: background .15s,border-color .15s;
+}
+body .world-dialogue-buttons button:hover,
+body .world-dialogue-buttons button:focus-visible {
+  background: #dcbf8e20;
+  border-color: #e6c58c;
+  outline: 2px solid #e6c58c;
+  outline-offset: 1px;
+}
+
+/* Map is a navigation surface: quiet body, distinct destinations. */
+body .world-map-backdrop { background: #070b12c9; }
+body .world-map-dialog {
+  border: 1px solid #bda77e70;
+  background: var(--mw-surface-solid);
+  color: var(--mw-text);
+  border-radius: 16px;
+  box-shadow: 0 20px 65px #08090dae;
+}
+body .world-map-header { padding: 12px 16px; }
+body .world-map-close {
+  min-width: 40px;
+  min-height: 40px;
+  background: #3c4149;
+  border: 1px solid #797a7d9c;
+  font-size: 22px;
+}
+body .world-map-close:focus-visible { outline: 2px solid var(--mw-accent); }
+
+/* Modal consistency: the in-game help and movie information should read as
+   supporting material, not an entirely different design system. */
+body .help-sheet {
+  border: 1px solid #bda77e79;
+  border-radius: 16px;
+  background: var(--mw-surface-solid);
+  box-shadow: 0 20px 65px #08090daa;
+}
+body .help-sheet h3 { color: var(--mw-accent); }
+body .help-sheet dt { color: #ebd6b7; }
+body .help-sheet dd { color: var(--mw-text); }
+body #help-close { min-height: 40px; }
+body .cinema-info-card {
+  border: 1px solid #bda77e79 !important;
+  border-radius: 16px !important;
+  background: var(--mw-surface-solid) !important;
+  box-shadow: 0 20px 65px #08090daa !important;
+}
+body .cinema-info-card button {
+  min-height: 42px;
+  border-radius: 9px !important;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  body .world-dialogue {
+    bottom: max(16px,env(safe-area-inset-bottom));
+    width:calc(100vw - 20px);
+    padding: 13px 14px 14px;
+    max-height: min(60dvh, 520px);
+  }
+  body .world-dialogue p { font-size: 13px; margin: 7px 0 10px; }
+  body .world-dialogue-buttons button { min-height: 44px; padding: 9px 10px; }
+  body .world-map-header { padding: 10px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .world-dialogue-buttons button { transition: none; }
+}

@@ -21,41 +21,37 @@ function actorFor(id) {
   throw Error('Unknown film character '+id);
 }
 
-test('12명 대표 얼굴 모델이 기존 Head 관절에 부착되고 움직임을 유지',()=>{
-  assert.equal(FEATURED_FACE_IDS.length,12);
-  for(const id of FEATURED_FACE_IDS){
-    const actor=actorFor(id);
-    const root=actor.model.getObjectByName('Detailed face (head)');
-    assert.ok(root,`${id}: missing face sculpt`);
-    const expressions=root.getObjectByName('Expression mouth');
-    assert.ok(expressions,`${id}: missing expression mouth`);
-    assert.equal(expressions.children.length,5,`${id}: need 5 3D expressions`);
-    let count=0;
-    root.traverse(node=>{
-      if(!node.isMesh)return;
-      count++;
-      assert.ok(node.material.isMeshPhysicalMaterial,`${id}: expected PBR face material`);
-      assert.ok(node.geometry.attributes.position.count>0,`${id}: empty geometry`);
-      const positions=node.geometry.attributes.position.array;
-      assert.ok(Array.from(positions).every(Number.isFinite),`${id}: non-finite geometry`);
-    });
-    assert.ok(count>=13,`${id}: too little facial geometry (${count})`);
-    for(const [time,action,mood] of [
-      [0,'look','calm'],[.25,'talk','happy'],[.50,'greet','sad'],
-      [.75,'walk','angry'],[1,'ice','surprised'],[1.2,'look','nervous']
-    ]){
-      actor.mood=mood;
-      poseCastActor(actor,1/60,time,action,0);
-      assert.equal(expressions.children.filter(node=>node.visible).length,1,`${id} ${mood} not exclusive`);
-      assert.ok(Number.isFinite(actor.model.rotation.y),`${id}: broken movement`);
+test('다섯 세계 사람형 캐릭터는 하나의 매끄러운 얼굴에 눈/코/입/볼/눈썹 통합', () => {
+  const humans = [
+    'harry','hermione','ron','snape','dumbledore','mcgonagall',
+    'chihiro','haku','lin','yubaba',
+    'joy','sadness','anger','fear','disgust',
+    'mario','luigi','peach','toad',
+    'elsa','anna','kristoff',
+  ];
+  for (const id of humans) {
+    const actor = actorFor(id);
+    const face = actor.model.getObjectByName('Unified smooth face');
+    assert.ok(face, `${id}: missing unified face`);
+    assert.equal(face.material.isMeshPhysicalMaterial, true, `${id}: expected lit skin`);
+    assert.ok(face.material.map?.isDataTexture, `${id}: facial features not integrated into skin texture`);
+    assert.ok(face.geometry.attributes.position.count > 1000, `${id}: low-poly face`);
+    assert.equal(face.parent.userData.smoothFace, true, `${id}: not on head joint`);
+    assert.equal(face.parent.getObjectByName('Detailed face (head)'), undefined,
+      `${id}: duplicate facial overlay still attached`);
+    const expressions = new Set();
+    for (const [time, action, mood] of [
+      [0, 'look','calm'], [.35, 'talk','happy'], [.8,'greet','sad'],
+      [1.2,'walk','angry'], [1.7,'ice','surprised'], [2.1,'look','nervous'],
+    ]) {
+      actor.mood = mood;
+      poseCastActor(actor, 1/60, time, action, 0);
+      expressions.add(face.material.map?.uuid);
+      assert.ok(Number.isFinite(actor.model.rotation.y), `${id}: broken movement`);
     }
-    root.visible=false;
-    actor.mood='happy';
-    poseCastActor(actor,1/60,2,'talk',0);
-    assert.equal(root.visible,false,`${id}: studio compare toggle regression`);
-    root.visible=true;
-    poseCastActor(actor,1/60,3,'talk',0);
-    assert.equal(root.visible,true);
+    assert.ok(expressions.size >= 3, `${id}: facial texture did not react to mood`);
+    assert.ok(face.geometry.attributes.position.array.every(Number.isFinite),
+      `${id}: invalid geometry`);
   }
 });
 

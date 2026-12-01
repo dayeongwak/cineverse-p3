@@ -11,7 +11,7 @@ export const FILM_STORIES = Object.freeze({
         lines: [
           ['내레이션', '사람들로 붐비는 킹스크로스. 낡은 트렁크를 든 네 앞에 평범하지 않은 승차권 한 장이 놓여 있다.'],
           ['해그리드', '여기서부터는 네가 직접 걸어가야 해. 새로운 길을 찾는 건 마법을 배우는 첫 단계니까.'],
-          ['내레이션', '승강장 표지판을 따라가 보자. 기차가 출발하기 전에 학교에 도착해야 한다.'],
+          ['내레이션', '역무원은 9와 ¾번을 모른다고 한다. 몰리 위즐리와 가족들이 9번과 10번 사이 벽으로 향하는 걸 따라가 보자.'],
         ],
         choice: { key: 'wizard', options: [
           { id: 'brave', label: '용기를 내서 먼저 출발한다', reply: '손에 든 승차권을 꼭 쥐고 새로운 세계로 걸어간다.' },
@@ -144,60 +144,46 @@ export const FILM_STORIES = Object.freeze({
       },
     ],
   },
+  // Archived cinematic journal data. The active storyline lives in
+  // guided-story-data.js and the real boss / kart controllers.
   mario: {
-    title: '별빛을 되찾는 왕국', color: '#f4c866',
+    title: '버섯 왕국과 쿠파의 위협', color: '#f4c866',
     chapters: [
-      { id: 'square', area: 'mushroom', title: '1장 · 버섯 왕국의 부탁', goal: '피치 성 알현실로 가서 왕국의 상황 듣기',
-        lines: [
-          ['키노피오', '왕국의 별빛이 조금씩 약해지고 있어! 피치 공주님께 도움이 필요해.'],
-          ['내레이션', '알록달록한 버섯 지붕 사이로 황금 코인이 반짝인다. 왕국의 모험이 시작된다.'],
-        ],
+      { id: 'square', area: 'mushroom', title: '1장 · 쿠파의 위협',
+        goal: '피치 성 알현실에 가서 공주의 계획 듣기',
+        lines: [['키노피오','쿠파가 버섯 왕국을 위협하고 있어. 피치 공주를 만나자!'], ['내레이션','마리오와 친구들이 힘을 모을 길을 찾는다.']],
         choice: { key: 'mario', options: [
-          { id: 'jump', label: '점프 실력을 키워 문제를 해결한다', reply: '높은 발판도 포기하지 않고 오르기로 결심했다.' },
-          { id: 'explore', label: '왕국 구석구석의 별 코인을 조사한다', reply: '작은 별빛 하나도 놓치지 않기로 했다.' },
+          { id: 'training', label: '피치의 훈련장을 알아본다', reply: '장비를 확인하고 준비했다.' },
+          { id: 'team', label: '피치 공주에게 먼저 간다', reply: '연합할 친구를 먼저 찾기로 했다.' },
         ] },
       },
-      { id: 'peach', area: 'peachCastle', title: '2장 · 피치 공주의 의뢰', goal: '정글 왕국으로 이동하기',
-        lines: [
-          ['피치', '별 코인이 흩어져 있어요. 마리오와 함께 왕국의 길을 살펴봐 주세요.'],
-          ['마리오', '좋아! 먼저 점프 연습부터 해 보자. 높이 올라가면 새로운 길이 보여.'],
-        ],
+      { id: 'peach', area: 'peachCastle', title: '2장 · 피치의 계획',
+        goal: '정글 왕국 동키콩 경기장으로 가기',
+        lines: [['피치','정글 왕국의 지원을 받으려면 동키콩에게 승리해야 해요.'], ['내레이션','피치 공주는 정글 왕국의 동맹을 구하기 위해 출발한다.']],
       },
-      { id: 'jungle', area: 'jungle', title: '3장 · 정글의 발판 도전', goal: '마리오 점프 코스에서 발판 끝까지 완주하기',
-        lines: [
-          ['마리오', '서두르지 말고 착지할 지점을 먼저 봐. 그다음 힘껏 뛰어!'],
-          ['내레이션', '정글 위로 높이가 다른 발판이 이어진다. 직접 달리고 뛰어서 끝까지 통과해야 한다.'],
-        ],
+      { id: 'training', area: 'peachTraining', title: '3장 · 피치의 훈련장',
+        goal: '정글 왕국에서 동키콩 만나기',
+        lines: [['피치','연습은 끝났어요. 이제 정글 왕국으로 떠나요.'], ['내레이션','장애물과 힘겨운 연습을 마치고 다음 목적지를 확인한다.']],
       },
-      { id: 'jump', area: 'jungle', require: 'jump', title: '4장 · 새로운 길', goal: '레인보우 로드로 이동해 카트 경기에 참가하기',
-        lines: [
-          ['마리오', '완벽한 점프였어! 다음은 하늘 위 무지개 도로야. 카트를 타고 건너가자.'],
-          ['내레이션', '발판 끝에서 멀리 반짝이는 도로가 보인다. 더 빠른 모험이 기다린다.'],
-        ],
+      { id: 'jungle', area: 'jungle', title: '4장 · 동키콩과의 3D 결투',
+        goal: '동키콩에게 승리해 정글 왕국 동맹을 맺기',
+        lines: [['동키콩','나와 직접 승부해 봐!'], ['내레이션','슈퍼 벨과 아이템을 활용해 실제 경기장에서 싸우게 된다.']],
       },
-      { id: 'rainbow', area: 'rainbow', title: '5장 · 무지개 도로의 속도', goal: '키노피오의 레인보우 로드 카트 경기 한 바퀴 완주하기',
-        lines: [
-          ['키노피오', '출발 신호를 잘 보고 코너에서는 속도를 줄여! 이 코스를 통과하면 요새로 갈 길이 열릴 거야.'],
-          ['내레이션', '하늘 아래 길게 펼쳐진 레인보우 로드. 운전 실력을 보여줄 시간이다.'],
-        ],
+      { id: 'ally', area: 'jungle', require: 'kongAlly', title: '5장 · 라이벌에서 동료로',
+        goal: '동키콩과 레인보우 로드로 출발하기',
+        lines: [['마리오','동키콩이 이제 우리 편이야. 함께 쿠파를 막자!'], ['내레이션','처음에는 라이벌이었지만 이제 함께 레인보우 로드를 향한다.']],
       },
-      { id: 'kart', area: 'rainbow', require: 'kart', title: '6장 · 마지막 목적지', goal: '쿠파 요새가 있는 다크 랜드로 이동하기',
-        lines: [
-          ['피치', '정말 잘했어요! 남은 건 어두운 요새에서 별빛의 흔적을 찾는 일이에요.'],
-          ['마리오', '준비됐지? 이제 마지막 장소로 가자!'],
-        ],
+      { id: 'rainbow', area: 'rainbow', title: '6장 · 레인보우 로드의 습격',
+        goal: '카트를 타고 쿠파 군단의 공격을 피하기',
+        lines: [['키노피오','쿠파 군단이 길을 막았어. 떨어지지 말고 전진해!'], ['내레이션','위험한 레인보우 로드의 추격전을 뚫고 나아가자.']],
       },
-      { id: 'fortress', area: 'darklands', title: '7장 · 쿠파 요새의 그림자', goal: '왕국의 별 코인 4개를 모으고 피치 성으로 돌아가기',
-        lines: [
-          ['내레이션', '거대한 성벽 아래로 뜨거운 빛이 흐른다. 흩어진 별 코인을 모으면 왕국의 불빛을 지킬 수 있다.'],
-          ['마리오', '우리가 돌아갈 때까지 왕국의 친구들이 기다리고 있어. 끝까지 해 보자!'],
-        ],
+      { id: 'fortress', area: 'darklands', title: '7장 · 쿠파 성의 그림자',
+        goal: '쿠파의 위협을 확인하고 왕국으로 돌아가기',
+        lines: [['마리오','정글 왕국과 힘을 합치면 버틸 수 있어.'], ['내레이션','쿠파의 위협에 맞설 친구들과 다시 모인다.']],
       },
-      { id: 'stars', area: 'peachCastle', require: 'coins4', title: '마지막 장 · 돌아온 별빛', goal: '이야기 완료 · 카트 기록과 별 코인 보상 확인하기',
-        lines: [
-          ['피치', '왕국에 별빛이 돌아왔어요! 함께 뛰고 달린 시간이 있었기에 가능한 일이었어요.'],
-          ['내레이션', '피치 성 위로 따뜻한 빛이 퍼진다. 모험은 끝났지만 버섯 왕국의 길은 여전히 열려 있다. {choiceEcho}이(가) 다음 여정의 힘이 될 것이다.'],
-        ],
+      { id: 'return', area: 'peachCastle', title: '마지막 장 · 다시 만난 동료들',
+        goal: '이야기 완료 · 영화관이나 다른 장소를 자유롭게 탐험하기',
+        lines: [['피치','마리오, 동키콩, 친구들과 힘을 합쳐 줘서 고마워요.'], ['내레이션','모두가 동맹이 되어 새로운 전투에 대비한다.']],
       },
     ],
   },
@@ -262,9 +248,8 @@ export function storyRequirementMet(require, state) {
     case 'chores': return state.spiritChores === true;
     case 'memories3': return (state.memories?.length ?? 0) >= 3;
     case 'emotionTogether': return state.emotionTogether === true;
-    case 'jump': return (state.marioJumpWins ?? 0) > 0;
+    case 'kongAlly': return state.marioKongAlly === true;
     case 'kart': return (state.heroKartWins ?? 0) > 0;
-    case 'coins4': return (state.marioCoins?.length ?? 0) >= 4;
     case 'ice': return state.frozenTogether === true;
     default: return false;
   }

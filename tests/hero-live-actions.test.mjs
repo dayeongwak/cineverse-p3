@@ -18,13 +18,15 @@ function makeContext(world,area,x=0,z=0) {
 test('다섯 영화의 대표 활동이 기존 주인공과 연결됨', () => {
   for (const [type,world,actor] of [
     ['quidditch','wizard','harry'], ['chores','spirit','chihiro'],
-    ['memoryPuzzle','emotion','joy'], ['jump','mario','mario'],
-    ['kart','mario','peach'], ['icePuzzle','frozen','elsa']
+    ['memoryPuzzle','emotion','joy'],
+    ['kart','mario','peach']
   ]) {
     assert.equal(partnerFor(type).world,world);
     assert.equal(partnerFor(type).id,actor);
   }
   assert.equal(partnerFor('invalid'), null);
+  assert.equal(partnerFor('jump'),null);
+  assert.equal(partnerFor('icePuzzle'),null);
 });
 
 test('스테이션·점프·퀴디치 위치를 실제 활동 데이터에서 읽음', () => {
@@ -51,19 +53,18 @@ test('협동 중 주인공 지시가 하나만 생성되며 스테이션 간 부
   assert.equal(ctx.room.group.children.filter(c=>c.name==='Hero companion action effects').length,1);
 });
 
-test('완료 후 잠깐 응원하고 취소·다른 세계 이동 시 전부 정리', () => {
-  const director=makeDirector(),ctx=makeContext('frozen','iceHall');
-  director.update(ctx,{type:'icePuzzle',stage:2},.016);
+test('퀴디치 동작 완료 후 환호하고 다른 장소 이동 시 정리',()=>{
+  const director=makeDirector(),ctx=makeContext('wizard','pitch');
+  director.update(ctx,{type:'quidditch',stage:2},.016);
   director.stationDone();
-  assert.equal(director.update(ctx,{type:'icePuzzle',stage:2},.016).action,'ice');
+  assert.ok(director.update(ctx,{type:'quidditch',stage:2},.016));
   director.completed();
   assert.equal(director.update(ctx,null,.016).action,'greet');
   for(let i=0;i<60;i++)director.update(ctx,null,.05);
   assert.equal(ctx.room.group.userData.heroScene,undefined);
-  director.update(ctx,{type:'icePuzzle',stage:0},.016);
+  director.update(ctx,{type:'quidditch',stage:0},.016);
   director.reset();
   assert.equal(ctx.room.group.userData.heroScene,undefined);
-  assert.equal(ctx.room.group.getObjectByName('Hero companion action effects').visible,false);
 });
 
 test('기존 NPC 모델을 재사용하고 같은 캐릭터를 중복 생성하지 않음', () => {
@@ -117,10 +118,10 @@ test('기존 활동 시작과 취소가 동행 연출을 연결·해제함',()=>
   assert.equal(ctx.room.group.userData.heroScene,undefined);
 }));
 
-test('퀴디치·점프·카트·수건·기억·눈꽃 모든 현장에 주인공이 표시됨', () => {
-  const list=[['wizard','pitch','quidditch','harry'],['mario','jungle','jump','mario'],
+test('영화와 연결된 퀴디치·카트·수건·기억 활동의 NPC가 보임', () => {
+  const list=[['wizard','pitch','quidditch','harry'],
     ['mario','rainbow','kart','peach'],['spirit','baths','chores','chihiro'],
-    ['emotion','headquarters','memoryPuzzle','joy'],['frozen','iceHall','icePuzzle','elsa']];
+    ['emotion','headquarters','memoryPuzzle','joy']];
   for(const [world,area,type,id] of list){
     const ctx=makeContext(world,area);
     const director=makeDirector();

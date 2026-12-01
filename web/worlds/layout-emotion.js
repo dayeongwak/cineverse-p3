@@ -4,6 +4,7 @@ import { area, end as gate, link, layout, stop } from './layout-model.js';
 import { bridge, cabinet, chandelier, facade, panel, paving, pole,
   propMarker, round, table } from './architecture.js';
 import { createRileyView } from './riley-view.js';
+import { buildInsideOutHeadquartersMemorySystem, buildInsideOutLongTermArchive, getMemoryOrbStore, openMemoryPanel } from './inside-out-memory-system.js';
 
 const memories=['#e7bb5d','#73accf','#cf716e','#aec983','#b58cce'];
 const mauve='#aa89ac';
@@ -42,6 +43,7 @@ function headquarters(ctx) {
     label:()=>window.title+' · E 라일리의 시야 전환',run:window.next});
   propMarker(ctx,'라일리의 시야',0,-10.69);
   propMarker(ctx,'통제 콘솔',0,-2.7);
+  buildInsideOutHeadquartersMemorySystem(ctx);
 }
 
 function walkway(ctx) {
@@ -61,6 +63,8 @@ function walkway(ctx) {
 
 function islands(ctx) {
   const {s,area}=ctx;
+  const memoryStore=getMemoryOrbStore();
+  const islandKeys=['family','friendship','honesty','play','hockey'];
   const pods=[
     ['가족 섬',-11,-8,'#93adbf'],['우정 섬',11,-8,'#b58fbb'],
     ['정직 섬',-12,1,'#a6b98f'],['엉뚱 섬',11,1,'#c19aaf'],['하키 섬',0,-8.3,'#95b7d2'],
@@ -82,6 +86,37 @@ function islands(ctx) {
     }
     s.label(name,x,4.21,z,2.74,'#fff2e6');
     propMarker(ctx,name,x,z,color);
+    // Core memories give the personality islands a persistent visible effect.
+    const light = s.mesh(new THREE.IcosahedronGeometry(.38,1),
+      new THREE.MeshPhysicalMaterial({color,emissive:color,emissiveIntensity:1.12,
+        metalness:.04,roughness:.24,clearcoat:.95}),x,3.53,z,.6,.6,.6);
+    light.name=`${name} · 핵심 기억 빛`; light.castShadow=false;
+    const halo=s.mesh(new THREE.TorusGeometry(1.18,.09,8,40),
+      new THREE.MeshBasicMaterial({color,transparent:true,opacity:.7,depthWrite:false}),
+      x,.59,z,1,1,1);
+    halo.rotation.x=-Math.PI/2;
+    halo.name=`${name} · 기억 공명 고리`; halo.castShadow=false;
+    s.effects.push(time=>{
+      const level=memoryStore.islands()[islandKeys[index]];
+      light.visible=level>0;
+      halo.visible=level>0;
+      light.rotation.y=time*.56;
+      light.position.y=3.49+.13*Math.sin(time*1.35+index);
+      light.scale.setScalar(.48+.4*level+.07*Math.sin(time*2.2));
+      halo.scale.setScalar(.82+.22*level+.045*Math.sin(time*1.55));
+    });
+    ctx.interactables.push({x,z: z+2.7,radius:2.6,
+      label:()=>`E · ${name} · ${Math.round(memoryStore.islands()[islandKeys[index]]*100)}% 기억 공명 확인`,
+      run:()=>{
+        const note=memoryStore.islands()[islandKeys[index]]>0
+          ? `${name}에 핵심 기억이 연결되어 빛나고 있어.`
+          : `${name}은 아직 잠들어 있어. 장기 기억 저장소에서 기억을 정리해 봐.`;
+        // No new dependency on the main quest system; the label and scene light
+        // remain meaningful even when a global notification is unavailable.
+        ctx.s.group.userData.lastIslandMessage=note;
+        openMemoryPanel({archive:true,notice:note});
+      },
+    });
   }
   const paths=[
     [0,6.64,33,3.22], [0,9.67,3.60,7.66],
@@ -126,6 +161,7 @@ function library(ctx) {
   paving(ctx,0,0,4.13,area.depth,'#baa8c9');
   s.label('장기 기억 보관실',0,3.75,-10.55,4.48,'#ecd9ed');
   propMarker(ctx,'기억 정리 통로',0,-4.3);
+  buildInsideOutLongTermArchive(ctx);
 }
 
 function abstractRoom(ctx) {

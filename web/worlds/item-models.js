@@ -1,11 +1,10 @@
-
 import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { mushroomCrown } from './mario-props.js';
 
 export const ITEMS = [
-  { id: 'popcorn', world: 'lobby', area: 'cinema', name: '팝콘', verb: '먹기', pose: 'eat', x: 12.83, y: 1.19, z: 7.76, time: 1.32 },
-  { id: 'juice', world: 'lobby', area: 'cinema', name: '과일 음료', verb: '마시기', pose: 'drink', x: 16.20, y: 1.19, z: 7.76, time: 1.44 },
+  { id: 'popcorn', portable: true, icon: '🍿', world: 'lobby', area: 'cinema', name: '팝콘', verb: '먹기', pose: 'eat', x: 12.83, y: 1.19, z: 7.76, time: 1.32 },
+  { id: 'juice', portable: true, icon: '🧃', world: 'lobby', area: 'cinema', name: '과일 음료', verb: '마시기', pose: 'drink', x: 16.20, y: 1.19, z: 7.76, time: 1.44 },
   { id: 'library-book', world: 'wizard', area: 'library', name: '마법책', verb: '펼쳐 보기', pose: 'book', x: -3.35, y: 1.06, z: 7.7, time: 2.2 },
   { id: 'practice-wand', world: 'wizard', area: 'charms', name: '연습용 지팡이', verb: '휘두르기', pose: 'wand', x: 0, y: .99, z: -7.25, time: 1.24 },
   { id: 'bath-bucket', world: 'spirit', area: 'baths', name: '약탕 물통', verb: '물 붓기', pose: 'pour', x: 3.02, y: .04, z: -3.49, time: 1.45 },
@@ -45,11 +44,30 @@ export function itemModel(spec) {
       break;
     }
     case 'juice': {
-      s.mesh(new THREE.CylinderGeometry(.13, .091, .25, 18),
-        new THREE.MeshPhysicalMaterial({ color: '#f8b773', roughness: .27, clearcoat: .8 }), 0, .125, 0, 1, 1, 1);
-      column('#ffedcc', 0, .252, 0, .137, .033);
-      column('#69abcd', .047, .321, .024, .012, .164).rotation.z = -.18;
-      box('#ffe2b2', 0, .124, .118, .12, .12, .032);
+      // Clear plastic cup, colored fruit drink, straw and small citrus slice.
+      const cupMat = new THREE.MeshPhysicalMaterial({
+        color: '#e9f7ff', transparent: true, opacity: .53,
+        depthWrite: false, roughness: .12, clearcoat: 1,
+      });
+      s.mesh(new THREE.CylinderGeometry(.145, .108, .29, 20, 1, true),
+        cupMat, 0, .155, 0, 1, 1, 1);
+      s.mesh(new THREE.CylinderGeometry(.125, .101, .238, 20),
+        new THREE.MeshPhysicalMaterial({
+          color: '#f48768', transparent: true, opacity: .89,
+          roughness: .23, clearcoat: .8,
+        }), 0, .137, 0, 1, 1, 1);
+      column('#f5f9ec', 0, .293, 0, .145, .020);
+      const straw = column('#7ac7b7', .066, .371, -.004, .012, .25);
+      straw.rotation.z = -.18;
+      const orange = s.mesh(new THREE.TorusGeometry(.066, .013, 6, 20),
+        s.paint('#ffdd7e'), -.080, .312, .055, 1, 1, 1);
+      orange.rotation.x = .57;
+      for (let i = 0; i < 4; i++) {
+        const seed = ball('#ffeaba', -.02 + (i % 2) * .035,
+          .079 + Math.floor(i / 2) * .045, .109,
+          .016, .012, .009);
+        seed.castShadow = false;
+      }
       break;
     }
     case 'library-book': {

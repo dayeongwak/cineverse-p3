@@ -54,7 +54,10 @@ test('추가 의상은 원래 캐릭터 뼈대에 붙으며 움직임을 유지'
   const figure = new THREE.Group(), torso = new THREE.Group(), head = new THREE.Group();
   figure.add(torso); torso.add(head);
   const initial = addHeroCharacterArt('elsa',{figure,torso,head});
-  assert.ok(initial > 10);
+  // Restrained film-style costume should still add real details, but not ten
+  // overlapping jewelry and cape layers that distorted the silhouette.
+  assert.ok(initial >= 2);
+  assert.ok(torso.children.some(n=>n.isMesh || n.children.some(c=>c.isMesh)));
   const pos = new THREE.Vector3();
   torso.rotation.z = .18;
   head.getWorldPosition(pos);
@@ -71,17 +74,17 @@ test('NPC 표정은 성격과 플레이어의 대화·작업 행동을 반영', 
 });
 
 
-test('사람 형태 NPC도 단순 고정 입이 아닌 실제 표정 변화 적용', () => {
- const row = CAST.wizard.find(v => v[0] === 'harry');
- const actor = makeCastActor(createStage(new THREE.Group(),[]), row);
- let lips;
- actor.model.traverse(mesh => {
-   if(mesh.isMesh && mesh.material?.color?.getHexString() === '965b65' && mesh.scale.y < .03) lips = mesh;
- });
- assert.ok(lips,'Harry mouth mesh');
- for(let i=0;i<12;i++) poseCastActor(actor,1/60,i*.13,'greet',0);
- const happy = lips.scale.y;
- for(let i=0;i<12;i++) poseCastActor(actor,1/60,2+i*.13,'talk',0);
- const talking = lips.scale.y;
- assert.ok(Math.abs(happy-talking)>.003,`${happy} vs ${talking}`);
+test('사람형 NPC의 입도 얼굴 곡면 속 텍스처로 표현하며 표정 갱신', () => {
+  const row = CAST.wizard.find(v => v[0] === 'harry');
+  const actor = makeCastActor(createStage(new THREE.Group(), []), row);
+  const face = actor.model.getObjectByName('Unified smooth face');
+  assert.ok(face && face.material.map?.isDataTexture);
+  const closed = face.material.map;
+  for (let i = 0; i < 12; i++) poseCastActor(actor,1/60,i*.13,'greet',0);
+  const happy = face.material.map;
+  for (let i = 0; i < 12; i++) poseCastActor(actor,1/60,2+i*.13,'talk',0);
+  const talking = face.material.map;
+  assert.notEqual(closed, happy);
+  assert.notEqual(talking, closed);
+  assert.equal(face.parent.userData.smoothFace, true);
 });

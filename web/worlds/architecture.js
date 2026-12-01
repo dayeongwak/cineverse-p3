@@ -10,6 +10,8 @@ import { decorateFilmSetpieces } from './film-setpieces.js';
 import { animatedWater } from './world-effects.js';
 import { createTrainBoards, collectTrainRoutes } from './train-boarding.js';
 import { placePipe } from './warp-pipe.js';
+import { addEdgeContinuity } from './edge-continuity.js';
+import { isAbstractPeachCastleGate } from './peach-castle-entry.js';
 
 const palette = (sky, ground, wall, trim, wood, lamp, fog, brightness, sheet) =>
   ({ sky, ground, wall, trim, wood, lamp, fog, brightness, sheet });
@@ -18,28 +20,28 @@ export const THEMES = {
   london: palette('#a7b0b8','#716762','#84736c','#ae9581','#65524b','#ffd8ab',.023,1.42,'brick'),
   alley: palette('#9c9baf','#726863','#88776e','#b19476','#634a43','#efc998',.023,1.32,'brick'),
   train: palette('#9da5ad','#8e8176','#675c62','#b09276','#553e42','#ffd8a5',.022,1.52,'brick'),
-  school: palette('#3e4357','#776e61','#827568','#a99578','#59463b','#ffd6a1',.024,1.22,'stone'),
+  school: palette('#515968','#81786e','#887968','#b8a182','#665143','#ffdda8',.019,1.25,'stone'),
   library: palette('#514257','#826b5e','#796256','#af9271','#5c3d33','#ffcf96',.025,1.16,'wood'),
   dungeon: palette('#444552','#645d58','#66636a','#8f806c','#51434d','#eecea6',.028,1.12,'stone'),
   forest: palette('#435258','#556953','#52634f','#78846c','#6a5542','#f1c875',.025,1.1,'stone'),
   lake: palette('#2d4156','#61706c','#6b7480','#ac9782','#60544e','#f3ce91',.021,1.13,'stone'),
-  spiritRoad: palette('#8e8275','#837659','#96755f','#c49b75','#87594b','#ffd49c',.025,1.28,'stone'),
-  spiritNight: palette('#403c54','#746052','#894c3e','#bd875f','#604551','#ffbc82',.024,1.10,'wood'),
-  spiritInside: palette('#665564','#9a755e','#935d48','#d4b58b','#643f37','#ffca87',.025,1.21,'wood'),
-  spiritBoiler: palette('#4a3d45','#755449','#6e4d46','#b68662','#594448','#ff9b54',.035,.96,'brick'),
+  spiritRoad: palette('#8e8275','#837659','#96755f','#c49b75','#87594b','#ffd49c',.023,1.31,'stone'),
+  spiritNight: palette('#403c54','#746052','#894c3e','#bd875f','#604551','#ffbc82',.021,1.16,'wood'),
+  spiritInside: palette('#665564','#9a755e','#935d48','#d4b58b','#643f37','#ffca87',.022,1.26,'wood'),
+  spiritBoiler: palette('#4a3d45','#755449','#6e4d46','#b68662','#594448','#ff9b54',.030,1.05,'brick'),
   spiritMarsh: palette('#938598','#8a8c7c','#8d786a','#cab291','#605963','#ffceaa',.026,1.21,'wood'),
   inside: palette('#a28cbe','#c8bcdd','#9986b6','#e2d1e9','#a584b0','#fdedce',.016,1.42,'smooth'),
   mind: palette('#947eb3','#b3a3d0','#8e7ca5','#e3c4e8','#9673a9','#fce0a5',.017,1.43,'smooth'),
   darkMind: palette('#655e7a','#8c7d9f','#655f80','#ada0c2','#766285','#d6a4d2',.027,1.08,'smooth'),
-  marioMeadow: palette('#7ed6f5','#76b961','#f0d4aa','#ffe9b7','#b78359','#ffeabd',.009,1.65,'smooth'),
-  marioCastle: palette('#7ba8db','#ecc6b1','#dfaabb','#ffe5b0','#bc7a69','#fff0b5',.016,1.52,'stone'),
+  marioMeadow: palette('#91d5fd','#81c76b','#f7dbe4','#ffe5ca','#bd866c','#fff2ca',.005,1.50,'smooth'),
+  marioCastle: palette('#edd7ec','#f8e4d7','#efb6c6','#fff2e0','#c28a78','#ffe0ac',.010,1.41,'stone'),
   marioJungle: palette('#80d5cb','#958456','#879b66','#f5cf79','#8d5c36','#ffe999',.012,1.58,'wood'),
   marioSpace: palette('#29265d','#514682','#685483','#d5c0fb','#7a61b0','#ffeab1',.005,1.36,'smooth'),
   marioVolcano: palette('#70354b','#4d3448','#564152','#d2876d','#594151','#ffc36e',.015,1.47,'stone'),
-  arendelle: palette('#96b9c6','#adc0bf','#a79785','#d5bc97','#796655','#ffe5b5',.017,1.55,'wood'),
-  royals: palette('#a6bbc4','#a78e7b','#b6a38e','#dbc9aa','#715558','#ffd897',.019,1.46,'stone'),
-  snow: palette('#96b7cc','#c3dae3','#9ebbd0','#e2eff1','#8a9eaa','#f4f6ed',.023,1.55,'stone'),
-  ice: palette('#80abc7','#a2c8dc','#80b1d1','#d5effa','#75a8cb','#e2faff',.020,1.56,'smooth'),
+  arendelle: palette('#a5d2e7','#b5c8bb','#b9a393','#e1c8a3','#82695a','#ffe6bd',.013,1.48,'wood'),
+  royals: palette('#b5ced9','#ab9682','#bbae9e','#e3d0b2','#786165','#ffe0a8',.014,1.42,'stone'),
+  snow: palette('#bad9eb','#e4f0f5','#a8c9de','#f1fcff','#94b4c5','#f4fbff',.018,1.49,'stone'),
+  ice: palette('#9cd3f3','#bedef0','#8dc9ee','#e7faff','#8dc7e4','#effdff',.011,1.48,'smooth'),
   oaken: palette('#a0b6bf','#9b785c','#916a54','#d2ac83','#694e41','#ffcc91',.022,1.37,'wood'),
 };
 
@@ -110,6 +112,14 @@ export function archFrame(ctx,parent,w,h,color,depth=.18) {
 }
 
 export function gateFrame(ctx, gate) {
+  // The Peach Castle's visible entrance is built inside the mushroom plaza.
+  // The northern map-edge gate is a logical transition for E/the world map,
+  // NOT a second door behind the castle; it must never draw a ghost arch.
+  if (isAbstractPeachCastleGate('mario', ctx.area.id, gate)) return null;
+  // These two are the SAME solid-looking magical pillar, not hinged arches.
+  // Their real E/walk-through transition remains the existing gate trigger.
+  if ((ctx.area.id === 'kingsCross' && gate.target === 'platform') ||
+      (ctx.area.id === 'platform' && gate.target === 'kingsCross')) return null;
   const wallStyle = ctx.area.indoor || ['brick','ice','gate','lift','rail','boat','trap'].includes(gate.style);
   const { s, theme } = ctx;
   if(gate.style==='pipe'){
@@ -118,6 +128,16 @@ export function gateFrame(ctx, gate) {
     label.rotation.y=Math.atan2(-gate.dx,-gate.dz);
     return pipe;
   }
+  // A clear luminous threshold helps players locate valid doors without
+  // expensive point lights or per-frame animations. It has no collider.
+  const stripeColor = gate.effect === 'train' ? '#aedcf7' :
+    gate.mode === 'ride' ? '#ffdd9b' : '#a5e8ce';
+  const stripe = s.box(stripeColor,
+    gate.x-gate.dx*.48, gate.floorY+.052, gate.z-gate.dz*.48,
+    gate.dz ? Math.max(.28,gate.width-.42) : .23, .044,
+    gate.dx ? Math.max(.28,gate.width-.42) : .23);
+  stripe.material = s.paint(stripeColor, true);
+  stripe.castShadow = stripe.receiveShadow = false;
   const center = new THREE.Group();
   center.position.set(gate.x - gate.dx*.05,gate.floorY,gate.z - gate.dz*.05);
   center.rotation.y = Math.atan2(-gate.dx,-gate.dz);
@@ -168,7 +188,13 @@ export function roomBoundary(ctx) {
       const span=isZ?area.width:area.depth;
       const gates=area.gates.filter(g=>g.side===side && g.floor===level
         && !(g.effect==='train'&&area.trainDoors));
-      const openings=gates.map(g=>[g.offset-g.width/2,g.offset+g.width/2]).sort((a,b)=>a[0]-b[0]);
+      // Station railway portal apertures are real holes in the wall AND its
+      // collision boundary, not an overlapping decorative tunnel mesh.
+      const railSlots = area.railOpenings?.[side] ?? [];
+      const openings = [
+        ...gates.map(g => [g.offset - g.width / 2, g.offset + g.width / 2]),
+        ...railSlots.map(slot => [slot.offset - slot.width / 2, slot.offset + slot.width / 2]),
+      ].sort((a, b) => a[0] - b[0]);
       const segments=[];
       let low=-span/2-.29;
       for(const [from,to] of openings) {
@@ -176,6 +202,17 @@ export function roomBoundary(ctx) {
         low=Math.max(low,to);
       }
       segments.push([low,span/2+.29]);
+      if ((area.id === 'kingsCross' || area.id === 'platform') && railSlots.length) {
+        for (const slot of railSlots) {
+          const xEdge = isZ ? slot.offset : dir * limit;
+          const zEdge = isZ ? dir * limit : slot.offset;
+          const lintel = s.box('#ac9078', xEdge, 6.55, zEdge,
+            isZ ? slot.width + .30 : .62, .36,
+            isZ ? .62 : slot.width + .30);
+          lintel.name = 'Train tunnel open arch lintel';
+          lintel.castShadow = false;
+        }
+      }
       for(const [from,to] of segments) {
         const length=to-from;
         if(length<=0)continue;
@@ -380,19 +417,28 @@ export function propMarker(ctx,label,x,z,color=ctx.theme.lamp) {
 
 export function createLocation(group, spec, world) {
   const colliders=[];
-  const s=createStage(group,colliders);
+  const s=createStage(group,colliders,THEMES[spec.theme]);
   const theme=THEMES[spec.theme];
   const ctx={ area:spec, theme, s, features:[], interactables:[], stairs:null, screen:null, trainBodies:[] };
-  const [width,depth,x=0,z=0]=spec.platform??[spec.width+.3,spec.depth+.3];
+  // Floor used to overhang each room by 0.15 m on every edge. Once actual
+  // neighbouring 3D rooms are shown together this causes coplanar overlap and
+  // flickering (Z-fighting) at their shared doorway. Exact footprints meet
+  // edge-to-edge; the separate scenic approach fills distant unloaded views.
+  const [width,depth,x=0,z=0]=spec.platform??[spec.width,spec.depth];
   const floor=s.box(theme.ground,x,(spec.groundY??0)-.123,z,width,.245,depth);
   floor.castShadow=false;
   floor.material=finishMaterial(theme.ground,[width,depth],floorFinish(spec.theme));
   const lighting=createFilmLighting(group,spec,theme);
+  group.userData.filmLighting=lighting;
   roomBoundary(ctx);
   spec.build(ctx);
+  // Every outdoor doorway retains a short scenic continuation even before its
+  // neighbouring room has been streamed. The actual neighbour replaces this
+  // decorative fallback near the gate (room-vista.js).
+  if (!spec.indoor) addEdgeContinuity(ctx,world);
   const trainBoards=createTrainBoards(ctx,world);
   decorateFilm(ctx,world);
-  decorateCinematicDetails(ctx,world);
+  // Removed optional art-detail stack to stabilize FPS and visual clarity.
   decorateHeroLandmarks(ctx,world);
   decorateFilmSetpieces(ctx,world);
   const trainRoutes=collectTrainRoutes(trainBoards,ctx.trainBodies);

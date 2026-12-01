@@ -8,7 +8,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const milestoneLabel = /(?:\bSTAGE\s*\d+\b|\b\d+\s*단계)/i;
 
 test('게임 안내와 개발 문서에 번호형 업데이트 이름이 나타나지 않음', () => {
-  for (const file of ['README.md', 'ASSETS.md', 'DEVELOPMENT-NOTES.md', 'index.html', 'character-studio.html']) {
+  // Development history is intentionally excluded from the submission ZIP.
+  for (const file of ['README.md', 'ASSETS.md', 'index.html', 'character-studio.html']) {
     const contents = readFileSync(join(root, file), 'utf8');
     assert.doesNotMatch(contents, milestoneLabel, file);
   }

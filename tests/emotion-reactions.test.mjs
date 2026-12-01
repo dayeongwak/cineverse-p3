@@ -5,6 +5,7 @@ import { createStage } from '../web/worlds/stage.js';
 import { createRileyView, rileyLookDirection, RILEY_EMOTIONS } from '../web/worlds/riley-view.js';
 import { EMOTION_OPERATORS, emotionControlState } from '../web/worlds/npc-routines.js';
 import { installFilmMissions } from '../web/worlds/film-missions.js';
+import { getMemoryOrbStore } from '../web/worlds/inside-out-memory-system.js';
 
 test('Riley gaze differs according to each emotion', () => {
   assert.equal(Object.keys(RILEY_EMOTIONS).length,7);
@@ -29,30 +30,16 @@ test('control animation returns to NPC original position', () => {
   assert.equal(after.action,'walk');
 });
 
-test('emotion memory activation signals view and actor independently of save state', () => {
-  const group=new THREE.Group();
-  const s=createStage(group,[]);
-  const calls=[];
+test('비활성 영화의 임의 수집 과제는 자동으로 설치하지 않음', () => {
+  const group=new THREE.Group(),s=createStage(group,[]);
   const state={memories:[],emotion:null};
   const room={s,group,area:{id:'headquarters'},interactables:[],features:[],screen:{
-    setEmotion:id=>calls.push(['restore',id]),
-    react:id=>calls.push(['react',id]),
+    setEmotion(){throw Error('retired mission should not activate');},
+    react(){throw Error('retired mission should not activate');},
   }};
-  const messages=[];
-  const context={progress:{state},message:text=>messages.push(text),commit:text=>messages.push(text)};
-  installFilmMissions(room,'emotion',context);
-  assert.deepEqual(calls,[['restore',null]]);
-  const joy=room.interactables.find(item=>item.kind==='memory' && item.x< -7);
-  assert.ok(joy);
-  joy.run();
-  assert.equal(state.emotion,'joy');
-  assert.deepEqual(state.memories,['joy']);
-  assert.deepEqual(calls.at(-1),['react','joy']);
-  assert.equal(group.userData.emotionCue.emotion,'joy');
-  const firstSerial=group.userData.emotionCue.serial;
-  joy.run();
-  assert.equal(state.memories.length,1);
-  assert.equal(group.userData.emotionCue.serial,firstSerial+1);
+  installFilmMissions(room,'emotion',{progress:{state}});
+  assert.equal(room.interactables.length,0);
+  assert.equal(group.userData.emotionCue,undefined);
   assert.equal(EMOTION_OPERATORS.anxiety,'fear');
 });
 
@@ -69,4 +56,7 @@ test('Riley display has independent render target and non-colliding console effe
   assert.equal(window.title,'샌프란시스코 학교');
   window.react('anger');
   assert.equal(window.emotion,'anger');
+  window.controlEmotion('disgust');
+  assert.equal(group.userData.emotionCue.emotion,'disgust');
+  assert.equal(window.emotion,'disgust');
 });

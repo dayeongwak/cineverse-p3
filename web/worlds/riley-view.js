@@ -113,11 +113,54 @@ function hockey(s) {
   };
 }
 
+function park(s) {
+  floor(s,'#9bbaa1',0,0,22,22);
+  s.box('#dce9d7',0,2.6,-9.3,22,5.2,.2);
+  for(const [x,z] of [[-7,-5],[-3,-7],[7,-5],[8,3],[-8,4]]) {
+    s.column('#795d45',x,1.16,z,.23,2.32);
+    for(let i=0;i<4;i++) s.ball(i%2?'#80ad79':'#a0c78e',x+(i-1.5)*.55,3.0+(i%2)*.28,z,.9,.82,.83);
+  }
+  for(const [x,z] of [[-5,3],[4,1],[0,-4]]) {
+    s.box('#bb9479',x,.75,z,1.95,.16,.84);
+    for(const side of [-1,1]) s.box('#a58268',x+side*.72,.36,z,.11,.7,.18);
+  }
+  const friendA=character(s,-2.4,-1.5,.88,'#9ba8d8','#e8b69d','#614c40',.12);
+  const friendB=character(s,.7,-1.3,.88,'#c98fa2','#dfbb9d','#745442',-.25);
+  const ball=s.ball('#f4df91',0,.56,1.9,.25,.25,.25);
+  return time => {
+    friendA.rotation.y=.18*Math.sin(time*.9);
+    friendB.rotation.y=.2*Math.sin(time*1.1+.7);
+    ball.position.x=1.25*Math.sin(time*1.22);
+    ball.position.y=.40+Math.abs(Math.sin(time*2.0))*.6;
+  };
+}
+
+function movingDay(s) {
+  floor(s,'#b8aaa2',0,0,22,20);
+  s.box('#ded2c4',0,2.55,-8.3,21,5.1,.3);
+  s.box('#ddcebe',-9.7,2.5,0,.2,5.0,18);
+  s.box('#d8cbbd',9.7,2.5,0,.2,5.0,18);
+  s.box('#81a8bb',2.6,3.0,-8.05,4.9,2.7,.09);
+  for(const [x,z,w,h] of [[-5,-4,2.1,1.55],[3,1,1.8,1.7],[-1,3,1.6,1.2],[5,-4,1.6,1.4]]) {
+    s.box('#b9946c',x,h/2,z,w,h,1.6);
+    s.box('#9a785f',x,h+.02,z,w,.09,1.6);
+    s.box('#cba97b',x,h*.56,z+.82,w*.83,.17,.04);
+  }
+  const photo=s.box('#ad8b68',-1.0,1.62,-8.0,1.56,1.20,.12);
+  photo.material=s.paint('#a77e6a',false,'wood');
+  s.box('#d6b89e',-1,1.62,-7.93,1.36,.95,.03);
+  const riley=character(s,1.9,-2.7,.86,'#87add4','#e7bea6','#684d40',.2);
+  return time => { riley.rotation.y=.16*Math.sin(time*.9); };
+}
+
 const SHOTS=[
   { title:'가족과 저녁 식사', eye:[0,1.33,1.25], look:[0,1.41,-1.73], build:kitchen, color:'#b9a490' },
   { title:'샌프란시스코 학교', eye:[.5,1.28,4.88], look:[.16,1.96,-6.85], build:classroom, color:'#b3aa9a' },
   { title:'하키 링크 위', eye:[.42,1.59,2.46], look:[.0,1.66,-7.38], build:hockey, color:'#b1c7d8' },
+  { title:'새 친구들과 공원', eye:[.4,1.45,6.0], look:[-1,1.35,-1.2], build:park, color:'#a6c2a7' },
+  { title:'새집에 이사 온 날', eye:[1.0,1.45,6.6], look:[-1,1.48,-5.2], build:movingDay, color:'#c4b8ac' },
 ];
+export const RILEY_SHOT_TITLES = Object.freeze(SHOTS.map(shot=>shot.title));
 
 // 라일리의 시선 방향과 감정 반응을 실시간으로 결합한다.
 // 월드의 시간은 세컨드 단위이며, 실제 프레임레이트에 독립적으로 보간한다.
@@ -148,11 +191,33 @@ export function rileyLookDirection(emotion, time, elapsed = 99) {
   };
 }
 
+// A mixed memory has one dominant voice for character acting but its color,
+// gaze and camera are a weighted blend of all captured feelings.
+export function blendedRileyLookDirection(mix, time, elapsed = 99) {
+  const weights = Object.entries(mix ?? {}).filter(([id, weight]) =>
+    !!RILEY_EMOTIONS[id] && Number.isFinite(weight) && weight > 0);
+  if (!weights.length) return rileyLookDirection('joy',time,elapsed);
+  const total = weights.reduce((sum,[,weight])=>sum+weight,0);
+  const direction = { yaw:0,pitch:0,fov:0,color:'#ffffff',impulse:0 };
+  const color = new THREE.Color(0);
+  for (const [id,weight] of weights) {
+    const amount = weight / total;
+    const sample = rileyLookDirection(id,time,elapsed);
+    direction.yaw+=sample.yaw*amount;
+    direction.pitch+=sample.pitch*amount;
+    direction.fov+=sample.fov*amount;
+    direction.impulse+=sample.impulse*amount;
+    color.add(new THREE.Color(sample.color).multiplyScalar(amount));
+  }
+  direction.color='#'+color.getHexString();
+  return direction;
+}
+
 function consoleEffects(s) {
-  const colors=['#ffe18a','#88bbef','#fa8174','#ffbd85','#a4ead9'];
-  const ids=['joy','sadness','anger','anxiety','curiosity'];
+  const ids=['joy','sadness','anger','fear','disgust','anxiety','curiosity'];
+  const colors=ids.map(id=>RILEY_EMOTIONS[id].color);
   const buttons=ids.map((id,i)=>{
-    const x=-2.75+i*1.38;
+    const x=(i-3)*.90;
     const rim=s.column('#eee0f4',x,1.303,-1.77,.20,.06);
     rim.castShadow=false;
     const button=s.ball(colors[i],x,1.352,-1.77,.145,.068,.145);
@@ -179,7 +244,7 @@ function consoleEffects(s) {
     const active=elapsed>=0 && elapsed<4.25;
     const intensity=active ? Math.sin(Math.PI*Math.min(1,elapsed/4.25))**2 : 0;
     for(const {id,button,base} of buttons){
-      const selected=cue?.emotion===id || (id==='anxiety'&&cue?.emotion==='fear');
+      const selected=cue?.emotion===id;
       const lift=selected?intensity:0;
       button.position.y=base-.075*lift;
       button.material.emissiveIntensity=.3+(selected?1.15*intensity:0);
@@ -207,6 +272,8 @@ export function createRileyView(s, x, y, z) {
   let lastEmotion='reset';
   let reactionStarted=-Infinity;
   let emotion='joy';
+  let memoryMix=null;
+  let playbackStarted=-Infinity;
 
   consoleEffects(s);
 
@@ -217,6 +284,10 @@ export function createRileyView(s, x, y, z) {
       anxiety:[5.8,1.1,1.1],curiosity:[.6,2.79,-7.59]},
     {joy:[0,1.22,-10.2],sadness:[0,.22,-2.65],anger:[-1.2,1.5,-10.2],
       anxiety:[10,1.55,-7],curiosity:[-2.2,1.30,-5.38]},
+    {joy:[-2.4,1.5,-1.5],sadness:[-5,1.0,3],anger:[-1.2,1.4,0],
+      anxiety:[7,1.2,-5],curiosity:[.7,1.3,-1.3]},
+    {joy:[-1,1.6,-8],sadness:[3,1.4,1],anger:[-5,1.0,-4],
+      anxiety:[2.6,3,-8],curiosity:[-1,1.6,-7.93]},
   ];
 
   function setEmotion(id) {
@@ -225,8 +296,19 @@ export function createRileyView(s, x, y, z) {
 
   function react(id) {
     setEmotion(id);
+    memoryMix=null;
     reactionStarted=lastClock;
     lastFrame=-Infinity;
+  }
+
+  function controlEmotion(id) {
+    if(!RILEY_EMOTIONS[id])return false;
+    react(id);
+    const previous=s.group.userData.emotionCue;
+    s.group.userData.emotionCue={
+      emotion:id, serial:(previous?.serial??0)+1, startedAt:null,
+    };
+    return true;
   }
 
   function render(renderer,time) {
@@ -247,7 +329,9 @@ export function createRileyView(s, x, y, z) {
       shots.set(index,{scene,animate,fill,light});
     }
     const shot=shots.get(index);
-    const move=rileyLookDirection(emotion,time,time-reactionStarted);
+    const move=memoryMix
+      ? blendedRileyLookDirection(memoryMix,time,time-reactionStarted)
+      : rileyLookDirection(emotion,time,time-reactionStarted);
     const impulse=move.impulse;
     const focus=focusPoints[index][emotion] ?? focusPoints[index].curiosity;
     const amount=.24+.45*impulse;
@@ -265,6 +349,13 @@ export function createRileyView(s, x, y, z) {
     camera.position.x+=.025*Math.sin(time*.62)+(emotion==='anxiety'?.020*Math.sin(time*10):0);
     camera.position.y+=breathing+(emotion==='sadness'?-.065*impulse:0);
     camera.fov=THREE.MathUtils.lerp(camera.fov,move.fov,1-Math.exp(-3*dt));
+    // A shot starts close to the remembered event and eases out over 8s.
+    if (Number.isFinite(playbackStarted)) {
+      const age=Math.max(0,time-playbackStarted);
+      const fade=Math.max(0,1-age/8);
+      camera.position.z += .16*fade;
+      camera.position.x += .07*Math.sin(age*.9)*fade;
+    }
     camera.updateProjectionMatrix();
     camera.lookAt(smoothLook);
 
@@ -286,9 +377,22 @@ export function createRileyView(s, x, y, z) {
   }
 
   return {
-    render,react,setEmotion,
-    next() { index=(index+1)%SHOTS.length;lastFrame=-Infinity;lastEmotion='reset'; },
+    render,react,controlEmotion,setEmotion,
+    next() { index=(index+1)%SHOTS.length;memoryMix=null;lastFrame=-Infinity;lastEmotion='reset'; },
+    selectMemory(memory) {
+      const shot = Number(memory?.shotIndex);
+      if (Number.isInteger(shot) && shot >= 0 && shot < SHOTS.length) {
+        index = shot;
+        lastFrame = -Infinity;
+        lastEmotion = 'reset';
+      }
+      if (memory?.emotion) react(memory.emotion);
+      if (memory?.emotionMix) memoryMix={...memory.emotionMix};
+      playbackStarted=lastClock;
+    },
+    get shotIndex() { return index; },
     get title() { return SHOTS[index].title; },
     get emotion() { return emotion; },
+    get emotionMix() { return memoryMix ? {...memoryMix} : null; },
   };
 }

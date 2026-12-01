@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { stop } from './layout-model.js';
 import { pushOut } from '../physics.js';
 import { CAST } from './cast.js';
+import { GUIDED_STORIES } from './guided-story-data.js';
 
 const warm=['#835d54','#6c5856','#606873','#806856','#7d6d77','#585e6a'];
 const skin=['#e6bb9c','#b88869','#d3a286','#edc9a7','#946f62'];
@@ -113,6 +114,14 @@ function hagrid(area) {
 function sceneCharacters(world,area){
   if(world==='wizard'){
     const roles=hagrid(area);
+    if(area==='kingsCross') {
+      // Molly, not the ordinary Muggle station guard, knows Platform 9¾.
+      roles.push(['molly-kings-cross','몰리 위즐리','호그와트 신입생을 돕는 보호자','human',
+        ['#496454','#E8BD9E','#985F48'],1.78,.92,
+        [stop(26.2,6.3,'greet',-.25,12),stop(26.55,8.0,'look',0,9)],
+        '호그와트로 가는 첫날이니? 9번과 10번 플랫폼 사이 벽으로 걸어가 보렴. 멈추지 않으면 된단다.',
+        {coat:true,longHair:true,scarf:'#8D977D',equipment:'bag'}]);
+    }
     if(area==='platform'){
       const passengers=[
         ['harry',-.9,4.9,2.13,'owl','헤드위그 새장이 흔들리지 않게 짐을 확인하고 있어. 빨간 열차 문이 곧 열린대.'],
@@ -125,6 +134,16 @@ function sceneCharacters(world,area){
           [stop(x,z,'carry',0,4.6),stop(x,dest,'look',Math.PI,5.2)],
           line,{...traits,appearance:id,equipment}]);
       }
+    }
+    if (area === 'charms') {
+      const harry = CAST.wizard.find(row => row[0] === 'harry');
+      if (harry) roles.push([
+        'harry-charms', '해리 포터', '마법 주문을 연습하는 학생',
+        harry[3], harry[4], harry[5], harry[6],
+        [stop(-2.8, -5.15, 'wand', 0, 14), stop(-2.45, -5.4, 'look', 0, 6)],
+        '플리트윅 교수님이 손목을 가볍게 휘두르라고 하셨어. 깃털을 보면서 따라 해 볼래?',
+        { ...(harry[9] ?? {}), appearance: 'harry' },
+      ]);
     }
     if(area==='station'){
       roles.push(['neville','네빌 롱바텀','호그와트 신입생','human',['#3d3a46','#e0ba9e','#765843'],1.56,1.27,
@@ -148,13 +167,86 @@ export function majorCharacters(world, area) {
   return [...cast,...sceneCharacters(world,area.id)].map(([id,name])=>({id,name}));
 }
 
+// Story participants are added only when the destination room is first visited.
+// Each is a real animated NPC, not a static clickable icon. Existing named
+// characters are reused where possible; only otherwise-empty rooms need one.
+export function guidedStoryExtras(world, area) {
+  const key = `${world}/${area}`;
+  const positions = {
+    'wizard/kingsCross': ['story-wizard-staff', '역무원', '승강장 안내', 'wizard', 'mcgonagall', 28.1, 7.8],
+    'wizard/pitch': ['story-wizard-coach', '비행 코치', '퀴디치 지도 학생', 'wizard', 'harry', 0, 5],
+    'spirit/tunnel': ['story-spirit-chihiro', '치히로', '터널의 동행', 'spirit', 'chihiro', 1.25, 2.4],
+    'spirit/cottage': ['story-spirit-zeniba', '제니바', '늪의 오두막 주인', 'spirit', 'yubaba', 0.6, 1.7],
+    'emotion/imagination': ['story-emotion-guide', '슬픔이', '상상 속의 동행', 'emotion', 'sadness', 1.2, 4.1],
+  };
+  const spec = positions[key];
+  if (!spec) return [];
+  const [id, name, role, scope, template, x, z] = spec;
+  if (id === 'story-wizard-staff') {
+    // The film's station guard is a Muggle, not McGonagall in disguise.
+    return [[id, name, '킹스크로스 일반 역무원', 'human',
+      ['#354354','#DAB69A','#463C36'], 1.88, .68,
+      [stop(x,z,'write',0,11),stop(x+.25,z-.25,'look',0,9)],
+      '9와 ¾번 승강장이라뇨? 그런 번호는 없습니다. 9번이나 10번을 확인해 보세요.',
+      {coat:true,hat:'cap'}]];
+  }
+  const base = CAST[scope].find(row => row[0] === template);
+  if (!base) return [];
+  return [[id, name, role, base[3], base[4], base[5], .65,
+    [stop(x, z, 'greet', 0, 9), stop(x + .35, z - .24, 'look', 0, 9)],
+    '새로운 이야기를 함께 시작할 준비가 되었니?',
+    {...(base[9] || {}), appearance:template}]];
+}
+
+/** Backup character for NPCs who move according to the day/night schedule.
+ * Kept hidden whenever the original cast member is present, so the player
+ * does not see duplicated film characters. This prevents story soft locks. */
+export function guidedStoryStandins(world, area) {
+  const chapters=GUIDED_STORIES[world]?.chapters.filter(c => c.area === area.id && !c.actor.startsWith('story-')) ?? [];
+  const ids=new Set();
+  const standins=[];
+  for (const chapter of chapters) {
+    if (ids.has(chapter.actor)) continue;
+    ids.add(chapter.actor);
+    const templateId=chapter.actor.replace('-platform','').replace('-icehall','');
+    const template=CAST[world]?.find(row=>row[0]===templateId);
+    if(!template) continue;
+    const stops=area.cast?.[templateId] ?? template[7];
+    const spawn=area.spawn ?? [0,Math.min(6,area.depth/2-3)];
+    const home=area.cast?.[templateId] ? stops[0] : [spawn[0]+1.4,spawn[1]-2.5];
+    const x=Math.max(-area.width/2+2,Math.min(area.width/2-2,home[0]+.45));
+    const z=Math.max(-area.depth/2+2,Math.min(area.depth/2-2,home[1]+.65));
+    standins.push([
+      `story-standin-${chapter.actor}`,template[1],template[2],template[3],template[4],
+      template[5],.63,[stop(x,z,'greet',0,11),stop(x+.16,z-.16,'look',0,11)],
+      '중요한 이야기를 계속해 보자.',{...(template[9]??{}),appearance:templateId},
+    ]);
+  }
+  return standins;
+}
+
 export function buildCrowd(world, room) {
   const {area}=room;
   const groups=(world==='wizard'?WIZARD:OTHER[world])?.[area.id]??[];
   const named=sceneCharacters(world,area.id);
   const occupied=[...(area.spawn?[area.spawn]:[]),...Object.values(area.cast??{}).flat(),
     ...named.flatMap(n=>n[7])];
-  const result=[...named];
+  const result=[...named, ...guidedStoryExtras(world, area.id), ...guidedStoryStandins(world, area)];
+  // Elsa must be available at the mountain for the player-triggered castle
+  // performance, regardless of the indoor NPC shift schedule.
+  if (world === 'frozen' && area.id === 'mountain') {
+    const elsa = CAST.frozen.find(row => row[0] === 'elsa');
+    if (elsa) result.unshift(elsa);
+  }
+  if (world === 'frozen' && area.id === 'iceHall') {
+    const elsa = CAST.frozen.find(row => row[0] === 'elsa');
+    if (elsa) result.unshift([
+      'elsa-icehall', '엘사', '얼음 궁전의 여왕', elsa[3], elsa[4], elsa[5], elsa[6],
+      [stop(-1.98,-3.19,'ice'), stop(-1.98,3.83,'look')],
+      '이제 내가 직접 만든 얼음 궁전에서 숨김없이 지내 보고 싶어.',
+      {...elsa[9], appearance:'elsa'},
+    ]);
+  }
   let seed=Array.from(area.id+world,(c,i)=>c.charCodeAt(0)*(i+13)).reduce((a,b)=>a+b,0);
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/0x100000000;};
   let index=0;

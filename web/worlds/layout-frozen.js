@@ -1,12 +1,16 @@
 import * as THREE from 'three';
+import { createElsaIcePalace } from './elsa-ice-palace.js';
+import { addArendelleFilmArchitecture } from './film-reference-architecture.js';
+import { addArendelleCourtyardDepth, addIceHallDepth } from './cinematic-geometry-pass.js';
+import { addIceHallHeroDetails } from './hero-scene-detail-pass.js';
 import { area, end as gate, link, layout, stop } from './layout-model.js';
 import { archFrame, bridge, cabinet, carpet, chandelier, facade, house, panel,
   paving, planks, pole, propMarker, round, table, tree, water } from './architecture.js';
 
-const copper='#806f79';
-const gold='#d6b280';
-const pine='#6c7f69';
-const turquoise='#88b8d0';
+const copper='#5b918e';
+const gold='#d9ba89';
+const pine='#63836a';
+const turquoise='#8fc3d0';
 const violet='#9b88af';
 
 function woodenBoat(s,x,z,length,color) {
@@ -36,6 +40,9 @@ function market(ctx) {
   const {s,area}=ctx;
   water(ctx,13.1,0,10.12,area.depth,'#7eacbd');
   paving(ctx,0,-.5,5.52,area.depth,'#b8aa8d');
+  // The town square physically meets the stone causeway at its north edge.
+  // Same width, profile and shade on both sides of the map-room seam.
+  bridge(ctx,0,-11.50,6.2,6.0,.105,'#adaba1');
   for(const [i,z] of [-10.7,-4.1,2.6,9.4].entries()){
     house(ctx,-8.44,z,4.82,4.45,5.28-i*.17,{wall:['#b17c6e','#d0ad83','#8aa699','#8b9aa9'][i],roof:copper,texture:'wood',gable:true});
     pole(ctx,-3.77,z,3.13);
@@ -46,6 +53,23 @@ function market(ctx) {
   }
   woodenBoat(s,12.15,-6.1,5.8,'#876b63');
   woodenBoat(s,16.35,5.6,7.6,'#977b66');
+  // The ferry map gate is on the WEST shore, whereas the original bay only
+  // existed on the east. Give the ferry a visible timber landing and fjord on
+  // the west too. Keep the water decorative: blocking this gate would strand
+  // the player before the existing E/boat journey interaction.
+  const westWater=s.mesh(new THREE.PlaneGeometry(13.0,22.0),
+    new THREE.MeshStandardMaterial({color:'#7eacbd',roughness:.30,metalness:.07,
+      side:THREE.DoubleSide}),-23.6,.011,10.95,1,1,1);
+  westWater.rotation.x=-Math.PI/2;
+  westWater.castShadow=false;
+  westWater.name='Arendelle west-side ferry fjord';
+  const jetty=s.box('#815f54',-16.2,.075,11.58,5.0,.14,3.55);
+  jetty.castShadow=false;
+  jetty.name='West ferry boarding pier';
+  for(const x of [-17.8,-15.7,-13.8]) {
+    s.box('#b19680',x,.155,9.91,.055,.022,.18).castShadow=false;
+    s.box('#b19680',x,.155,13.26,.055,.022,.18).castShadow=false;
+  }
   const basin=s.box('#80a5bd',31.7,-.16,-4,31,.12,48);
   basin.castShadow=false;
   for(const [x,z,size] of [[25,-17,8.34],[32,-13,9.51],[30,-24,12.8],[37,-3,8.4],[39,-24,15.37]])
@@ -70,20 +94,59 @@ function causeway(ctx) {
 function courtyard(ctx) {
   const {s}=ctx;
   paving(ctx,0,0,8.30,25.6,'#beb3a2');
+  // Continue the same stone bridge through the southern castle landing.
+  bridge(ctx,0,12.20,6.2,3.60,.105,'#adaba1');
+  // The docks connect to the west approach, not to a blank castle wall.
+  paving(ctx,-10.45,4.11,13.36,4.82,'#b1a398');
+  // A wooden dock threshold meets the incoming deck at the same elevation.
+  // The stone approach changes into timber before the side entrance instead
+  // of switching colours across the streamed room boundary.
+  s.box('#815f54',-15.30,.083,4.11,3.40,.086,4.82);
+  for(let x=-16.80;x<=-13.95;x+=.66) {
+    s.box('#ad907e',x,.135,4.11,.038,.014,4.58).castShadow=false;
+  }
   for(const side of [-1,1]){
     const x=side*10.3;
     s.column('#aa9b8e',x,3.749,-9.54,2.18,7.5);
     s.solid(x,-9.54,4.36,4.36,7.5);
-    s.cone('#6b747e',x,8.89,-9.54,2.38,2.92);
+    s.cone('#518d8c',x,8.89,-9.54,2.38,2.92);
     s.column(gold,x,10.54,-9.54,.071,.6);
-    s.box('#ab9b8d',side*13.7,2.35,.59,1.33,4.70,20.60);
+    if (side === -1) {
+      // Leave a real visible gap at the side entrance to the docks.
+      for(const [zStart,zEnd] of [[-9.71,1.98],[6.24,10.89]]) {
+        s.box('#ab9b8d',side*13.7,2.35,(zStart+zEnd)/2,
+          1.33,4.70,zEnd-zStart);
+      }
+    } else {
+      s.box('#ab9b8d',side*13.7,2.35,.59,1.33,4.70,20.60);
+    }
     for(const z of [-4.60,4.70]) {
       s.column('#828b77',side*5.56,.3,z,1.77,.6);
       s.ball(pine,side*5.56,.67,z,1.65,.22,1.65);
     }
   }
+  // Arendelle's central keep is backed by full-depth wings and an asymmetric
+  // turret line. The building no longer reads as an isolated facade.
+  for(const side of [-1,1]){
+    const wingHeight=side<0?8.2:7.35;
+    s.box('#b2a49a',side*10.95,wingHeight*.5,-14.9,6.55,wingHeight,5.3,undefined,'stone');
+    s.box('#e5d4ba',side*10.95,wingHeight+.10,-14.9,6.72,.20,5.4,undefined,'stone');
+    s.roof('#4d8e87',side*10.95,wingHeight+1.18,-14.9,6.9,2.32,5.65);
+    const r=side<0?1.67:1.37;
+    const towerX=side*14.75;
+    const towerH=side<0?11.7:10.6;
+    s.column('#afa39c',towerX,towerH*.5,-16.15,r,towerH,undefined,'stone');
+    s.cone('#518e8d',towerX,towerH+1.78,-16.15,r*1.15,3.55);
+    for(const y of [3.4,5.65]){
+      const window=s.box('#87a9bf',side*10.95,y,-12.17,.66,1.12,.09,undefined,'glass');
+      window.castShadow=false;
+      s.box('#e1d0b1',side*10.95,y,-12.10,.075,1.16,.07).castShadow=false;
+    }
+  }
   const front=facade(ctx,'foyer',{width:17.5,height:9.2,color:'#ab9b91',roof:'#756f83',levels:3});
-  s.roof('#7d7580',0,10.82,0,18.1,2.52,4.8,front);
+  s.roof('#497d81',0,10.82,0,18.1,2.52,4.8,front);
+  addArendelleFilmArchitecture(s.group);
+  addArendelleCourtyardDepth(s.group);
   s.label('아렌델 성',0,6.07,-12.8,2.96);
   propMarker(ctx,'성 정문',0,-12.55);
 }
@@ -270,6 +333,10 @@ function northMountain(ctx) {
     shard.material=iceMaterial(i%2?'#c6d5ee':'#9ecbe4');
     shard.castShadow=false;
   }
+  // Live castle-building show, triggered by talking with Elsa outside.
+  // The old gate remains accessible throughout the construction.
+  ctx.elsaCastle = createElsaIcePalace({ s, facade: palace });
+  s.label('눈꽃 마법의 북쪽 산 · 엘사의 이야기', -1.85, 2.75, 4.7, 4.7, '#d7f5ff');
   propMarker(ctx,'얼음궁전 정문',0,-13.27);
 }
 
@@ -338,6 +405,8 @@ function iceHall(ctx) {
   }
   crystal(ctx,0,7.53,.74,.30,1.51,'#c3dbf3');
 
+  addIceHallDepth(s.group);
+  addIceHallHeroDetails(s.group, s.effects);
   propMarker(ctx,'눈꽃 바닥과 양쪽 얼음 계단',0,1.2);
 }
 
@@ -380,7 +449,9 @@ export const frozenLayout=layout('market',[
   area('foyer','아렌델 성 중앙 현관',[22,22],[2,1],'royals',foyer,{indoor:true,ceiling:8.4,floorLabel:'1층'}),
   area('chapel','대관식 예배당',[19,23],[1,1],'royals',chapel,{indoor:true,ceiling:8.4,floorLabel:'1층'}),
   area('ballroom','대관식 연회장',[23,24],[3,1],'royals',ballroom,{indoor:true,ceiling:8.6,floorLabel:'1층',cast:{
+    elsa:[stop(-2.6,-1.9,'look'),stop(-2.2,-2.7,'look')],
     anna:[stop(2.91,2.54,'greet'),stop(2.91,-4.43,'look')],
+    hans:[stop(3.6,-2.1,'greet'),stop(3.9,-1.3,'look')],
   }}),
   area('gallery','위층 초상화 복도',[15,18],[2,0],'royals',gallery,{indoor:true,floorLabel:'2층'}),
   area('bedroom','안나의 방',[16,16],[1,0],'royals',bedroom,{indoor:true,floorLabel:'2층'}),
@@ -400,7 +471,9 @@ export const frozenLayout=layout('market',[
     lakeworker:[stop(2.04,-5.29,'scrub'),stop(2.04,-.81)],
   }}),
   area('trolls','트롤의 바위 골짜기',[29,25],[3,3],'snow',trollValley),
-  area('mountain','북쪽 산과 얼음궁전',[35,29],[5,3],'ice',northMountain),
+  area('mountain','북쪽 산과 얼음궁전',[35,29],[5,3],'ice',northMountain,{cast:{
+    elsa:[stop(-1.8,4.9,'ice',Math.PI,8),stop(-2.6,3.4,'ice',Math.PI,7)],
+  }}),
   area('iceHall','얼음궁전 눈꽃 홀',[24,24],[5,2],'ice',iceHall,{indoor:true,ceiling:10.9,floors:[0,3.02],floorLabels:['1층','2층'],cast:{
     elsa:[stop(-1.98,-3.19,'ice'),stop(-1.98,3.83,'ice')],
   }}),

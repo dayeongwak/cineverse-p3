@@ -13,8 +13,8 @@ import { portalPreviewInterval } from './worlds/render-budget.js';
 // 완전한 원근 보정 포털은 추후 구현한다.
 // =======================================================
 
-const PREVIEW_WIDTH = 320;
-const PREVIEW_HEIGHT = 480;
+const PREVIEW_WIDTH = 240;
+const PREVIEW_HEIGHT = 360;
 
 const WORLD_SKIES = {
   wizard: '#252d51',
@@ -30,8 +30,10 @@ export function createPortalViews({
   dog,
   ballMesh,
   ground,
-  companion = null
+  companion = null,
+  disabled = false
 }) {
+  if (disabled) return {render() {}};
   const lobby = scene.getObjectByName('CinemaLobby');
 
   if (!lobby) {
@@ -295,6 +297,7 @@ export function createPortalViews({
     const oldBackground = scene.background;
     const oldFog = scene.fog;
     const oldReflections = scene.environmentIntensity;
+    const oldShadowAutoUpdate = renderer.shadowMap.autoUpdate;
 
     const oldLobbyVisible = lobby.visible;
     const oldGroundVisible = ground.visible;
@@ -371,6 +374,9 @@ export function createPortalViews({
       scene.background = new THREE.Color(sky);
       scene.fog = new THREE.FogExp2(sky, .011);
       scene.environmentIntensity = preview?.reflections ?? oldReflections;
+      // Portal thumbnails do not need to refresh a full shadow atlas.
+      // Keep the shadow-enabled shader variant to avoid GPU re-compiles.
+      renderer.shadowMap.autoUpdate = false;
       preview?.screen?.render(renderer, elapsed);
 
       renderer.setRenderTarget(entry.target);
@@ -399,6 +405,7 @@ export function createPortalViews({
       scene.environmentIntensity = oldReflections;
 
       renderer.setRenderTarget(oldTarget);
+      renderer.shadowMap.autoUpdate = oldShadowAutoUpdate;
     }
   }
 
@@ -429,11 +436,13 @@ export function createPortalViews({
     const p = entries[nearest]?.portal;
     const distance = p ? Math.hypot(player.pos.x - p.x, player.pos.z - p.z) : Infinity;
     const interval = portalPreviewInterval(distance);
-    if (frameCount <= entries.length) {
-      index = frameCount - 1;
-    } else if (frameCount % 72 === 0) {
-      index = Math.floor(frameCount / 72) % entries.length;
-    } else if (frameCount % interval === 0 && distance <= 11) {
+    // Spread the first five expensive thumbnails over roughly half a second.
+    // Refresh at most one miniature scene per selected frame thereafter.
+    if (frameCount <= entries.length * 8) {
+      if ((frameCount - 1) % 8 === 0) index = Math.floor((frameCount - 1) / 8);
+    } else if (frameCount % 96 === 0) {
+      index = Math.floor(frameCount / 96) % entries.length;
+    } else if (distance <= 11 && frameCount % Math.max(18, interval) === 0) {
       index = nearest;
     }
 

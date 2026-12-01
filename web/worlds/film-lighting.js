@@ -1,5 +1,6 @@
 
 import * as THREE from 'three';
+import { filmColorFor } from './film-color-bible.js';
 
 const domain = (
   zenith, horizon, glow, fill,
@@ -13,7 +14,7 @@ const LIGHT = {
   london: domain('#7f929d', '#c4c6c3', '#e3c6a4', '#cddce9', '#6b655f', '#f1d4ae', .56),
   alley: domain('#65738d', '#b2a4a1', '#dba577', '#c2c8dc', '#655665', '#ffd4a7', .45),
   train: domain('#8898ac', '#c5c6c0', '#f7deb5', '#bdc9db', '#73646c', '#ffe0b4', .40),
-  school: domain('#202740', '#646777', '#ab7753', '#b1bbd7', '#615148', '#ffe0a9', .33, .12),
+  school: domain('#384455', '#9eabb0', '#f6d2a6', '#c9d3e0', '#837366', '#f9d8a6', .42, .06),
   library: domain('#30334c', '#897185', '#d8a472', '#dbc1af', '#594754', '#ffe2b9', .37),
   dungeon: domain('#303944', '#77837b', '#b08b58', '#afcbb7', '#50414b', '#f5d9a4', .32),
   forest: domain('#293d53', '#91a4b0', '#b8adb2', '#bacfdf', '#485f61', '#f1d9c6', .48),
@@ -27,17 +28,17 @@ const LIGHT = {
   mind: domain('#8775b4', '#e1b5db', '#f9cfdd', '#ece0fc', '#8f6fa2', '#fff1d4', .57),
   darkMind: domain('#423d65', '#9782a9', '#cda5c8', '#c4b5df', '#66577f', '#e4ccf4', .39, .12),
 
-  // 마리오 세계: 과도하게 밝은 하늘과 조명을 차분하게 수정
-  marioMeadow: domain('#267cad', '#82b9d5', '#f1ce9f', '#b6d0dc', '#5b7969', '#f5d8ac', .42),
-  marioCastle: domain('#5c7caa', '#c6a9b8', '#ebcba1', '#d1bdc6', '#87646e', '#f1d4a6', .40),
+  // 버섯 왕국의 밝은 영화 색감을 유지하되 재질의 명암을 보존
+  marioMeadow: domain('#66bff6', '#e3f7ff', '#fff9f1', '#f5faff', '#7abb76', '#fff0d7', .57),
+  marioCastle: domain('#bf9bc2', '#f4dfeb', '#fff0cb', '#ffe8de', '#bd8fa8', '#ffe2b9', .50),
   marioJungle: domain('#397f94', '#86b8a6', '#dfc991', '#a3c1aa', '#4d7055', '#e8d29f', .41),
   marioSpace: domain('#191839', '#3e316e', '#b28ddb', '#afbaff', '#514277', '#e1d5ff', .37, .93),
   marioVolcano: domain('#301c36', '#734355', '#ec754c', '#c8a6bc', '#7a453b', '#ffb37b', .30, .15),
 
-  arendelle: domain('#6293b4', '#c6e0e4', '#f8dac0', '#d3ebf4', '#8298a9', '#ffedce', .69),
-  royals: domain('#7d8e9b', '#c5c2bb', '#ffcf8e', '#dad5ca', '#77595f', '#ffe0a8', .48),
-  snow: domain('#7496bc', '#e0eaf1', '#fae2d8', '#daeafa', '#8fa9c2', '#fff0e4', .57),
-  ice: domain('#375982', '#9fc4df', '#ddbccf', '#c8e6fb', '#737da8', '#e7f6ff', .66, .24),
+  arendelle: domain('#8dbbd3', '#e2eef0', '#ffebc8', '#e4f1fb', '#92b2b4', '#ffebcc', .67),
+  royals: domain('#869eaf', '#ded8d1', '#ffe0ad', '#e7d8ce', '#a18b8b', '#ffe4b4', .53),
+  snow: domain('#96b9d8', '#eef7fc', '#e8f7ff', '#e4f4ff', '#abc4d8', '#f1fbff', .61),
+  ice: domain('#5a99c6', '#d4f1fc', '#e6eaff', '#d5f2ff', '#8fb6d4', '#e9faff', .72, .18),
   oaken: domain('#667c90', '#d6bfb2', '#ffc88b', '#ebc8aa', '#77606a', '#ffd7a0', .47),
 };
 
@@ -71,10 +72,6 @@ const SKY_SIZE = [256, 128];
 const geometry = new THREE.SphereGeometry(108, 40, 24);
 const skyMaps = new Map();
 
-const duskProfile = domain(
-  '#2b3459', '#bc8a8e', '#ffd8a3',
-  '#cbbcda', '#6e5a7e', '#ffd09b', .48, .27
-);
 
 function skyTexture(profile) {
   const { zenith, horizon, glow, stars } = profile;
@@ -180,13 +177,23 @@ export function addSky(group, profile) {
 }
 
 export function createFilmLighting(group, area, theme) {
+  const filmWorld = area.theme.startsWith('mario') ? 'mario' :
+    ['arendelle', 'royals', 'snow', 'ice', 'oaken'].includes(area.theme) ? 'frozen' :
+    ['london', 'alley', 'train', 'school', 'library', 'dungeon', 'forest', 'lake'].includes(area.theme) ? 'wizard' : null;
+  const matched = filmWorld ? filmColorFor(filmWorld, area.id) : null;
   const grade = {
     ...LIGHT[area.theme],
     ...OVERRIDES[area.id],
+    // Treat authored key/fill as a coloured studio light rather than an
+    // ever-changing blanket tint over the film's recognisable palette.
+    ...(matched ? {
+      key: matched.sunColor,
+      glow: matched.sunColor,
+    } : {}),
   };
 
   // 마리오 세계는 높은 기본 밝기를 별도로 보정
-  const mario = area.theme.startsWith('mario');
+  const mario = ['marioSpace','marioVolcano'].includes(area.theme);
 
   const sunLevel =
     theme.brightness *
@@ -242,7 +249,15 @@ export function applyFilmLighting(room, dusk) {
     sunLevel, fillLevel,
   } = room.lighting;
 
-  const profile = dusk ? duskProfile : grade;
+  // Preserve each world's art direction at dusk: a single generic purple
+  // sky made Mushroom Kingdom grey and Arendelle indistinguishable from Hogwarts.
+  const profile = dusk ? {
+    ...grade,
+    zenith: new THREE.Color(grade.zenith).lerp(new THREE.Color('#344767'), .46).getStyle(),
+    horizon: new THREE.Color(grade.horizon).lerp(new THREE.Color('#d7a0a1'), .34).getStyle(),
+    key: new THREE.Color(grade.key).lerp(new THREE.Color('#ffc5a6'), .28).getStyle(),
+    fill: new THREE.Color(grade.fill).lerp(new THREE.Color('#9ca6c6'), .21).getStyle(),
+  } : grade;
 
   sun.color.set(profile.key);
   hemisphere.color.set(profile.fill);

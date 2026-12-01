@@ -5,6 +5,7 @@ import { NPC_DUTIES } from './npc-duties.js';
 import { makeCastActor, poseCastActor } from './people.js';
 import { findWalkPath } from './walk-path.js';
 import { createNpcWorkstations } from './npc-workstations.js';
+import { destinationWithParticle } from './korean-direction.js';
 import { advanceGiftOffer } from './npc-gifts.js';
 
 const HOUR_SECONDS = 9;
@@ -224,7 +225,13 @@ function makeShift(
   let distance = 0;
 
   const steps = [];
-  let room = roomFor(from.area);
+  // Reuse the actual collision mesh only for rooms that already exist.
+  // Unvisited areas are lightweight layout-only paths until their first visit.
+  // This prevents navigation plans from generating the whole world at once.
+  const planRoom = id => roomFor(id) ?? {
+    area: layout.byId[id], colliders: [],
+  };
+  let room = planRoom(from.area);
   let point = new THREE.Vector3(
     from.x, GROUND, from.z
   );
@@ -305,7 +312,7 @@ function makeShift(
       time += duration;
     }
 
-    room = roomFor(gate.target);
+    room = planRoom(gate.target);
 
     const arrival = room.area.gates.find(
       next => next.key === gate.key
@@ -366,8 +373,8 @@ function sample(record, time) {
     return {
       area: step.area,
       ride: true,
-      activity: '승강기로 ' +
-        record.layout.byId[step.target].name +
+      activity: '승강기를 타고 ' +
+        destinationWithParticle(record.layout.byId[step.target].name) +
         ' 이동 중',
     };
   }
@@ -631,20 +638,23 @@ export function createNpcRoutines(
     for (const record of records) {
       const duties = record.duties;
 
-      const plans = duties.map(
-        (duty, index) =>
-          makeShift(
-            duties[
-            (index + duties.length - 1) %
-            duties.length
-            ],
+      const plans = duties.map((duty, index) => {
+        try {
+          return makeShift(
+            duties[(index + duties.length - 1) % duties.length],
             duty,
             record.row,
             layout,
             roomFor,
             record.rides
-          )
-      );
+          );
+        } catch (error) {
+          // A faulty optional NPC route must not block the player from entering
+          // a complete film world. The NPC retains its original duty fallback.
+          console.warn(`[Movie Worlds] NPC 이동 경로 준비 생략: ${worldId}/${record.id}`, error);
+          return null;
+        }
+      });
 
       if (plans.every(Boolean)) {
         record.plans = plans;

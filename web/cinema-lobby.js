@@ -7,13 +7,13 @@ export const CINEMA_HOME = { position: [0, 0, 6], yaw: 0, pitch: .27, distance: 
 export const CINEMA_CAMERA_SPACE = cameraBounds([-23.7, 0, -20.2], [23.7, 9.37, 19.37]);
 
 // 다른 파일에서 이 포털 정보와 위치를 사용한다.
-export const CINEMA_PORTALS = [
-    { id: 'wizard', label: '해리 포터', x: -17.2, z: -17.6, color: '#a99bea' },
-    { id: 'spirit', label: '센과 치히로의 행방불명', x: -8.6, z: -17.6, color: '#eda88e' },
-    { id: 'emotion', label: '인사이드 아웃', x: 0, z: -17.6, color: '#efd17c' },
-    { id: 'mario', label: '슈퍼 마리오 브라더스', x: 8.6, z: -17.6, color: '#f8736b' },
-    { id: 'frozen', label: '겨울왕국', x: 17.2, z: -17.6, color: '#90c7eb' }
-];
+// Focused showcase: preserve the other worlds' source and save data, but do
+// not instantiate their rooms, NPCs or expensive portal preview render targets.
+export const CINEMA_PORTALS = Object.freeze([
+    { id: 'wizard', label: '해리 포터', x: -10.0, z: -17.6, color: '#a99bea' },
+    { id: 'mario', label: '슈퍼 마리오 브라더스', x: 0, z: -17.6, color: '#f8736b' },
+    { id: 'frozen', label: '겨울왕국', x: 10.0, z: -17.6, color: '#90c7eb' }
+]);
 
 export function createCinemaLobby(scene, ground, sun, colliders) {
     const lobby = new THREE.Group();
@@ -26,8 +26,8 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
     const portalShaders = [];
     const particleSystems = [];
 
-    scene.background = new THREE.Color('#272329');
-    scene.fog = new THREE.FogExp2('#272329', 0.0025);
+    scene.background = new THREE.Color('#252329');
+    scene.fog = new THREE.FogExp2('#252329', 0.0025);
     ground.material.color.set('#343035');
     sun.intensity = 0.75;
 
@@ -35,15 +35,17 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         new THREE.MeshStandardMaterial({ color, metalness, roughness });
 
     const MAT = {
-        wall: makeMat('#413b40'),
+        wall: makeMat('#393439'),
         black: makeMat('#211e23', 0.18, 0.48),
         dark: makeMat('#18161b', 0.25, 0.42),
-        red: makeMat('#8e293a', 0.04, 0.78),
-        redLight: makeMat('#bb4050'),
+        red: makeMat('#7d2c3d', 0.04, 0.78),
+        redLight: makeMat('#a94c5c'),
         white: makeMat('#f2ece5'),
         cream: makeMat('#e5ddd5'),
         metal: makeMat('#b9b2ae', 0.62, 0.26),
-        bronze: makeMat('#bc9d7b', 0.55, 0.34),
+        bronze: makeMat('#b69a75', 0.55, 0.34),
+        gold: makeMat('#d4b06a', 0.68, 0.22),
+        velvet: makeMat('#5b1d2b', 0.08, 0.85),
         skin: makeMat('#e6b89d'),
         hair: makeMat('#2d2327')
     };
@@ -169,14 +171,80 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         return display(`Sign-${text}`, tex, x, y, z, w, h, rotationY);
     }
 
+    function addSconce(x, y, z, rotationY = 0) {
+        const holder = new THREE.Group();
+        holder.position.set(x, y, z);
+        holder.rotation.y = rotationY;
+        lobby.add(holder);
+
+        const plate = new THREE.Mesh(
+            new RoundedBoxGeometry(0.52, 0.9, 0.12, 3, 0.08),
+            MAT.bronze
+        );
+        plate.castShadow = true;
+        holder.add(plate);
+
+        const arm = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.03, 0.03, 0.44, 10),
+            MAT.gold
+        );
+        arm.rotation.z = Math.PI / 2.6;
+        arm.position.set(0.18, 0.1, 0.09);
+        holder.add(arm);
+
+        const globe = new THREE.Mesh(
+            new THREE.SphereGeometry(0.14, 14, 10),
+            glow('#fff0d2')
+        );
+        globe.position.set(0.33, 0.28, 0.1);
+        holder.add(globe);
+
+        const light = new THREE.PointLight('#ffe7bd', 2.0, 6.4, 2);
+        light.position.copy(globe.position);
+        holder.add(light);
+    }
+
+    function addCurtainPanel(x, y, z, width, height, side = 1) {
+        const panel = new THREE.Mesh(
+            new THREE.BoxGeometry(width, height, 0.16),
+            MAT.velvet
+        );
+        panel.position.set(x, y, z);
+        panel.castShadow = true;
+        panel.receiveShadow = true;
+        lobby.add(panel);
+        for (let i = 0; i < 2; i++) {
+            const fold = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.11, 0.11, height * 0.96, 12),
+                MAT.redLight
+            );
+            fold.rotation.z = Math.PI / 2;
+            fold.scale.z = 0.35;
+            fold.position.set(
+                x + side * (-width * 0.20 + i * width * 0.40),
+                y,
+                z + 0.08
+            );
+            fold.castShadow = true;
+            lobby.add(fold);
+        }
+        const valance = new THREE.Mesh(
+            new RoundedBoxGeometry(width + 0.4, 0.36, 0.18, 3, 0.08),
+            MAT.gold
+        );
+        valance.position.set(x, y + height * 0.5 + 0.16, z + 0.02);
+        valance.castShadow = true;
+        lobby.add(valance);
+    }
+
     // ============================================================
     // 영화관의 실제 조명
     // ============================================================
 
-    lobby.add(new THREE.AmbientLight('#fff8ee', 1.25));
-    lobby.add(new THREE.HemisphereLight('#fff7ec', '#6e6269', 1.8));
+    lobby.add(new THREE.AmbientLight('#fff8ee', 0.68));
+    lobby.add(new THREE.HemisphereLight('#fff7ec', '#6e6269', 1.05));
 
-    const fill = new THREE.DirectionalLight('#fff3e6', 1.1);
+    const fill = new THREE.DirectionalLight('#fff3e6', 0.94);
     fill.position.set(3, 12, 8);
     lobby.add(fill);
 
@@ -198,6 +266,12 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
     spotlight(15.5, 6.5, 15.5, 9.5);
     spotlight(0, 0, 0, -5, 110);
     spotlight(0, -12, 0, -17, 105);
+
+    // Four soft wall lights add depth without competing with the posters.
+    for (const z of [-11.5, 6.5]) {
+        addSconce(-23.45, 4.4, z, Math.PI / 2);
+        addSconce(23.45, 4.4, z, -Math.PI / 2);
+    }
 
     // ============================================================
     // 바닥, 벽, 천장
@@ -294,12 +368,15 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
 
     // 뒤쪽 영화 상영관 구역
     box('Portal Back Accent', 47, 6.8, 0.075,
-        0, 3.4, -20.08, MAT.red, false);
+        0, 3.4, -20.08, MAT.velvet, false);
 
     rounded('Main Title', 17.5, 1.3, 0.22,
         0, 8.25, -19.95, MAT.black);
 
-    sign('MOVIE WORLDS', 0, 8.25, -19.8, 16.5, 1.06);
+    sign('CINEVERSE', 0, 8.25, -19.8, 16.5, 1.06);
+
+    addCurtainPanel(-21.3, 5.0, -20.02, 1.25, 6.5, 1);
+    addCurtainPanel(21.3, 5.0, -20.02, 1.25, 6.5, -1);
 
     // ============================================================
     // 매표소와 스낵바
@@ -449,6 +526,52 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
     staff(-17.3, 10.4, false, 'ticket');
     staff(-13.7, 10.4, true, 'guide');
     staff(15.4, 10.4, true, 'snack');
+
+    function screeningUsher(portal, side = 1, female = true) {
+        const group = new THREE.Group();
+        // Outside the door's interaction radius, so E speaks to the inspector.
+        group.position.set(portal.x + side * 2.90, 0, portal.z + 2.25);
+        // Face the approaching audience, not the dark screening-room wall.
+        group.rotation.y = Math.PI - side * 0.16;
+        lobby.add(group);
+        const accent = makeMat(portal.color, 0.08, 0.76);
+        const jacket = makeMat(new THREE.Color(portal.color).lerp(new THREE.Color('#201c25'), 0.42).getStyle(), 0.12, 0.62);
+        const tie = makeMat(new THREE.Color(portal.color).lerp(new THREE.Color('#fff7ef'), 0.18).getStyle(), 0.06, 0.52);
+        const part = (geometry, mat, px, py, pz) => {
+            const obj = new THREE.Mesh(geometry, mat);
+            obj.position.set(px, py, pz);
+            obj.castShadow = true;
+            group.add(obj);
+            return obj;
+        };
+        for (const s of [-1, 1]) {
+            part(new THREE.CylinderGeometry(0.12, 0.135, 0.80, 12), MAT.black, s * 0.17, 0.42, 0);
+            part(new THREE.BoxGeometry(0.24, 0.13, 0.34), MAT.dark, s * 0.17, 0.08, -0.04);
+        }
+        part(new THREE.CylinderGeometry(0.31, 0.40, 1.02, 16), jacket, 0, 1.24, 0);
+        part(new THREE.BoxGeometry(0.18, 0.62, 0.05), MAT.white, 0, 1.27, -0.33);
+        part(new THREE.BoxGeometry(0.08, 0.30, 0.07), tie, 0, 1.27, -0.38);
+        for (const s of [-1, 1]) {
+            part(new THREE.CylinderGeometry(0.10, 0.11, 0.72, 12), jacket, s * 0.39, 1.16, 0);
+            part(new THREE.SphereGeometry(0.10, 12, 10), MAT.skin, s * 0.39, 0.78, 0.0);
+        }
+        part(new THREE.SphereGeometry(0.30, 20, 14), MAT.skin, 0, 2.03, 0);
+        part(new THREE.SphereGeometry(0.32, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), MAT.hair, 0, 2.14, 0);
+        if (female) {
+            for (const s of [-1, 1]) {
+                const hair = part(new THREE.SphereGeometry(0.12, 12, 10), MAT.hair, s * 0.25, 1.88, 0.03);
+                hair.scale.y = 1.55;
+            }
+        }
+        const scanner = part(new THREE.BoxGeometry(0.16, 0.12, 0.08), accent, side * 0.47, 0.98, 0.11);
+        scanner.rotation.z = side * -0.35;
+        const glowLine = part(new THREE.BoxGeometry(0.11, 0.015, 0.092), MAT.white, side * 0.47, 1.0, 0.155);
+        glowLine.rotation.z = side * -0.35;
+        const badge = part(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 14), accent, -0.13, 1.41, -0.33);
+        badge.rotation.x = Math.PI / 2;
+        cinemaStaff.push({ id: `usher-${portal.id}`, group, arm: null, baseYaw: group.rotation.y });
+    }
+
     lobby.userData.cinemaStaff = cinemaStaff;
 
     // ============================================================
@@ -504,6 +627,83 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         addCollision(x, -0.5, 3.3, 1.65, 1.5);
     }
 
+    // Keep the central route unobstructed: the portals and wall posters are the focal points.
+
+    function marqueePoster(title, subtitle, accent) {
+        return texture((ctx, w, h) => {
+            const gradient = ctx.createLinearGradient(0, 0, 0, h);
+            gradient.addColorStop(0, '#100f14');
+            gradient.addColorStop(1, '#24212a');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = accent;
+            ctx.fillRect(26, 24, w - 52, 18);
+            ctx.fillRect(26, h - 42, w - 52, 10);
+            ctx.strokeStyle = '#ece2d5';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(20, 20, w - 40, h - 40);
+            ctx.fillStyle = '#f8f1e7';
+            ctx.font = 'bold 72px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(title, w / 2, 145, w - 120);
+            ctx.fillStyle = '#d8c7b5';
+            ctx.font = '36px "Malgun Gothic", Arial, sans-serif';
+            ctx.fillText(subtitle, w / 2, 215, w - 160);
+            for (let i = 0; i < 6; i++) {
+                ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.04)';
+                ctx.fillRect(70, 268 + i * 34, w - 140, 22);
+            }
+        }, 768, 512);
+    }
+
+    function addWallLightbox(x, z, rotationY, title, subtitle, accent) {
+        rounded('Lobby Lightbox Body', 2.45, 3.85, 0.28, x, 2.35, z, MAT.black, 0.06);
+        const frame = rounded('Lobby Lightbox Frame', 2.16, 3.54, 0.08, x, 2.35, z + (rotationY === 0 ? 0.12 : -0.12), MAT.cream, 0.05);
+        frame.rotation.y = rotationY;
+        display('Lobby Lightbox Display', marqueePoster(title, subtitle, accent), x, 2.35, z + (rotationY === 0 ? 0.17 : -0.17), 1.9, 3.2, rotationY);
+    }
+
+    function addCafeTable(x, z) {
+        cylinder('Lobby Cafe Leg', 0.07, 0.09, 0.78, x, 0.58, z, MAT.bronze);
+        cylinder('Lobby Cafe Top', 0.62, 0.62, 0.08, x, 0.98, z, MAT.cream);
+        sphere('Lobby Flower Pot', 0.08, x, 1.1, z, MAT.redLight);
+        sphere('Lobby Flower', 0.05, x, 1.22, z, MAT.gold);
+    }
+
+    function addCeilingMobile() {
+        const mobile = new THREE.Group();
+        mobile.position.set(0, 7.2, -4.8);
+        lobby.add(mobile);
+        for (let i = 0; i < 3; i++) {
+            const ring = new THREE.Mesh(
+                new THREE.TorusGeometry(2.6 - i * 0.55, 0.05, 10, 40),
+                i === 1 ? MAT.bronze : MAT.gold
+            );
+            ring.rotation.x = Math.PI / 2.3 + i * 0.12;
+            ring.rotation.z = i * 0.35;
+            ring.position.y = -i * 0.18;
+            mobile.add(ring);
+        }
+        for (const [x, y, z, c] of [[0, -0.45, 0, '#fff0d3'], [1.3, -0.25, -0.5, '#ffd9c9'], [-1.2, -0.15, 0.4, '#f6efc6']]) {
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 10), glow(c));
+            orb.position.set(x, y, z);
+            mobile.add(orb);
+        }
+        const light = new THREE.PointLight('#ffe8c8', 0.8, 10, 2);
+        light.position.set(0, -0.1, 0);
+        mobile.add(light);
+    }
+
+    for (const [x, z, rot, title, subtitle, accent] of [
+        [-22.55, -11.8, -Math.PI / 2, 'MAGICAL NIGHTS', 'Hogwarts highlights', '#a88ef7'],
+        [-22.55,  2.3, -Math.PI / 2, 'KINGDOM QUEST', 'Mushroom Kingdom showcase', '#ff8d7a'],
+        [ 22.55, -11.8,  Math.PI / 2, 'FROST GALA', 'Arendelle royal memories', '#8fcef0'],
+        [ 22.55,  2.3,  Math.PI / 2, 'CINEVERSE PICKS', "Today's favourite scenes", '#f3cb7b'],
+    ]) addWallLightbox(x, z, rot, title, subtitle, accent);
+
+    for (const [x, z] of [[-14.0, -3.9], [14.0, -3.9]]) addCafeTable(x, z);
+    addCeilingMobile();
+
     // Original illustrated, clickable movie posters are installed by
     // cinema-exhibits.js after the lobby and its staff are constructed.
 
@@ -553,7 +753,7 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
     }
 
     // ============================================================
-    // 다섯 영화 포털
+    // 스토리를 집중할 세 영화 포털
     // ============================================================
 
     const radius = 1.84;
@@ -599,6 +799,32 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         });
     }
 
+    function screeningMiniPoster(portal) {
+        return texture((ctx, w, h) => {
+            const accent = portal.color;
+            const grad = ctx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, '#1d1720');
+            grad.addColorStop(1, '#34242b');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = accent;
+            ctx.fillRect(20, 20, w - 40, 18);
+            ctx.fillRect(20, h - 34, w - 40, 10);
+            ctx.strokeStyle = '#f0e4d4';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(16, 16, w - 32, h - 32);
+            ctx.fillStyle = '#fff2e3';
+            ctx.font = 'bold 42px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(`SCREEN ${CINEMA_PORTALS.findIndex(item => item.id === portal.id) + 1}`, w / 2, 72);
+            ctx.font = 'bold 34px "Malgun Gothic", Arial, sans-serif';
+            ctx.fillText(portal.label, w / 2, 132, w - 60);
+            ctx.font = '18px Arial';
+            ctx.fillStyle = '#f7deba';
+            ctx.fillText('NOW SHOWING', w / 2, 176);
+        }, 300, 220);
+    }
+
     for (let i = 0; i < CINEMA_PORTALS.length; i++) {
         const portal = CINEMA_PORTALS[i];
         const { x, z } = portal;
@@ -611,7 +837,32 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         surface.name = `Portal-${portal.id}`;
         surface.position.set(x, 0, z);
         lobby.add(surface);
+        // The old realtime portal surface is kept as a named compatibility
+        // anchor, but is no longer visible. Entry now opens an actual room.
+        surface.visible = false;
         portalShaders.push(shader);
+
+        // Physical cinema double doors. The centre seam, inset panels and
+        // brass pull handles read as a screening-room entrance, not a portal.
+        const doorAccent = makeMat(new THREE.Color(portal.color).lerp(new THREE.Color('#5b1d2b'), 0.18).getStyle(), 0.06, 0.76);
+        const labelAccent = makeMat(new THREE.Color(portal.color).lerp(new THREE.Color('#f2ece5'), 0.35).getStyle(), 0.08, 0.48);
+        for (const side of [-1, 1]) {
+            rounded('Screening Room Velvet Door', 1.69, 3.70, .24,
+                x + side * .87, 1.85, z + .11, MAT.velvet, .06);
+            rounded('Screening Room Door Raised Panel', 1.36, 2.62, .07,
+                x + side * .87, 1.79, z + .265, doorAccent, .04);
+            box('Screening Room Door Brass Strip', .045, 3.5, .04,
+                x + side * 1.69, 1.85, z + .31, MAT.gold, false);
+            cylinder('Screening Door Handle', .045, .045, .38,
+                x + side * .28, 1.64, z + .34, MAT.gold);
+        }
+
+        for (const side of [-1, 1]) {
+            rounded('Screening Room Side Poster Body', 1.26, 1.82, 0.14,
+                x + side * 2.88, 2.12, z + 0.22, MAT.black, 0.05);
+            display('Screening Room Side Poster', screeningMiniPoster(portal),
+                x + side * 2.88, 2.12, z + 0.31, 1.02, 1.52, 0);
+        }
 
         for (const dx of [-1.96, 1.96]) {
             rounded('Portal Column', 0.29, 3.7, 0.38,
@@ -625,16 +876,19 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         arch.position.set(x, 3.6, z + 0.2);
         lobby.add(arch);
 
-        sign(`SCREEN ${i + 1}`, x, 5.85, z + 0.23, 3.3, 0.48);
+        sign(`SCREEN ${i + 1} · 상영관`, x, 5.85, z + 0.23, 4.4, 0.48);
 
         rounded('Portal Sign Back', 5.5, 0.76, 0.14,
-            x, 6.52, z + 0.14, MAT.black);
+            x, 6.52, z + 0.14, labelAccent);
 
         sign(portal.label, x, 6.52, z + 0.24, 5.1, 0.61);
 
-        const light = new THREE.PointLight(portal.color, 11, 8);
+        const light = new THREE.PointLight(portal.color, 1.3, 6);
         light.position.set(x, 3, z + 1.7);
         lobby.add(light);
+
+        rounded('Screening Hall Accent Carpet', 4.55, 0.07, 2.6,
+            x, 0.045, z + 1.58, doorAccent, 0.03);
 
         const count = 12;
         const positions = new Float32Array(count * 3);
@@ -664,9 +918,9 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
             geometry,
             new THREE.PointsMaterial({
                 color: portal.color,
-                size: 0.08,
+                size: 0.07,
                 transparent: true,
-                opacity: 0.7,
+                opacity: 0.42,
                 depthWrite: false
             })
         );
@@ -675,6 +929,10 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         lobby.add(sparkle);
         particleSystems.push({ geometry, base });
     }
+
+    screeningUsher(CINEMA_PORTALS[0], 1, false);
+    screeningUsher(CINEMA_PORTALS[1], -1, true);
+    screeningUsher(CINEMA_PORTALS[2], 1, true);
 
     // 영화관 경계
     addCollision(0, -20.5, 48.6, 0.6, 10);

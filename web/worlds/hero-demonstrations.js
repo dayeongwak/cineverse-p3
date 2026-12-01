@@ -7,12 +7,8 @@ const META = Object.freeze({
     hint: '빛나는 수건을 순서대로 찾아 E로 정리해 봐.' },
   memoryPuzzle: { title: '기쁨이의 기억 정리 시범', actor: '기쁨이', duration: 7.8,
     hint: '노란색부터 차례로 빛나는 기억 구슬을 E로 활성화해 봐.' },
-  jump: { title: '마리오의 점프 시범', actor: '마리오', duration: 8.0,
-    hint: '발판 위에서 Space를 눌러 다음 발판에 착지해 봐.' },
   kart: { title: '피치의 카트 출발 시범', actor: '피치', duration: 7.5,
     hint: '레인보우 로드에서 카트에 올라 한 바퀴 완주해 봐.' },
-  icePuzzle: { title: '엘사의 눈꽃 마법 시범', actor: '엘사', duration: 7.8,
-    hint: '얼음 궁전의 결정 세 개를 순서대로 E로 활성화해 봐.' },
 });
 
 export function demonstrationInfo(type) { return META[type] ?? null; }

@@ -23,7 +23,8 @@ function fakeDOM(run) {
       if(tag!=='canvas')return node(tag);
       const ctx={
         createLinearGradient(){return {addColorStop(){}};},
-        fillRect(){},strokeRect(){},beginPath(){},arc(){},stroke(){},fill(){},
+        createRadialGradient(){return {addColorStop(){}};},
+        clearRect(){},fillRect(){},strokeRect(){},beginPath(){},arc(){},stroke(){},fill(){},
         fillText(){},save(){},restore(){},translate(){},rotate(){},
         moveTo(){},lineTo(){},closePath(){},
       };
@@ -34,9 +35,9 @@ function fakeDOM(run) {
   try{return run(body);}finally{globalThis.document=old;}
 }
 
-test('다섯 편 실제 제작 연도·감독·공식 페이지·저작권 안내 제공',()=>{
-  assert.equal(CINEMA_FILMS.length,5);
-  assert.deepEqual(CINEMA_FILMS.map(f=>f.id),['wizard','spirit','emotion','mario','frozen']);
+test('활성 영화 3편의 제작 연도·감독·공식 페이지·저작권 안내 제공',()=>{
+  assert.equal(CINEMA_FILMS.length,3);
+  assert.deepEqual(CINEMA_FILMS.map(f=>f.id),['wizard','mario','frozen']);
   for(const film of CINEMA_FILMS){
     assert.ok(film.year>=2000&&film.year<=2025);
     assert.ok(film.director&&film.production&&film.rights&&film.synopsis);
@@ -44,15 +45,16 @@ test('다섯 편 실제 제작 연도·감독·공식 페이지·저작권 안�
   }
 });
 
-test('로비의 포스터 5장 생성과 가까운 E 선택이 실제 DOM 정보창을 연다',()=>fakeDOM(()=>{
+test('로비의 포스터 3장 생성과 가까운 E 선택이 실제 DOM 정보창을 연다',()=>fakeDOM(()=>{
   const lobby=new THREE.Group();lobby.visible=true;
   lobby.userData.cinemaStaff=[];
   const exhibits=createCinemaExhibits(lobby);
-  assert.equal(exhibits.posters.length,5);
-  assert.ok(lobby.getObjectByName('Poster-spirit'));
+  assert.equal(exhibits.posters.length,3);
+  assert.ok(lobby.getObjectByName('Poster-wizard'));
   assert.ok(lobby.getObjectByName('Poster-mario'));
-  const near=exhibits.nearest({x:-21.7,z:-2.4});
-  assert.match(near.label,/센과 치히로/);
+  assert.ok(lobby.getObjectByName('Poster-frozen'));
+  const near=exhibits.nearest({x:23.37,z:-8.1});
+  assert.match(near.label,/슈퍼 마리오/);
   near.run();
   assert.equal(exhibits.openNow,true);
   assert.equal(exhibits.handleKey({code:'Escape',repeat:false}),true);

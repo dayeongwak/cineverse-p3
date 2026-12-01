@@ -104,7 +104,6 @@ export function addCharacterDetails(s, id, { figure, torso, head, shoulders, wid
     case 'yubaba': {
       for(const side of [-1,1]) {
         ball('#dbac60',side*.377,-.121,.059,.059,.086,.058,head);
-        ball('#b36f69',side*.214,-.081,.341,.088,.047,.019,head);
       }
       const brooch=ball('#c28d67',0,.42,.258,.077,.067,.045,torso);
       brooch.material=s.paint('#d4b26b');
@@ -127,10 +126,6 @@ export function addCharacterDetails(s, id, { figure, torso, head, shoulders, wid
       for(const side of [-1,1]) ball('#4b72b7',side*.244,.017,-.025,.103,.243,.210,head);
       break;
     case 'anger':
-      for(const side of [-1,1]) {
-        const eyebrow=box('#682c35',side*.159,.234,.361,.163,.047,.027,head);
-        eyebrow.rotation.z=side*.33;
-      }
       for(let i=0;i<4;i++) {
         const stripe=box('#e0b58c',.009,.326+i*.071,.290,.067,.022,.028,torso);
         stripe.rotation.z=.42;
@@ -145,10 +140,6 @@ export function addCharacterDetails(s, id, { figure, torso, head, shoulders, wid
         -.119+i*.078,.388-j*.081,.25,.045,.044,.035,torso);
       break;
     case 'disgust':
-      for(const side of [-1,1]) {
-        const lash=box('#355844',side*.139,.199,.288,.110,.025,.028,head);
-        lash.rotation.z=side*.18;
-      }
       ball('#b97eae',.13,.555,.271,.111,.039,.037,torso);
       break;
     case 'elsa':

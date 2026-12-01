@@ -106,16 +106,16 @@ export const NPC_DUTIES={
   },
   frozen:{
     anna:[
-      duty('ballroom',2.91,2.54,'greet',0,'대관식 연회장에 온 손님을 맞이하는 중'),
-      duty('foyer',-2.72,3.8,'greet',0,'성의 중앙 현관에서 주민들을 만나는 중'),
-      duty('ballroom',2.91,-4.43,'look',0,'연회장 준비를 살피는 중'),
-      duty('foyer',3.8,2.1,'book',Math.PI/2,'행사 소식을 읽는 중'),
+      duty('ballroom',1.45,-1.75,'greet',0,'대관식에서 엘사와 한스 이야기를 나누는 중'),
+      duty('ballroom',2.91,2.54,'greet',0,'축하 손님들을 맞이하는 중'),
+      duty('ballroom',1.45,-1.75,'look',Math.PI,'언니의 마음을 살피는 중'),
+      duty('ballroom',2.91,-4.43,'look',0,'대관식 연회장을 살피는 중'),
     ],
     elsa:[
-      duty('iceHall',-1.98,-3.19,'ice',0,'얼음 궁전에 눈꽃 결정을 만드는 중'),
-      duty('mountain',1.26,-7.2,'look',0,'궁전 밖의 북쪽 산을 둘러보는 중'),
-      duty('iceHall',-1.98,3.83,'ice',Math.PI/2,'홀의 얼음 장식을 다듬는 중'),
-      duty('iceHall',3.12,4.1,'ice',0,'얼음 난간을 살피는 중'),
+      duty('ballroom',-2.6,-1.9,'look',0,'대관식 연회장에 참석한 중'),
+      duty('ballroom',-2.2,-2.7,'look',Math.PI,'안나의 선택을 걱정하는 중'),
+      duty('ballroom',-2.6,-1.9,'look',0,'손님들에게 인사하는 중'),
+      duty('ballroom',-2.2,-2.7,'look',Math.PI,'안나를 기다리는 중'),
     ],
     kristoff:[
       duty('icefield',4.25,5,'carry',0,'호수에서 얼음을 채집하는 중'),

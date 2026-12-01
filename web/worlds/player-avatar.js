@@ -1,367 +1,235 @@
-
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-
 import { Player } from '../actors.js';
 import { pushOut } from '../physics.js';
 import { makeModel } from './people.js';
-import { makeMarioCharacter } from './mario-people.js';
 import { createStage } from './stage.js';
-
-import {
-  CHARACTER_OPTIONS,
-  STYLES,
-  defaultLook,
-} from './avatar-style.js';
+import { createBackpack } from './backpack.js';
+import { CHARACTER_OPTIONS, STYLES, defaultLook } from './avatar-style.js';
+import { hogwartsHouseColors, SORTED_SCHOOL_ROBE } from './hogwarts-house-colors.js';
 
 export function mountPlayerModel(model) {
   const anchor = new THREE.Group();
-
   anchor.name = 'Player';
   anchor.position.copy(model.position);
   anchor.rotation.copy(model.rotation);
-
   model.position.set(0, 0, 0);
   model.rotation.set(0, 0, 0);
-
   model.parent.add(anchor);
   anchor.add(model);
-
   return anchor;
 }
 
-function buildAvatar(scope, look) {
+function buildAvatar(scope, look, ownHeight = null, houseId = null) {
   const spec = STYLES[scope] ?? STYLES.lobby;
-
-  const style = {
-    ...defaultLook(scope),
-    ...look,
-  };
-
+  const style = { ...defaultLook(scope), ...look };
+  const house = scope === 'wizard' ? hogwartsHouseColors(houseId) : null;
+  // A Sorting Hat result takes precedence over the previous generic outfit.
+  // Appearance, hair, shoes and skin still use the player's own look.
+  if (house) {
+    style.outfit = 'classic';
+    style.outfitColor = SORTED_SCHOOL_ROBE;
+  }
   const classic = style.outfit === 'classic';
-
-  // 캐릭터로 변신 / 영화 복장만 입기
-  const character =
-    style.appearanceMode !== 'costume'
-      ? CHARACTER_OPTIONS[scope]?.find(
-        item => item.id === style.character
-      )
-      : null;
-
+  const character = style.appearanceMode !== 'costume'
+    ? CHARACTER_OPTIONS[scope]?.find(item => item.id === style.character)
+    : null;
   const chosenId = character?.id ?? `player-${scope}`;
   const species = character?.species ?? 'human';
-  const height = character?.height ?? spec.height;
-
+  const height = ownHeight ?? character?.height ?? spec.height;
   const options = {
     style,
-
+    cuteAvatar: chosenId.startsWith('player-'),
+    playerAvatar: chosenId.startsWith('player-'),
     glasses: style.accessory === 'glasses',
-
-    scarf:
-      style.accessory === 'scarf'
-        ? '#edb56f'
-        : scope === 'frozen' && classic
-          ? '#c6a5d5'
-          : null,
-
+    hogwartsHouse: house?.id ?? null,
+    scarf: house ? null : style.accessory === 'scarf' ? '#edb56f'
+      : scope === 'frozen' && classic ? '#c6a5d5' : null,
     badge: style.accessory === 'badge',
-
     cloak: classic && scope === 'wizard',
-
-    apron:
-      scope === 'spirit' && classic
-        ? '#f2d7b0'
-        : null,
-
-    vest: !classic
-      ? scope === 'spirit'
-        ? '#b8d5c5'
-        : '#e7bf90'
-      : null,
-
+    apron: scope === 'spirit' && classic ? '#f2d7b0' : null,
+    vest: !classic ? (scope === 'spirit' ? '#b8d5c5' : '#e7bf90') : null,
     bun: style.hair === 'bun',
     braid: style.hair === 'braid',
-
-    longHair: [
-      'hermione',
-      'haku',
-      'elsa',
-      'anna',
-    ].includes(chosenId),
-
-    pony: [
-      'chihiro',
-      'lin',
-    ].includes(chosenId),
-
-    dress:
-      ['elsa', 'anna'].includes(chosenId) ||
+    longHair: ['hermione', 'haku', 'elsa', 'anna'].includes(chosenId),
+    pony: ['chihiro', 'lin'].includes(chosenId),
+    dress: ['elsa', 'anna'].includes(chosenId) ||
       (scope === 'emotion' && classic),
-
-    trim:
-      scope === 'wizard'
-        ? '#b78c57'
-        : scope === 'frozen'
-          ? '#b4ddde'
-          : '#e3bfb1',
+    hat: scope === 'mario' && classic ? 'cap' : null,
+    trim: scope === 'wizard' ? '#b78c57'
+      : scope === 'frozen' ? '#b4ddde' : '#e3bfb1',
   };
-
-  const stage = createStage(
-    new THREE.Group(),
-    []
-  );
-
-  const colors = [
-    style.outfitColor,
-    style.skin,
-    style.hairColor,
-  ];
-
-  const marioId = character?.id ?? 'driver';
-
-  // 마리오 계열은 기존 마리오 전용 제작기를 사용.
-  // 다른 영화 캐릭터는 기존 makeModel 제작기를 사용.
-  const model =
-    scope === 'mario'
-      ? makeMarioCharacter(
-        stage,
-        marioId,
-        height,
-        style
-      )
-      : makeModel(
-        stage,
-        chosenId,
-        species,
-        colors,
-        height,
-        options
-      );
-
-  model.root.name =
-    `Player avatar ${scope} ${chosenId}`;
-
-  return {
-    ...model,
-    focus: height * .77,
-  };
+  const stage = createStage(new THREE.Group(), []);
+  const colors = [style.outfitColor, style.skin, style.hairColor];
+  // Use the SAME human body/face renderer in every film, including Mario.
+  // Only its costume and accessories change between worlds.
+  const model = makeModel(stage, chosenId, species, colors, height, options);
+  model.root.name = `Player avatar ${scope} ${chosenId}`;
+  return { ...model, focus: height * .77 };
 }
 
 export function disposeAvatar(model) {
   if (!model) return;
-
   model.root.removeFromParent();
-
+  const bagRoot = model.root.getObjectByName('Player backpack');
+  if (bagRoot) {
+    bagRoot.traverse(object => {
+      if (!object.isMesh) return;
+      object.geometry.dispose();
+      object.material.dispose();
+    });
+    bagRoot.removeFromParent();
+  }
   if (model.shared) return;
-
   const materials = new Set();
-
   model.root.traverse(object => {
     if (object.isMesh && object.material) {
-      const list = Array.isArray(object.material)
-        ? object.material
-        : [object.material];
-
-      for (const item of list) {
-        materials.add(item);
-      }
+      // The custom hairstyle and tapered-limb meshes are created for this
+      // avatar only. Dispose their geometries when a wardrobe look changes.
+      // Shared scene/primitive geometries must never be disposed here.
+      if (object.userData.avatarOwnedGeometry) object.geometry?.dispose();
+      if (object.isSkinnedMesh) object.skeleton?.dispose();
+      const list = Array.isArray(object.material) ? object.material : [object.material];
+      for (const item of list) materials.add(item);
     }
   });
-
-  for (const material of materials) {
-    material.dispose();
-  }
+  for (const material of materials) material.dispose();
 }
 
 export function createPlayerAvatar(player, original) {
   const originalAnimator = player.anim;
-
   const stockHand = new THREE.Group();
   stockHand.name = 'Starter hand socket';
-
   const arm = original.getObjectByName('arm-right');
-
   (arm ?? original).add(stockHand);
-
-  if (arm) {
-    stockHand.position.set(0, -.125, .048);
-  } else {
-    stockHand.position.set(.27, .63, .17);
-  }
-
+  if (arm) stockHand.position.set(0, -.125, .048);
+  else stockHand.position.set(.27, .63, .17);
   const hand = new THREE.Group();
   hand.name = 'Player hand attachment';
-
   stockHand.add(hand);
 
   let visual = null;
   let held = false;
   let override = null;
   let mood = 'calm';
+  let listening = null;
   let clip = 'idle';
   let time = 0;
   let stride = 0;
-
-  // 실제로 플레이하는 장소와 선택한 캐릭터의 세계를 구분
   let currentScope = 'lobby';
   let activeTheme = 'lobby';
   let appearanceSource = null;
+  const backpack = createBackpack(player);
+  const refreshBackpack = () => {
+    const state = appearanceSource?.();
+    backpack.update(state?.bagStyle ?? 'canvas');
+    backpack.setHeight(player.cameraHeight ?? 1.5);
+  };
+  globalThis.addEventListener?.('movie-worlds-bag-change', refreshBackpack);
+  // NPC dialogue is still controlled by the existing interaction panel.
+  // Listening never stops walking, magic or any other player-controlled action.
+  globalThis.addEventListener?.('movie-worlds-dialogue-reaction', event => {
+    const cue = event?.detail;
+    if (!cue || typeof cue.gesture !== 'string') return;
+    listening = {
+      gesture: cue.gesture,
+      mood: cue.mood ?? 'calm',
+      remaining: Math.max(0, Math.min(3, Number(cue.duration) || 1.5)),
+    };
+  });
 
   const motor = {
-    play(next) {
-      clip = next;
-    },
-
-    has() {
-      return false;
-    },
-
+    play(next) { clip = next; },
+    has() { return false; },
     update(dt) {
       time += dt;
-
-      const moving =
-        clip === 'walk' ||
-        clip === 'sprint';
-
-      if (moving) {
-        stride += dt * (
-          clip === 'sprint' ? 2.7 : 1.25
-        );
+      const moving = clip === 'walk' || clip === 'sprint';
+      if (moving) stride += dt * (clip === 'sprint' ? 2.7 : 1.25);
+      if (listening) {
+        listening.remaining -= Math.max(0, dt);
+        if (listening.remaining <= 0) listening = null;
       }
-
-      visual?.pose(
-        dt,
-        override ?? (
-          moving ? 'walk' : 'idle'
-        ),
-        time,
-        stride,
-        held,
-        mood
-      );
+      const reaction = override ? null : listening;
+      visual?.pose(dt, override ?? (moving ? 'walk' : reaction?.gesture ?? 'idle'),
+        time, stride, held, reaction?.mood ?? mood, 1, !reaction);
+      backpack.updateMotion(dt, { moving, sprint: clip === 'sprint', stride });
     },
   };
-
   const stockClips = {
-    reach: 'pick-up',
-    eat: 'interact-right',
-    drink: 'interact-right',
-    book: 'interact-right',
-    wand: 'attack-melee-right',
-    throw: 'attack-melee-right',
-    pour: 'interact-right',
+    reach: 'pick-up', eat: 'interact-right', drink: 'interact-right',
+    book: 'interact-right', wand: 'attack-melee-right',
+    throw: 'attack-melee-right', pour: 'interact-right',
     memory: 'interact-right',
   };
 
   function apply(scope, look, nextMood) {
     mood = nextMood;
+    listening = null;
     override = null;
     currentScope = scope;
 
     const state = appearanceSource?.();
-    const preferred = state?.avatarTheme;
-
-    // 저장된 캐릭터 세계가 있으면
-    // 실제 방문한 세계보다 해당 외형을 우선 사용
-    activeTheme = Object.hasOwn(STYLES, preferred)
-      ? preferred
-      : scope;
-
-    const activeLook =
-      activeTheme === scope
-        ? (
-          state?.looks?.[activeTheme] ??
-          look
-        )
-        : (
-          state?.looks?.[activeTheme] ??
-          null
-        );
+    // The player's face, skin, hair and proportions always originate in the
+    // lobby. Entering a film changes costume only, never turns the player into
+    // the lead movie character. Existing per-world outfit choices are retained.
+    const lobbyLook = { ...defaultLook('lobby'), ...state?.looks?.lobby };
+    const worldLook = scope === 'lobby'
+      ? lobbyLook
+      : { ...defaultLook(scope), ...state?.looks?.[scope], ...look };
+    activeTheme = scope;
+    const personal = ['face', 'eyes', 'eyebrows', 'hair', 'skin',
+      'hairColor', 'eyeColor', 'shoeColor'];
+    const activeLook = { ...worldLook };
+    for (const key of personal) activeLook[key] = lobbyLook[key];
+    activeLook.appearanceMode = 'costume';
+    activeLook.character = null;
+    const ownHeight = STYLES.lobby.height;
 
     hand.removeFromParent();
     disposeAvatar(visual);
-
-    visual =
-      activeTheme === 'lobby' && !activeLook
-        ? null
-        : buildAvatar(
-          activeTheme,
-          activeLook
-        );
-
+    const houseId = scope === 'wizard' ? state?.hogwartsHouse : null;
+    visual = buildAvatar(activeTheme, activeLook, ownHeight, houseId);
     original.visible = !visual;
-
     player.emote = 0;
-
-    player.anim = visual
-      ? motor
-      : originalAnimator;
-
+    player.anim = visual ? motor : originalAnimator;
     player.anim.play('idle');
-
-    player.cameraHeight =
-      visual?.focus ??
-      Player.CAMERA_HEIGHT;
-
+    player.cameraHeight = visual?.focus ?? Player.CAMERA_HEIGHT;
     player.radius = Player.RADIUS;
+    refreshBackpack();
+    backpack.updateMotion(.016);
 
     if (visual) {
       player.obj.add(visual.root);
-
-      visual.pose(
-        1,
-        'idle',
-        time,
-        stride,
-        held,
-        mood
-      );
+      visual.pose(1, 'idle', time, stride, held, mood);
     }
+    syncKartVisibility();
+    (visual?.handSocket ?? stockHand).add(hand);
+    pushOut(player.pos, player.radius, player.colliders);
+  }
 
-    (
-      visual?.handSocket ??
-      stockHand
-    ).add(hand);
-
-    pushOut(
-      player.pos,
-      player.radius,
-      player.colliders
-    );
+  function syncKartVisibility(nextAction = override) {
+    const driving = nextAction === 'drive';
+    if (visual?.root) visual.root.visible = !driving;
+    if (backpack?.root) backpack.root.visible = !driving;
+    if (!visual) original.visible = !driving;
   }
 
   function action(next) {
     if (next === override) return;
-
     override = next;
-
-    if (!visual && stockClips[next]) {
-      player.oneShot(stockClips[next]);
-    }
+    syncKartVisibility(next);
+    if (!visual && stockClips[next]) player.oneShot(stockClips[next]);
   }
 
   function preview(scope, look) {
-    if (
-      scope !== 'lobby' ||
-      look
-    ) {
-      return buildAvatar(scope, look);
+    if (scope !== 'lobby' || look) {
+      const houseId = scope === 'wizard' ? appearanceSource?.()?.hogwartsHouse : null;
+      return buildAvatar(scope, look, null, houseId);
     }
-
     const root = clone(original);
-
-    root
-      .getObjectByName('Starter hand socket')
-      ?.removeFromParent();
-
+    root.getObjectByName('Starter hand socket')?.removeFromParent();
     root.visible = true;
-
-    return {
-      root,
-      shared: true,
-      focus: Player.CAMERA_HEIGHT,
-      pose() { },
-    };
+    return { root, shared: true, focus: Player.CAMERA_HEIGHT, pose() { } };
   }
 
   return {
@@ -369,29 +237,13 @@ export function createPlayerAvatar(player, original) {
     preview,
     action,
     hand,
-
-    // 기존 월드 저장 상태를 읽기만 함
     setAppearanceSource(reader) {
-      appearanceSource =
-        typeof reader === 'function'
-          ? reader
-          : null;
+      appearanceSource = typeof reader === 'function' ? reader : null;
+      refreshBackpack();
     },
-
-    get currentScope() {
-      return currentScope;
-    },
-
-    get activeTheme() {
-      return activeTheme;
-    },
-
-    hold(value) {
-      held = value;
-    },
-
-    mood(next) {
-      mood = next;
-    },
+    get currentScope() { return currentScope; },
+    get activeTheme() { return activeTheme; },
+    hold(value) { held = value; },
+    mood(next) { mood = next; },
   };
 }

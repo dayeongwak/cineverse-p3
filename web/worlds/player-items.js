@@ -1,8 +1,8 @@
-
 import * as THREE from 'three';
 import { pushOut } from '../physics.js';
 import { ITEMS, itemModel } from './item-models.js';
 import { connectGiftInventory } from './npc-gifts.js';
+import { canStoreItem, bagCapacity, bagUsed } from './game-progression.js';
 
 const { smoothstep, clamp } = THREE.MathUtils;
 
@@ -81,8 +81,9 @@ export function createPlayerItems(player, avatar, progress, notify) {
   }
 
   function contextItems() {
-    return [...items.values()].filter(
-      item => item.spec.world === context?.world
+    return [...items.values()].filter(item =>
+      item.spec.world === context?.world ||
+      (item.spec.portable && ['held', 'bag'].includes(saved(item)?.place))
     );
   }
 
@@ -171,7 +172,7 @@ export function createPlayerItems(player, avatar, progress, notify) {
 
     for (const spec of ITEMS) {
       if (
-        spec.world === context.world &&
+        (spec.world === context.world || spec.portable) &&
         !items.has(spec.id)
       ) {
         items.set(spec.id, {
@@ -209,6 +210,13 @@ export function createPlayerItems(player, avatar, progress, notify) {
     const spec = ITEMS.find(
       item => item.id === id
     );
+
+    if (!canStoreItem(state)) {
+      return {
+        ok: false,
+        message: `가방이 가득 찼어 (${bagUsed(state)}/${bagCapacity(state)}칸). 더 큰 가방으로 바꾸거나 소품을 사용해 줘.`
+      };
+    }
 
     const cost = spec.costCoins ?? 0;
 
@@ -280,7 +288,7 @@ export function createPlayerItems(player, avatar, progress, notify) {
 
     if (
       !item ||
-      item.spec.world !== context.world ||
+      (item.spec.world !== context.world && !item.spec.portable) ||
       saved(item)?.place !== 'bag'
     ) {
       return false;
@@ -334,6 +342,15 @@ export function createPlayerItems(player, avatar, progress, notify) {
     }
   );
 
+  // Inventory's Use button requests the exact same F-key action.
+  globalThis.addEventListener?.('movie-worlds-use-souvenir', event => {
+    const id = event.detail?.id;
+    const current = held();
+    if (current?.spec.id === id && !action && !flight) {
+      if (!use()) notify('지금은 아이템을 사용할 수 없어.');
+    }
+  });
+
   function closest() {
     if (!context || held()) return null;
 
@@ -376,6 +393,10 @@ export function createPlayerItems(player, avatar, progress, notify) {
 
   function start(kind, item, duration) {
     if (!item || action) return false;
+    if (kind === 'pick' && !canStoreItem(state)) {
+      notify(`가방이 가득 찼어 (${bagUsed(state)}/${bagCapacity(state)}칸). 상점에서 더 큰 가방을 구매해 줘.`);
+      return false;
+    }
 
     action = {
       kind,

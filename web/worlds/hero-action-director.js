@@ -7,11 +7,9 @@ import { buildDemonstration, sampleDemonstration } from './hero-demonstrations.j
 const SOURCE = 'hero-action-director';
 const ACTORS = Object.freeze({
   quidditch: { id: 'harry', world: 'wizard', area: 'pitch', label: '해리와 함께 퀴디치 경기 중' },
-  jump: { id: 'mario', world: 'mario', area: 'jungle', label: '마리오와 함께 점프 중' },
   kart: { id: 'peach', world: 'mario', area: 'rainbow', label: '피치와 함께 카트 경기 중' },
   chores: { id: 'chihiro', world: 'spirit', area: 'baths', label: '치히로와 함께 수건 정리 중' },
   memoryPuzzle: { id: 'joy', world: 'emotion', area: 'headquarters', label: '기쁨이와 기억 구슬 정리 중' },
-  icePuzzle: { id: 'elsa', world: 'frozen', area: 'iceHall', label: '엘사와 눈꽃 마법 중' },
 });
 
 export function partnerFor(type) {

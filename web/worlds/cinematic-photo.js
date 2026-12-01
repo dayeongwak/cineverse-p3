@@ -12,9 +12,16 @@ export const PHOTO_LOOKS = Object.freeze({
 });
 
 export const PHOTO_WORLD_LABELS = Object.freeze({
-  lobby: 'MOVIE WORLDS', wizard: 'THE WIZARDING WORLD',
+  lobby: 'CINEVERSE', wizard: 'THE WIZARDING WORLD',
   spirit: 'SPIRITED AWAY', emotion: 'INSIDE OUT',
   mario: 'SUPER MARIO', frozen: 'FROZEN',
+});
+
+// Automatically match the visual grading of the entered film world.
+// The player can still select any of the existing looks in the panel.
+export const PHOTO_WORLD_DEFAULTS = Object.freeze({
+  lobby: 'cinema', wizard: 'golden', spirit: 'golden',
+  emotion: 'dream', mario: 'cinema', frozen: 'winter',
 });
 
 const LIMIT = 22;
@@ -63,7 +70,7 @@ function makeElement(tag, className, content) {
   return element;
 }
 
-export function createCinematicPhotoMode({ renderer, camera, player, companion, portalTravel }) {
+export function createCinematicPhotoMode({ renderer, scene = null, camera, player, companion, portalTravel }) {
   const styles = makeElement('style');
   styles.textContent = `
     body.movie-photo-active #hud,
@@ -96,7 +103,7 @@ export function createCinematicPhotoMode({ renderer, camera, player, companion, 
   const frame = makeElement('div', 'movie-photo-frame');
   frame.setAttribute('aria-hidden', 'true');
   const grid = makeElement('div', 'movie-photo-grid');
-  const title = makeElement('span', 'movie-photo-caption', 'MOVIE WORLDS');
+  const title = makeElement('span', 'movie-photo-caption', 'CINEVERSE');
   frame.append(grid, title);
   const panel = makeElement('section', 'movie-photo-panel');
   panel.setAttribute('role', 'region');
@@ -161,7 +168,7 @@ export function createCinematicPhotoMode({ renderer, camera, player, companion, 
     subjectSelect.value = selected;
     lastWorld = context?.world ?? 'lobby';
     lastArea = context?.area ?? 'cinema';
-    title.textContent = PHOTO_WORLD_LABELS[lastWorld] ?? 'MOVIE WORLDS';
+    title.textContent = PHOTO_WORLD_LABELS[lastWorld] ?? 'CINEVERSE';
   }
 
   function openMode(orbit) {
@@ -173,12 +180,12 @@ export function createCinematicPhotoMode({ renderer, camera, player, companion, 
     fov = 44;
     beforeFov = camera.fov;
     selected = 'player';
-    look = 'cinema';
     shape = 'wide';
-    lookSelect.value = look;
-    renderer.domElement.style.filter = PHOTO_LOOKS[look].filter;
     shapeSelect.value = shape;
     refreshSubjects();
+    look = PHOTO_WORLD_DEFAULTS[lastWorld] ?? 'cinema';
+    lookSelect.value = look;
+    renderer.domElement.style.filter = PHOTO_LOOKS[look].filter;
     open = true;
     document.body.classList.add('movie-photo-active');
     grid.hidden = false;
@@ -256,6 +263,9 @@ export function createCinematicPhotoMode({ renderer, camera, player, companion, 
 
   function saveShot() {
     if (!open) return false;
+    // Only the photo button needs a retained frame; avoid holding the full
+    // drawing buffer for the entire 3D game. The mock photo test omits scene.
+    if (scene && typeof renderer.render === 'function') renderer.render(scene, camera);
     const source = renderer.domElement;
     const crop = photoFrameCrop(source.width, source.height, shape);
     if (!crop) return false;
@@ -273,10 +283,10 @@ export function createCinematicPhotoMode({ renderer, camera, player, companion, 
     ctx.fillRect(0, output.height - fontSize * 3.1, output.width, fontSize * 3.1);
     ctx.font = `600 ${fontSize}px system-ui, sans-serif`;
     ctx.fillStyle = '#fff5df';
-    ctx.fillText(PHOTO_WORLD_LABELS[lastWorld] ?? 'MOVIE WORLDS', margin, output.height - fontSize * 1.15);
+    ctx.fillText(PHOTO_WORLD_LABELS[lastWorld] ?? 'CINEVERSE', margin, output.height - fontSize * 1.15);
     ctx.font = `${Math.round(fontSize * .7)}px system-ui, sans-serif`;
     ctx.fillStyle = '#e9d1b0';
-    ctx.fillText(`MOVIE WORLDS  ·  ${lastArea}`, margin, output.height - fontSize * .30);
+    ctx.fillText(`CINEVERSE  ·  ${lastArea}`, margin, output.height - fontSize * .30);
     try {
       const anchor = document.createElement('a');
       anchor.href = output.toDataURL('image/png');
@@ -284,6 +294,24 @@ export function createCinematicPhotoMode({ renderer, camera, player, companion, 
       document.body.append(anchor);
       anchor.click();
       anchor.remove();
+      // The album stores only a tiny preview. Full-resolution PNG remains a
+      // normal browser download, never a large localStorage attachment.
+      if (typeof CustomEvent !== 'undefined' &&
+          typeof globalThis.dispatchEvent === 'function') {
+        let thumbnail = '';
+        try {
+          const small = document.createElement('canvas');
+          small.width = 176;
+          small.height = Math.max(1, Math.round(176 * output.height / output.width));
+          small.getContext('2d')?.drawImage(output, 0, 0, small.width, small.height);
+          thumbnail = small.toDataURL('image/jpeg', .65);
+        } catch { /* The saved PNG is still valid even if preview is unavailable. */ }
+        globalThis.dispatchEvent(new CustomEvent('cineverse-photo-saved', {
+          detail: { world: lastWorld, area: lastArea,
+            subject: subjects.find(item => item.id === selected)?.name ?? '나의 영화 장면',
+            thumbnail },
+        }));
+      }
       return true;
     } catch (error) {
       console.error('[Movie Worlds] 사진 저장 실패:', error);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  photoFrameCrop, photoSubjects, PHOTO_LOOKS,
+  photoFrameCrop, photoSubjects, PHOTO_LOOKS, PHOTO_WORLD_DEFAULTS,
   createCinematicPhotoMode,
 } from '../web/worlds/cinematic-photo.js';
 
@@ -88,6 +88,7 @@ test('camera mode holds gameplay input, captures PNG and restores FOV', () => {
     assert.equal(photo.openMode({yaw:0,pitch:.2,dist:7}),true);
     assert.equal(photo.active,true);
     assert.equal(photo.subjects.length,3);
+    assert.equal(renderer.domElement.style.filter, PHOTO_LOOKS.winter.filter);
     photo.handleKey({code:'KeyE',repeat:false});
     assert.equal(photo.selectedSubject,'pet');
     photo.update(camera,.033,1.03);
@@ -111,11 +112,17 @@ test('is wired to main render loop and first-run launcher', async () => {
   const main=await readFile(new URL('../web/main.js',import.meta.url),'utf8');
   assert.match(main,/createCinematicPhotoMode/);
   assert.match(main,/photoMode\.update\(camera, dt/);
-  assert.match(main,/locked = portalTravel\.controlsLocked \|\| companion\.openNow \|\| photoMode\.active/);
+  assert.match(main,/locked = portalTravel\.controlsLocked \|\| portalTravel\.screeningRoomOpen \|\| companion\.openNow \|\| photoMode\.active/);
   assert.match(main,/e\.code === 'KeyO'/);
   const launcher=await readFile(new URL('../START-MOVIE-WORLDS.cmd',import.meta.url),'utf8');
   assert.match(launcher,/call npm\.cmd ci/);
   const runner=await readFile(new URL('../start-game.mjs',import.meta.url),'utf8');
   assert.match(runner,/'scene\.json'/);
   assert.match(runner,/'assets'/);
+});
+
+
+test('every film has a fitting default photograph grade without adding render passes',()=>{
+  assert.deepEqual(Object.keys(PHOTO_WORLD_DEFAULTS),['lobby','wizard','spirit','emotion','mario','frozen']);
+  for(const look of Object.values(PHOTO_WORLD_DEFAULTS)) assert.ok(PHOTO_LOOKS[look]);
 });

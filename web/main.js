@@ -1,4 +1,6 @@
-
+import './hud-layout.js';
+import './clean-hud.js';
+import './location-visuals.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -18,6 +20,20 @@ import { createPetCompanion } from './worlds/pet-companion.js';
 import { createRenderBudget } from './worlds/render-budget.js';
 import { createCinematicPhotoMode } from './worlds/cinematic-photo.js';
 import { createGraphicsDirector } from './worlds/graphics-director.js';
+import { createDayNightCycle } from './worlds/day-night-cycle.js';
+import { setCinematicAtmosphereEnabled } from './worlds/cinematic-atmosphere.js';
+import { createCinematicArrival } from './worlds/cinematic-arrival.js';
+import { createVisualDiagnostics } from './visual-diagnostics.js';
+import { createCgLectureInspector } from './cg-lecture-inspector.js';
+import { filmExposureFor } from './worlds/film-color-bible.js';
+import { cameraLookAhead } from './worlds/camera-composition.js';
+import { createJourneyAlbum } from './worlds/journey-album.js';
+import { createResidentBonds } from './worlds/npc-friendship.js';
+import { createNpcConversationMemory } from './worlds/npc-conversation-memory.js';
+import { createCompanionActivityPanel } from './worlds/npc-companion-activity-panel.js';
+import { createFootprintTrails, footstepVolume } from './worlds/footprint-trails.js';
+import { createFilmAmbientSparkles } from './worlds/film-ambient-sparkles.js';
+import { createReactiveWeather } from './worlds/reactive-weather.js';
 
 // ============================================================
 // 기본 설정
@@ -31,8 +47,10 @@ const CLICK_PIXELS = 5;
 // ============================================================
 
 const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  preserveDrawingBuffer: true
+  // MSAA is costly on low-memory devices; the adaptive pixel ratio already
+  // handles clarity for better-equipped computers.
+  antialias: (navigator.deviceMemory ?? 8) > 4,
+  preserveDrawingBuffer: false // avoid permanently retaining the previous full-resolution frame
 });
 
 const renderBudget = createRenderBudget(renderer, {
@@ -43,11 +61,14 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMappingExposure = 1.02;
-const FILM_EXPOSURE = { lobby: 1.02, wizard: .95, spirit: 1.00, emotion: 1.08, mario: 1.11, frozen: 1.03 };
+// Colour bible controls room-specific film exposure, avoiding one global
+// exposure washing out Arendelle's snow or Mario's pink castle.
+const FILM_EXPOSURE = filmExposureFor;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 document.body.appendChild(renderer.domElement);
+const visualDiagnostics = createVisualDiagnostics(renderer);
 
 const scene = new THREE.Scene();
 
@@ -93,17 +114,13 @@ hdr.dispose();
 pmrem.dispose();
 
 // 태양광
-const sunDir = new THREE.Vector3(
-  ...data.sun.direction
-).normalize();
-
 const sun = new THREE.DirectionalLight(
   new THREE.Color(...data.sun.color),
   data.sun.intensity * 1.2
 );
 
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024);
 
 Object.assign(sun.shadow.camera, {
   left: -24,
@@ -118,6 +135,25 @@ sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.02;
 
 scene.add(sun, sun.target);
+
+// Avoid allocating a 2048² shadow atlas in the default mode. Update only when
+// the player chooses a different graphics preset; this avoids repeated GPU
+// texture reallocation during navigation or racing.
+function applyShadowPreset() {
+  const mode=renderBudget.mode;
+  const size=mode === 'quality' ? 1536 : mode === 'performance' ? 512 : 1024;
+  if (sun.shadow.mapSize.x !== size) {
+    sun.shadow.map?.dispose?.();
+    sun.shadow.map=null;
+    sun.shadow.mapSize.set(size,size);
+    sun.shadow.needsUpdate=true;
+  }
+  renderer.shadowMap.enabled=mode !== 'performance';
+  document.body.dataset.graphicsMode=mode;
+}
+applyShadowPreset();
+document.getElementById('graphics-quality')?.addEventListener('change', applyShadowPreset);
+
 
 // 바닥
 const ground = new THREE.Mesh(
@@ -239,11 +275,67 @@ const ball = new Ball(ballMesh);
 // Hide the starter-pack dog mesh BEFORE portalTravel records lobby visibility.
 // Its existing dog AI still controls greetings and ball fetching in the lobby.
 dog.obj.visible = false;
-const portalTravel = createPortalTravel({ scene, player, dog, ballMesh, colliders, ground, avatar });
+const npcBonds = createResidentBonds();
+const npcDialogueMemory = createNpcConversationMemory();
+const portalTravel = createPortalTravel({ scene, player, dog, ballMesh, colliders, ground, avatar, npcBonds, npcDialogueMemory, screenCanvas:renderer.domElement });
+const cgInspector = createCgLectureInspector({ scene, camera, player,
+  getRoomKey: () => portalTravel.inWorld
+    ? `${portalTravel.petContext.world}/${portalTravel.petContext.area}` : 'lobby',
+  isBusy: () => portalTravel.controlsLocked || portalTravel.editorOpen,
+});
 const companion = await createPetCompanion({ scene, player, dog });
-const portalViews = createPortalViews({ scene, player, dog, ballMesh, ground, companion });
-const photoMode = createCinematicPhotoMode({ renderer, camera, player, companion, portalTravel });
+const portalViews = createPortalViews({ scene, player, dog, ballMesh, ground, companion, disabled:true });
+const photoMode = createCinematicPhotoMode({ renderer, scene, camera, player, companion, portalTravel });
 const graphicsDirector = createGraphicsDirector({ renderer, scene, sun });
+const dayNight = createDayNightCycle({ scene, sun });
+const cinematicArrival = createCinematicArrival({ camera });
+const journeyAlbum = createJourneyAlbum({bonds:npcBonds});
+portalTravel.setMemoryGallerySource(()=>journeyAlbum.data);
+const friendshipNotice = document.createElement('div');
+friendshipNotice.id = 'cineverse-friendship-unlock';
+friendshipNotice.hidden = true;
+friendshipNotice.setAttribute('role','status');
+friendshipNotice.setAttribute('aria-live','polite');
+friendshipNotice.style.cssText = 'position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:114;max-width:calc(100vw - 32px);pointer-events:none;text-align:center;padding:10px 16px;border:1px solid #eed5b0;border-radius:13px;background:#292637f0;color:#fff2df;font:600 13px/1.5 system-ui;box-shadow:0 9px 25px #0006';
+document.body.append(friendshipNotice);
+let friendshipNoticeTimer = null;
+function showFriendshipUnlock(name) {
+  friendshipNotice.textContent = `${name}와 친해졌어! 다음에 함께 장소를 구경하면 특별 활동이 열려.`;
+  friendshipNotice.hidden = false;
+  clearTimeout(friendshipNoticeTimer);
+  friendshipNoticeTimer = setTimeout(()=>{friendshipNotice.hidden=true;},4200);
+}
+const companionActivityPanel = createCompanionActivityPanel();
+globalThis.addEventListener?.('cineverse-companion-activity-start',event => {
+  if(companionActivityPanel.open(event.detail)) {
+    event.preventDefault();
+    keys.clear();
+    walkTarget=null;
+  }
+});
+globalThis.addEventListener?.('cineverse-companion-activity-end',event => {
+  if(companionActivityPanel.actor===event.detail?.actor)companionActivityPanel.dismiss();
+});
+globalThis.addEventListener?.('cineverse-companion-activity-record',event => {
+  const detail=event.detail;
+  const before=npcBonds.level(detail.world,detail.actorId);
+  npcBonds.share(detail);
+  const after=npcBonds.level(detail.world,detail.actorId);
+  if(before<2 && after>=2)showFriendshipUnlock(detail.actorName??'주민');
+  npcDialogueMemory.rememberActivity(detail);
+  journeyAlbum.recordActivity(event.detail);
+});
+globalThis.addEventListener?.('cineverse-npc-met',event => {
+  const world=portalTravel.petContext.world;
+  npcBonds.meet(world,event.detail);
+  journeyAlbum.recordEncounter(world,event.detail);
+});
+const footprintTrails = createFootprintTrails(scene);
+const filmGlints = createFilmAmbientSparkles(scene);
+// Reuse the clock's solar illumination; weather adds 3D geometry and PBR puddles.
+const reactiveWeather = createReactiveWeather({ scene, sun, readHour: () => dayNight.hour });
+portalTravel.setWeatherReader(() => reactiveWeather.current);
+portalTravel.setWorldHourReader(() => dayNight.hour);
 
 // ============================================================
 // 캐릭터 이벤트
@@ -272,10 +364,8 @@ const up = (q, h) => (
 );
 
 player.onStep.push((pl) => {
-  sound.play(
-    'step_grass',
-    pl.pos.clone()
-  );
+  const {world, area}=portalTravel.petContext;
+  sound.play('step_grass', pl.pos.clone(), footstepVolume(world, area));
 });
 
 player.onThrow.push((pl) => {
@@ -382,7 +472,8 @@ function select(obj) {
 }
 
 function click(mx, my) {
-  if (portalTravel.controlsLocked || photoMode.active) return;
+  if (portalTravel.screeningRoomOpen) return;
+  if (portalTravel.controlsLocked || photoMode.active || companionActivityPanel.openNow) return;
   if (portalTravel.handleLobbyPosterClick(mx, my, camera, renderer.domElement)) {
     walkTarget = null;
     select(null);
@@ -448,6 +539,9 @@ const cam = {
     .clone()
     .add(new THREE.Vector3(0, player.cameraHeight, 0))
 };
+const lastCameraPlayerPosition = player.pos.clone();
+const cameraMotion = new THREE.Vector3();
+const cameraGoal = new THREE.Vector3();
 
 function camForward() {
   return new THREE.Vector3(
@@ -466,14 +560,17 @@ function resetCamera() {
 }
 
 function updateCamera(dt) {
-  const goal = player.pos.clone().add(
-    new THREE.Vector3(0, player.cameraHeight, 0)
-  );
-
-  cam.target.lerp(
-    goal,
-    1 - Math.exp(-10 * dt)
-  );
+  // Gentle look-ahead shows the route ahead without sudden camera snaps.
+  // Teleports, conversations and camera locks suppress the prediction.
+  const deltaX = player.pos.x - lastCameraPlayerPosition.x;
+  const deltaZ = player.pos.z - lastCameraPlayerPosition.z;
+  const offset = cameraLookAhead(deltaX, deltaZ, dt,
+    portalTravel.controlsLocked || photoMode.active || journeyAlbum.openNow);
+  cameraMotion.set(offset.x, 0, offset.z);
+  lastCameraPlayerPosition.copy(player.pos);
+  cameraGoal.copy(player.pos).setY(player.pos.y + player.cameraHeight).add(cameraMotion);
+  if (Math.hypot(deltaX, deltaZ) > 2) cam.target.copy(cameraGoal);
+  else cam.target.lerp(cameraGoal, 1 - Math.exp(-8.5 * dt));
 
   const cp = Math.cos(cam.pitch);
 
@@ -499,7 +596,7 @@ function updateCamera(dt) {
   sun.target.position.copy(player.pos);
 
   sun.position.copy(player.pos)
-    .addScaledVector(sunDir, -60);
+    .addScaledVector(dayNight.direction, 60);
 }
 
 // ============================================================
@@ -521,15 +618,39 @@ function afterWorldTravel() {
       0
     )
   );
+  lastCameraPlayerPosition.copy(player.pos);
+  cameraMotion.set(0, 0, 0);
 }
 
 addEventListener('keydown', (e) => {
+  if (portalTravel.screeningRoomOpen) {
+    if (portalTravel.handleScreeningKey(e)) e.preventDefault();
+    keys.clear(); walkTarget = null;
+    return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (companionActivityPanel.openNow) {
+    if (companionActivityPanel.handleKey(e)) e.preventDefault();
+    return;
+  }
+  if (journeyAlbum.openNow) {
+    if (journeyAlbum.handleKey(e)) e.preventDefault();
+    return;
+  }
+  if (e.code === 'KeyJ' && !e.repeat && !portalTravel.controlsLocked && !portalTravel.bossPlaying &&
+      !portalTravel.editorOpen && !photoMode.active && !companion.openNow) {
+    journeyAlbum.open();
+    keys.clear();
+    walkTarget = null;
+    e.preventDefault();
+    return;
+  }
+  if (cgInspector.handleKey(e)) { e.preventDefault(); return; }
   if (photoMode.active) {
     if (photoMode.handleKey(e)) e.preventDefault();
     return;
   }
-  if (e.code === 'KeyO' && !e.repeat && !portalTravel.controlsLocked && !companion.openNow) {
+  if (e.code === 'KeyO' && !e.repeat && !portalTravel.controlsLocked && !portalTravel.bossPlaying && !companion.openNow) {
     if (photoMode.openMode(cam)) {
       keys.clear();
       walkTarget = null;
@@ -541,11 +662,11 @@ addEventListener('keydown', (e) => {
     if (companion.key(e)) e.preventDefault();
     return;
   }
-  if (!portalTravel.controlsLocked && !portalTravel.editorOpen && companion.key(e)) {
+  if (!portalTravel.controlsLocked && !portalTravel.bossPlaying && !portalTravel.editorOpen && companion.key(e)) {
     e.preventDefault();
     return;
   }
-  if (e.code === 'KeyR' && !e.repeat && portalTravel.returnToCinema()) {
+  if (e.code === 'KeyR' && !e.repeat && !portalTravel.controlsLocked && !portalTravel.bossPlaying && portalTravel.returnToCinema()) {
     keys.clear();
     resetCamera();
     afterWorldTravel();
@@ -617,6 +738,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
 
     const a = document.createElement('a');
+    renderer.render(scene,camera); // one explicit capture frame; preserveDrawingBuffer stays off
     a.href = renderer.domElement.toDataURL('image/png');
     a.download = `shot_${Date.now()}.png`;
     a.click();
@@ -658,7 +780,7 @@ renderer.domElement.addEventListener(
 renderer.domElement.addEventListener(
   'pointermove',
   (e) => {
-    if (portalTravel.controlsLocked && !photoMode.active) return;
+    if ((portalTravel.controlsLocked || companionActivityPanel.openNow) && !photoMode.active) return;
     const rotating =
       (e.buttons & 1) !== 0 ||
       (e.buttons & 2) !== 0;
@@ -720,12 +842,17 @@ renderer.domElement.addEventListener(
       photoMode.zoom(e.deltaY);
       return;
     }
-    if (portalTravel.controlsLocked) return;
-
+    // World camera can zoom independently of movement locks. In tight
+    // interiors the collision camera still prevents clipping through walls.
+    let speed = 1;
+    try {
+      const preferences = JSON.parse(localStorage.getItem('movie-worlds-settings-v1') ?? '{}');
+      speed = THREE.MathUtils.clamp(Number(preferences.zoom) || 1, .5, 2);
+    } catch { /* private browsing still works */ }
     cam.dist = THREE.MathUtils.clamp(
-      cam.dist * 0.9 ** (-Math.sign(e.deltaY)),
-      3,
-      30
+      cam.dist * 0.9 ** (-Math.sign(e.deltaY) * speed),
+      1.0,
+      36
     );
   },
   { passive: false }
@@ -818,7 +945,8 @@ function step(dt) {
   }
 
   // 플레이어 이동 전에 먼저 시선 방향을 바꾼다.
-  const locked = portalTravel.controlsLocked || companion.openNow || photoMode.active;
+  const locked = portalTravel.controlsLocked || portalTravel.screeningRoomOpen || companion.openNow || photoMode.active ||
+    journeyAlbum.openNow || companionActivityPanel.openNow;
   if (!locked) updateKeyboardCamera(dt);
 
   const sprint =
@@ -829,8 +957,14 @@ function step(dt) {
 
   player.update(dt, locked ? stopped : moveInput(), !locked && sprint, portalTravel.guidedWalk);
 
-  if (portalTravel.update(simT, keys)) {
-    resetCamera();
+  if (portalTravel.update(simT, keys, cam.yaw)) {
+    if (portalTravel.lastTransitionContinuous) {
+      // Cross an ordinary doorway without snapping zoom, pitch or heading:
+      // the next room is the same scene viewed from its opposite side.
+      cam.yaw = portalTravel.cameraYaw;
+    } else {
+      resetCamera();
+    }
     afterWorldTravel();
   }
 
@@ -859,10 +993,26 @@ function step(dt) {
   companion.update(dt, petContext);
   const filmScope = petContext.world;
   const filmArea = petContext.area;
+  if (portalTravel.inWorld && !petContext.hidden) journeyAlbum.recordVisit(filmScope, filmArea);
+  footprintTrails.update(dt, player.pos, petContext, {
+    indoor: portalTravel.indoor,
+    locked: locked || petContext.hidden,
+    quality: renderBudget.mode,
+  });
+  filmGlints.update(dt, petContext, player.pos, renderBudget.mode);
   renderer.toneMappingExposure = THREE.MathUtils.damp(
-    renderer.toneMappingExposure, FILM_EXPOSURE[filmScope] ?? 1.02, 2.6, dt
+    renderer.toneMappingExposure, FILM_EXPOSURE(filmScope, filmArea), 2.6, dt
   );
   graphicsDirector.update(filmScope, filmArea, dt);
+  // The optional third-pass atmosphere respects the existing graphics setting.
+  // In Auto it switches off only after dynamic resolution has dropped this far.
+  setCinematicAtmosphereEnabled(renderBudget.mode === 'quality' ||
+    (renderBudget.mode !== 'performance' && renderBudget.ratio >= .95));
+  dayNight.update(dt, filmScope, filmArea, player.pos, portalTravel.indoor);
+  reactiveWeather.update(dt, petContext, player.pos, {
+    indoor: portalTravel.indoor, quality: renderBudget.mode,
+    floorY: portalTravel.floorHeight, busy: petContext.hidden,
+  });
 
   marker.visible = walkTarget !== null;
 
@@ -873,7 +1023,15 @@ function step(dt) {
   }
 
   updateCamera(dt);
-  photoMode.update(camera, dt, FILM_EXPOSURE[filmScope] ?? 1.02);
+  photoMode.update(camera, dt, FILM_EXPOSURE(filmScope, filmArea));
+  cinematicArrival.update(dt, {
+    inWorld: portalTravel.inWorld,
+    photoActive: photoMode.active,
+    storyActive: document.body.classList.contains('guided-story-active') ||
+      document.body.classList.contains('movie-photo-active') ||
+      !!document.querySelector('.world-dialogue:not([hidden])'),
+    controlsLocked: portalTravel.controlsLocked,
+  });
 
   sound.setListener(
     up(player.pos, player.cameraHeight),
@@ -886,9 +1044,14 @@ function step(dt) {
 // ============================================================
 
 function renderFrame() {
+  if (portalTravel.screeningRoomOpen) {
+    portalTravel.renderScreeningRoom(renderer);
+    return;
+  }
   portalViews.render(renderer, camera);
   portalTravel.renderInterior(renderer);
 
+  cgInspector.update(performance.now() / 1000);
   renderer.render(scene, camera);
   portalTravel.renderTransition(renderer, camera);
   portalTravel.renderAvatarEditor(simT);
@@ -903,11 +1066,11 @@ const runtimeNotice = document.createElement('aside');
 runtimeNotice.hidden = true;
 runtimeNotice.setAttribute('role', 'alert');
 runtimeNotice.style.cssText = [
-  'position:fixed','z-index:120','top:16px','left:50%',
-  'transform:translateX(-50%)','max-width:min(610px,calc(100vw - 32px))',
-  'padding:13px 18px','color:#fff7e7','background:#412b31f2',
-  'border:1px solid #ffc2a0','border-radius:12px',
-  'font:13px/1.6 system-ui,sans-serif','box-shadow:0 12px 36px #140d1b66'
+  'position:fixed', 'z-index:120', 'top:16px', 'left:50%',
+  'transform:translateX(-50%)', 'max-width:min(610px,calc(100vw - 32px))',
+  'padding:13px 18px', 'color:#fff7e7', 'background:#412b31f2',
+  'border:1px solid #ffc2a0', 'border-radius:12px',
+  'font:13px/1.6 system-ui,sans-serif', 'box-shadow:0 12px 36px #140d1b66'
 ].join(';');
 const runtimeMessage = document.createElement('span');
 const dismissNotice = document.createElement('button');
@@ -951,6 +1114,11 @@ renderer.setAnimationLoop(() => {
     if (fpsTime > .5) {
       const fps = frames / fpsTime;
       hudFps.textContent = `${Math.round(fps)} fps · ${renderBudget.ratio.toFixed(2)}×`;
+      if (visualDiagnostics.open) {
+        const focus = portalTravel.petContext;
+        visualDiagnostics.sample({ fps, ratio: renderBudget.ratio,
+          world: focus.world, area: focus.area });
+      }
       renderBudget.sample(fps, fpsTime, document.visibilityState !== 'hidden');
       frames = 0;
       fpsTime = 0;
@@ -962,7 +1130,7 @@ renderer.setAnimationLoop(() => {
     lastRecovery = simT;
     if (recoveryCount > 2) {
       renderer.setAnimationLoop(null);
-      showRuntimeNotice('게임을 계속 실행할 수 없는 오류가 반복됐어. F12 개발자 도구의 Console 오류를 확인하고 페이지를 새로고침해 줘.');
+      showRuntimeNotice(`게임 오류가 반복됐어: ${String(error?.message ?? error).slice(0, 240)} · 페이지를 새로고침해 줘.`);
       return;
     }
     try {
@@ -971,11 +1139,11 @@ renderer.setAnimationLoop(() => {
       portalTravel.returnToCinema();
       resetCamera();
       afterWorldTravel();
-      showRuntimeNotice('장소 이동 또는 렌더링 중 오류가 발생해서 영화관으로 안전하게 복귀했어. 다시 시도하기 전에 F12 Console의 오류를 확인해 줘.');
+      showRuntimeNotice(`영화관으로 복귀했어. 발생한 오류: ${String(error?.message ?? error).slice(0, 240)}`);
     } catch (recoveryError) {
       console.error('[Movie Worlds] 영화관 복구 오류:', recoveryError);
       renderer.setAnimationLoop(null);
-      showRuntimeNotice('복구에 실패했어. F12 Console의 오류를 확인하고 게임을 새로고침해 줘.');
+      showRuntimeNotice(`복구 실패: ${String(recoveryError?.message ?? recoveryError).slice(0, 240)} · 새로고침이 필요해.`);
     }
   }
 });

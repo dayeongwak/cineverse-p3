@@ -19,6 +19,31 @@ export function selectMapDestination(layout, id, fromId = null) {
 }
 
 /**
+ * Automatically crossed walk gates can be difficult to reach where an object
+ * or collision boundary is very close to the doorway. Offer E as an optional
+ * second method, while keeping the original walk-through trigger intact.
+ * No teleport to arbitrary places: only connected ground-floor gates qualify.
+ */
+export function nearbyWalkGate(area, position, floor, reach = 2.7) {
+  if (!area?.gates || !position || !Number.isFinite(position.x) || !Number.isFinite(position.z)) return null;
+  let closest = null;
+  let best = Infinity;
+  for (const gate of area.gates) {
+    if (gate.mode !== 'walk' || gate.floor !== floor) continue;
+    const x = position.x - gate.x;
+    const z = position.z - gate.z;
+    const along = x * gate.dx + z * gate.dz;
+    const across = Math.abs(x * gate.dz - z * gate.dx);
+    // Player remains inside the room, facing the opening. Tolerate a little
+    // sideways error but never activate an unrelated gate across the room.
+    if (along < -reach || along > 0.65 || across > gate.width / 2 + 0.25) continue;
+    const distance = Math.hypot(x, z);
+    if (distance < best) { best = distance; closest = gate; }
+  }
+  return closest;
+}
+
+/**
  * 모델 생성·소품 등록·카메라 배치 중 오류가 발생하더라도 상태를 복구한다.
  * 복구 중 오류까지 던지면 원본 오류를 잃으므로 별도로 기록한다.
  */

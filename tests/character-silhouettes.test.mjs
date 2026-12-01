@@ -21,33 +21,33 @@ const representatives={
  frozen:['elsa','anna','kristoff','olaf'],
 };
 
-test('의상 실루엣 25명이 기존 관절 아래에만 추가되며 미리보기 전후 전환 가능',()=>{
+test('대표 캐릭터 25명은 중복 의상 레이어 없이 실제 관절에 3D 디테일을 붙이고 비교 가능',()=>{
  for(const [world,ids] of Object.entries(representatives)){
   for(const id of ids){
    assert.ok(SIGNATURE_HERO_IDS.includes(id),id);
    const row=CAST[world].find(row=>row[0]===id);
    assert.ok(row,`${world}/${id}: missing row`);
-   const group=new THREE.Group();
-   const actor=makeCastActor(createStage(group,[]),row,undefined,0);
-   const overlays=[];
-   actor.model.traverse(o=>{if(o.name.startsWith('Costume overlay ('))overlays.push(o);});
-   assert.equal(overlays.length,3,`${id} should contain 3 movable pivots`);
-   const meshes=overlays.reduce((total,pivot)=>{
-    pivot.traverse(o=>{if(o.isMesh)total++;});return total;
-   },0);
-   assert.ok(meshes>=3,`${id}: too few distinct parts (${meshes})`);
-   overlays.forEach(pivot=>pivot.visible=false);
-   assert.equal(overlays.filter(o=>o.visible).length,0);
-   overlays.forEach(pivot=>pivot.visible=true);
+   const actor=makeCastActor(createStage(new THREE.Group(),[]),row,undefined,0);
+   const oldOverlays=[], details=[];
+   actor.model.traverse(o=>{
+     if(o.name.startsWith('Costume overlay ('))oldOverlays.push(o);
+     if(o.userData.cineverseHeroDetail) details.push(o);
+   });
+   assert.equal(oldOverlays.length,0,`${id}: overlapping costume layer returned`);
+   assert.ok(details.length>=1,`${id}: missing joint-attached sculpted details`);
+   assert.ok(details.some(o=>o.isMesh || o.children.some(c=>c.isMesh)),`${id}: no actual 3D details`);
+   details.forEach(node=>node.visible=false);
+   assert.equal(details.filter(o=>o.visible).length,0);
+   details.forEach(node=>node.visible=true);
    for(const motion of ['look','walk','talk','greet','ice']){
-    poseCastActor(actor,1/60,1.12,motion,0.12);
-    assert.ok(Number.isFinite(actor.model.rotation.y),`${id}/${motion}`);
+     poseCastActor(actor,1/60,1.12,motion,.12);
+     assert.ok(Number.isFinite(actor.model.rotation.y),`${id}/${motion}`);
    }
-   for(const pivot of overlays)pivot.traverse(obj=>{
-    if(!obj.isMesh)return;
-    assert.ok(obj.geometry.attributes.position.count>0);
-    assert.ok(obj.material.isMeshPhysicalMaterial,`${id}: lost original PBR fabric material`);
-    assert.ok(obj.position.toArray().every(Number.isFinite));
+   for(const node of details) node.traverse(obj=>{
+     if(!obj.isMesh)return;
+     assert.ok(obj.geometry.attributes.position.count>0);
+     assert.ok(obj.material.isMeshPhysicalMaterial,`${id}: missing PBR fabric`);
+     assert.ok(obj.position.toArray().every(Number.isFinite));
    });
   }
  }
@@ -83,6 +83,7 @@ test('캐릭터 스튜디오에는 영화별 선택/동작/표정/6·비교/참�
  for(const token of ['id="film"','id="character"','id="mood"','id="action"','name="variant"','id="reference"','id="capture"'])assert.ok(html.includes(token),token);
  assert.match(js,/makeCastActor/);
  assert.match(js,/signatureVisible/);
+ assert.match(js,/node\.userData\.cineverseHeroDetail/);
  assert.match(js,/readFileSync|toDataURL/);
  assert.match(config,/character-studio\.html/);
 });

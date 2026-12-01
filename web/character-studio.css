@@ -9,3 +9,5 @@
 [hidden]{display:none!important}
 
 .face-toggle{display:flex;align-items:center;gap:9px;cursor:pointer;padding:8px 10px;border-radius:9px;background:#303546;color:#e9edf4!important}.face-toggle input{accent-color:#d69ba5;width:16px;height:16px}
+
+.view-presets{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.view-presets button{min-width:40px;padding:7px 9px}.view-presets button:focus-visible{outline:2px solid #ffe9c9;outline-offset:2px}

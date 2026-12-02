@@ -12,6 +12,7 @@
 // connects them: the player waves back, and the dog runs after the ball.
 import * as THREE from 'three';
 import { pushOut, moveCircleSwept } from './physics.js';
+import { normalizeMovementSpeed, readMovementSpeed } from './player-movement-settings.js';
 
 export function turnToward(heading, target, rate, dt) {
   let d = (target - heading + Math.PI) % (2 * Math.PI);
@@ -51,7 +52,8 @@ export class Animator {
 }
 
 export class Player {
-  static WALK = 2.2; static SPRINT = 5.0; static TURN = 10.0;
+  // Faster default character controls; movement presets scale these speeds.
+  static WALK = 3.4; static SPRINT = 6.5; static TURN = 11.0;
   static RADIUS = 0.35;                 // m, for collision
   static CAMERA_HEIGHT = 1.4;
   static THROW_SPEED = [5.5, 3.5];      // m/s forward, up
@@ -68,6 +70,13 @@ export class Player {
     this.onThrow = [];       // observers: f(player)
     this.onStep = [];        // observers: f(player), once per footstep
     this.stride = 0;
+    this.movementMultiplier = readMovementSpeed();
+    // Settings may be changed while exploring any film world. Apply immediately.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('movie-worlds-movement-speed-changed', event => {
+        this.movementMultiplier = normalizeMovementSpeed(event.detail?.movementSpeed);
+      });
+    }
   }
   get pos() { return this.obj.position; }
 
@@ -92,9 +101,10 @@ export class Player {
   }
 
   update(dt, move, sprint, guidedWalk = false) {
-    let speed = guidedWalk ? Player.WALK : 0;
+    const multiplier = normalizeMovementSpeed(this.movementMultiplier);
+    let speed = guidedWalk ? Player.WALK * multiplier : 0;
     if (move.lengthSq() > 1e-12) {
-      speed = sprint ? Player.SPRINT : Player.WALK;
+      speed = (sprint ? Player.SPRINT : Player.WALK) * multiplier;
       const bx = this.obj.position.x, bz = this.obj.position.z;
       moveCircleSwept(this.obj.position, this.radius, this.colliders,
         move.x * speed * dt, move.z * speed * dt);
@@ -118,6 +128,11 @@ export class Player {
       if (speed > 0) this.emote = 0;
     }
     if (this.emote <= 0) this.anim.play(speed === 0 ? 'idle' : sprint ? 'sprint' : 'walk');
+    // Keep the feet moving with the faster character to reduce foot sliding.
+    if (this.anim.mixer) {
+      this.anim.mixer.timeScale = this.emote > 0 || speed === 0
+        ? 1 : THREE.MathUtils.clamp(speed / (sprint ? 5.0 : 2.2), 0.8, 1.8);
+    }
     this.anim.update(dt);
   }
 }

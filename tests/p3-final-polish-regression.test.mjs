@@ -5,15 +5,16 @@ import {GLASSES_SEQUENCE} from '../web/cinema-glasses-flow.js';
 import {DEV_FEATURES,featureOn,setAllFeatures,resetFeatures} from '../web/developer-features.js';
 const src=path=>readFileSync(new URL(`../web/${path}`,import.meta.url),'utf8');
 
-test('Gallery has moved into left auditorium wall and includes report outline',()=>{
+test('Gallery is outside the screening room and includes report outline',()=>{
   const gallery=src('cinema-project-gallery.js');
   const lobby=src('cinema-lobby.js');
   const room=src('cinema-screening-room.js');
   const core=src('portal-travel-core.js');
-  assert.doesNotMatch(lobby,/lobby\.userData\.projectShowcase\s*=/);
-  assert.match(room,/projectShowcase\.position\.set\(-11\.12, 4\.33, 4\.55\)/);
-  assert.match(room,/data-action="gallery"/);
-  assert.match(core,/screeningRoom\.setProjectGalleryOpener/);
+  assert.match(lobby,/Lobby screening-door left-wall gallery/);
+  assert.match(lobby,/lobby\.userData\.projectGallerySpot/);
+  assert.doesNotMatch(room,/projectShowcase\.position/);
+  assert.doesNotMatch(room,/data-action="gallery"/);
+  assert.match(core,/function lobbyProjectGalleryAction/);
   for (const term of ['서론','본론','결론','문제 정의','디자인 과정','PBR','성능 개선','아쉬운 점','향후 계획','MoSCoW','Starter Pack'])
     assert.ok(gallery.includes(term),`${term} not found`);
 });

@@ -12,18 +12,17 @@ test('U-shaped lounge uses three inward-facing sofas and keeps aisle side open',
   assert.match(lobby,/yaw: rotationY,/);
 });
 
-test('cinema gallery is a physical LEFT auditorium exhibit, never a lobby fixture or menu section',()=>{
+test('cinema gallery is located to the left of lobby screening entrance, not in the auditorium',()=>{
   const lobby=read('cinema-lobby.js');
   const room=read('cinema-screening-room.js');
   const menu=read('clean-hud.js');
   const core=read('portal-travel-core.js');
   const gallery=read('cinema-project-gallery.js');
-  assert.doesNotMatch(lobby,/lobby\.userData\.projectShowcase\s*=/);
-  assert.match(room,/Left auditorium wall \/ CINEVERSE graphics gallery/);
-  assert.match(room,/projectShowcase\.rotation\.y = Math\.PI \/ 2/);
-  assert.match(room,/setProjectGalleryOpener/);
-  assert.match(room,/event\.code==='KeyE'/);
-  assert.match(core,/screeningRoom\.setProjectGalleryOpener/);
+  assert.match(lobby,/Lobby screening-door left-wall gallery/);
+  assert.match(lobby,/lobby\.userData\.projectGallerySpot/);
+  assert.doesNotMatch(room,/Left auditorium wall \/ CINEVERSE graphics gallery/);
+  assert.doesNotMatch(room,/data-action="gallery"/);
+  assert.match(core,/function lobbyProjectGalleryAction/);
   assert.match(gallery,/cpg-cards/);
   assert.doesNotMatch(menu,/과제 목적 · 구현 포인트|제출 관점 체크|과제 포인트가 한눈에/);
   assert.doesNotMatch(menu,/🎮 3D 체험/);
@@ -32,17 +31,17 @@ test('cinema gallery is a physical LEFT auditorium exhibit, never a lobby fixtur
 
 test('glasses camera pulls back enough to see a human hand-to-face action',()=>{
   const cinema=read('cinema-screening-room.js');
-  assert.match(cinema,/faceView=new THREE\.Vector3\(-3\.30,2\.55,-0\.55\)/);
-  assert.match(cinema,/beat\.phase==='wearing-glasses' \? 46/);
+  assert.match(cinema,/faceView=new THREE\.Vector3\(-3\.90,2\.70,-1\.60\)/);
+  assert.match(cinema,/beat\.phase==='wearing-glasses' \? 49/);
 });
 
-test('Mario mushroom scene has vivid blue sky, reduced lighting, real exposure clamp',()=>{
+test('Mario mushroom scene has bright blue sky and film-specific exposure',()=>{
   const main=read('main.js');
   const architecture=read('worlds/architecture.js');
   const lighting=read('worlds/film-lighting.js');
-  assert.match(main,/return Math\.min\(base, 0\.78\)/);
-  assert.match(architecture,/marioMeadow: palette\('#4198da','#389c4a'/);
-  assert.match(lighting,/marioMeadow: domain\('#267cbd', '#6bb5df'/);
+  assert.match(main,/Math\.max\(\.97, base\)/);
+  assert.match(architecture,/marioMeadow: palette\('#75c8f4','#42b653'/);
+  assert.match(lighting,/marioMeadow: domain\('#75c6f1', '#a4dff4'/);
 });
 
 test('selfie has working grid toggle, visible arm poses, draggable panel and close X',()=>{

@@ -1,5 +1,6 @@
 import { SHOP, levelForXP, inventoryEntries } from './world-economy.js';
 import { mountDeveloperSettings } from '../developer-features.js';
+import { normalizeMovementSpeed } from '../player-movement-settings.js';
 
 // Only carried/held movie props consume inventory slots. Gear is equipped,
 // never a hidden extra prop slot. Large bags increase capacity, not carry size.
@@ -118,6 +119,11 @@ export function installProgressUI(state, save) {
     overlay.innerHTML = `<section role="dialog" aria-modal="true" aria-label="게임 설정">
     <h2>⚙ 게임 설정</h2>
     <label>미니맵 표시 <input type="checkbox" id="mw-minimap" checked></label>
+    <label>캐릭터 이동 속도 <select id="mw-movement-speed" aria-label="캐릭터 이동 속도">
+      <option value="0.75">느긋하게</option>
+      <option value="1">기본 · 빠른 이동</option>
+      <option value="1.25">빠르게</option>
+      <option value="1.5">아주 빠르게</option></select></label>
     <label>카메라 휠 감도 <select id="mw-zoom-speed"><option value="0.7">느리게</option>
       <option value="1">보통</option><option value="1.5">빠르게</option></select></label>
     <label>그래픽 품질 <select id="mw-quality"><option value="auto">자동</option>
@@ -137,21 +143,27 @@ export function installProgressUI(state, save) {
     const byId = id => document.getElementById(id);
     const mini = byId('mw-minimap');
     const zoom = byId('mw-zoom-speed');
+    const movement = byId('mw-movement-speed');
     const quality = byId('mw-quality');
     mini.checked = prefs.minimap !== false;
+    movement.value = String(normalizeMovementSpeed(prefs.movementSpeed));
     zoom.value = ['0.7', '1', '1.5'].includes(String(prefs.zoom)) ? String(prefs.zoom) : '1';
     quality.value = ['auto', 'quality', 'performance'].includes(prefs.quality)
         ? prefs.quality : (byId('graphics-quality')?.value || 'auto');
     const persist = () => {
-        prefs = { minimap: mini.checked, zoom: Number(zoom.value), quality: quality.value };
+        prefs = { ...prefs, minimap: mini.checked, zoom: Number(zoom.value),
+            movementSpeed: normalizeMovementSpeed(movement.value), quality: quality.value };
         try { localStorage.setItem('movie-worlds-settings-v1', JSON.stringify(prefs)); } catch { }
+        window.dispatchEvent(new CustomEvent('movie-worlds-movement-speed-changed', {
+            detail: { movementSpeed: prefs.movementSpeed }
+        }));
         const mainQuality = byId('graphics-quality');
         if (mainQuality && mainQuality.value !== quality.value) {
             mainQuality.value = quality.value;
             mainQuality.dispatchEvent(new Event('change', { bubbles: true }));
         }
     };
-    for (const element of [mini, zoom, quality]) element.addEventListener('change', persist);
+    for (const element of [mini, movement, zoom, quality]) element.addEventListener('change', persist);
     const close = () => {
         overlay.hidden = true;
         (document.body.classList.contains('mw-clean-ui')

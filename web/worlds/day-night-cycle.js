@@ -254,17 +254,20 @@ export function createDayNightCycle({ scene, sun, defaultDaySeconds = DEFAULT_DA
     if (savedSince >= 6) { savedSince = 0; state.persist(); }
     if (uiSince >= .20) { uiSince = 0; ui.sync(); }
 
-    const light = sunlightAt(state.hour);
+    // The film colour grade is a cinematographic choice, not an accidental
+    // consequence of a previously saved time. Only the lobby follows the clock.
+    const fixedMovieLighting = world !== 'lobby';
+    const light = sunlightAt(fixedMovieLighting ? 12 : state.hour);
     direction.copy(light.vector);
     const profile = filmLookFor(world, area);
     const indoorDay = indoor ? .48 + light.daylight * .52 : light.daylight;
     const day = Math.max(0, Math.min(1, indoorDay));
-    const nightBlend = filmNightBlend(world, area, light.daylight, indoor);
+    const nightBlend = fixedMovieLighting ? 0 : filmNightBlend(world, area, light.daylight, indoor);
     // Start with the matched movie location's sky/fog colours, then make
     // gentle time-of-day changes instead of replacing them with one generic
     // blue/purple palette at every visit.
     skyColor.set(profile.background).lerp(SKY.night, nightBlend);
-    skyColor.lerp(state.hour < 12 ? SKY.dawn : SKY.dusk, light.twilight * .14);
+    skyColor.lerp(state.hour < 12 ? SKY.dawn : SKY.dusk, fixedMovieLighting ? 0 : light.twilight * .14);
     fogColor.set(profile.fogColor).lerp(SKY.fog, nightBlend * .70);
     sunlightColor.set(profile.sunColor).lerp(SKY.light, light.twilight * .27);
 

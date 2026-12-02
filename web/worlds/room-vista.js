@@ -67,8 +67,34 @@ export function doorVistaCandidates(world, room, player, floor = 0, maxVisible =
   return valid.slice(0,Math.max(1,Math.min(2,maxVisible)));
 }
 
-export function createRoomVista({ loadRoom }) {
+export function createRoomVista({ loadRoom, deferLoading = false }) {
   const previews = new Map();
+  const pending = new Set();
+  // Expensive room geometry must not be constructed inside a walking frame.
+  // Request an idle-time warm-up instead; if the player reaches the gate first,
+  // its regular transition loading remains hidden behind the fade.
+  function queueWarmup(world, target) {
+    if (!deferLoading || world.rooms?.has(target) || pending.has(target)) return;
+    pending.add(target);
+    const work = () => {
+      pending.delete(target);
+      if (world.rooms?.has(target)) return;
+      try { loadRoom(world, target); }
+      catch (error) { console.warn('[CINEVERSE] 이웃 장소 미리 준비 실패',target,error); }
+    };
+    if (typeof globalThis.requestIdleCallback === 'function') {
+      const whenIdle = deadline => {
+        if ((deadline?.timeRemaining?.() ?? 0) < 9 && !deadline?.didTimeout) {
+          globalThis.requestIdleCallback(whenIdle);
+          return;
+        }
+        work();
+      };
+      globalThis.requestIdleCallback(whenIdle);
+    } else {
+      setTimeout(work, 150);
+    }
+  }
 
   function remove(key) {
     const item = previews.get(key);
@@ -96,6 +122,10 @@ export function createRoomVista({ loadRoom }) {
     for (const {gate} of candidates) {
       if (previews.has(gate.key)) continue;
       try {
+        if (deferLoading && !world.rooms?.has(gate.target)) {
+          queueWarmup(world, gate.target);
+          continue;
+        }
         const targetRoom = loadRoom(world, gate.target);
         if (!targetRoom || targetRoom === source || targetRoom.emergency) continue;
         const reverseGate = targetRoom.area.gates.find(other =>

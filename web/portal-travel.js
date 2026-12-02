@@ -4,8 +4,6 @@ import { createPortalTravel as createOriginalPortalTravel } from './portal-trave
 import { createBroomFlight } from './worlds/broom-flight.js';
 import { createInterworldGameplay } from './worlds/interworld-gameplay.js';
 import { hogwartsLayout } from './worlds/layout-hogwarts.js';
-import { spiritedLayout } from './worlds/layout-spirited.js';
-import { emotionLayout } from './worlds/layout-emotion.js';
 import { marioLayout } from './worlds/layout-mario.js';
 import { frozenLayout } from './worlds/layout-frozen.js';
 
@@ -13,8 +11,6 @@ import { frozenLayout } from './worlds/layout-frozen.js';
 // 여기서는 공통 이동, 물리 충돌, 영화관 복귀 연출만 확장한다.
 const FILMS = {
   wizard: hogwartsLayout,
-  spirit: spiritedLayout,
-  emotion: emotionLayout,
   mario: marioLayout,
   frozen: frozenLayout,
 };
@@ -73,19 +69,21 @@ function makeRewardToast() {
 
   node.style.cssText = `
     position: fixed;
-    top: 67px;
-    left: 50%;
-    transform: translateX(-50%);
+    top: 84px;
+    right: 16px;
+    left: auto;
+    transform: none;
     z-index: 58;
     pointer-events: none;
     border: 1px solid #f5d8a3;
     background: #29243ce8;
     color: #fff2d7;
     border-radius: 999px;
+    max-width: min(360px, calc(100vw - 24px));
     padding: 9px 15px;
     opacity: 0;
-    font: 700 13px system-ui;
-    text-align: center;
+    font: 700 13px/1.45 system-ui;
+    text-align: left;
     transition: opacity .2s;
   `;
 
@@ -276,7 +274,7 @@ export function createPortalTravel(options) {
       player.obj.scale.copy(leaving.scale);
       broom.stop();
 
-      changed = core.returnToCinema();
+      changed = core.returnToCinema(true);
       gameplay.restore();
     }
 

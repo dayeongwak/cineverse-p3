@@ -128,6 +128,7 @@ function makeOverlay() {
 function makeHud() {
   const hud = document.createElement('section');
   hud.hidden = true;
+  hud.className = 'cineverse-hero-adventure-hud';
   hud.style.cssText = 'position:fixed;top:82px;left:50%;transform:translateX(-50%);z-index:44;pointer-events:none;max-width:calc(100vw - 30px);min-width:265px;background:#101527e8;color:#fff3db;border:1px solid #d6b97a;border-radius:14px;padding:12px 18px;box-shadow:0 7px 30px #10101970;font:600 14px/1.6 system-ui;text-align:center';
   document.body.append(hud);
   return hud;
@@ -374,6 +375,9 @@ export function createHeroAdventures({ progress, notify, context, guide, startBr
       stopChallenge('활동이 종료됐어. 다시 도전할 수 있어.');
       return;
     }
+    // Boarding and the 3·2·1 countdown happen before the race clock begins.
+    // Never expire a challenge while the player is choosing when to start.
+    if (challenge.type === 'kart' && !ctx.kartRacing) return;
     challenge.seconds = Math.max(0, challenge.seconds - dt);
     if (challenge.seconds === 0) { stopChallenge('시간 종료! 다시 도전해 봐.'); return; }
     if (challenge.type === 'quidditch') {

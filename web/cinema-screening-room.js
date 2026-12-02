@@ -1,12 +1,18 @@
 import * as THREE from 'three';
+import { featureOn } from './developer-features.js';
 import { SCREENING_FILMS, makeFilmMiniature } from './cinema-miniatures.js';
 import { SCREENING_SHOTS, SCREENING_TOUR, shotPose, mixShotPoses } from './cinema-shot-director.js';
 import { GLASSES_SEQUENCE, glassesBeat } from './cinema-glasses-flow.js';
 import { createCinemaSeatedAvatar } from './cinema-seated-avatar.js';
+import { createAnimatedCinemaFilm } from './cinema-animated-film.js';
+import { createCinemaFilmVortex } from './cinema-film-vortex.js';
+import { createCinemaPixelMorph } from './cinema-pixel-morph.js';
+import { CINEMA_FILM_IDS, pickRandomCinemaFilm, reelFrame } from './cinema-film-picker.js';
+import { upgradeCinemaAuditorium, createCinema3DSpectacle, addCinemaMiniatureSetDressing } from './cinema-premium-visuals.js';
 
 /**
- * An actual real-time 3D screening auditorium, entered via the three doors
- * behind the cinema lobby. The film screen becomes a stage for original 3D
+ * An actual real-time 3D screening auditorium, entered via the single
+ * central cinema door in the lobby. The film screen becomes a stage for original 3D
  * pop-up models. The director lens inspects those same scene meshes, never a
  * prerendered video. The real game world is entered only from this theatre.
  */
@@ -25,70 +31,95 @@ function seatInstances(parent, geometry, material, placements, name) {
   inst.computeBoundingSphere(); inst.castShadow=true; inst.receiveShadow=true;
   parent.add(inst);return inst;
 }
-function buildPosterTexture(film,frame=0) {
+/** Programme is painted onto the *real cinema screen* as a CanvasTexture.\n * UI mirrors it so mouse, touch and keyboard users can actually choose. */
+function createCinemaProgramme() {
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
   const c=canvas.getContext('2d');
-  const palettes={wizard:['#151a36','#655174','#f0bd78'],mario:['#408bbd','#9dcfea','#ffbd87'],frozen:['#1d547e','#83c9e0','#e3f6ff']};
-  const [top,bottom,accent]=palettes[film.id];
-  const background=c.createLinearGradient(0,0,0,512);background.addColorStop(0,top);background.addColorStop(1,bottom);
-  c.fillStyle=background;c.fillRect(0,0,1024,512);
-  c.globalAlpha=.14;c.fillStyle='#fff';
-  for(let i=0;i<36;i++) {const x=(i*73+41+frame*22)%1024,y=(i*137+19+frame*13)%410;c.fillRect(x,y,3+(i%4)*2,3+(i%4)*2);}c.globalAlpha=1;
-  c.save();c.translate(510,310);
-  if(film.id==='wizard') {
-    c.fillStyle='#151927';c.fillRect(-270,-12,540,200);
-    for(const [x,y,h] of [[-210,-170,245],[-92,-240,315],[104,-220,290],[226,-148,222]]) {
-      c.fillRect(x,y,55,h);c.beginPath();c.moveTo(x-20,y);c.lineTo(x+27,y-82);c.lineTo(x+76,y);c.fill();
+  const themes=[
+    {id:'wizard',title:'해리 포터',sub:'HOGWARTS',accent:'#b7a3eb',sky:['#141326','#45335b']},
+    {id:'mario',title:'슈퍼 마리오',sub:'MUSHROOM KINGDOM',accent:'#f9ab83',sky:['#16446e','#5d99cf']},
+    {id:'frozen',title:'겨울왕국',sub:'ARENDELLE',accent:'#9cdaef',sky:['#164268','#5c9bc5']},
+  ];
+  const draw=(highlight=-1,spinning=false)=>{
+    const bg=c.createLinearGradient(0,0,1024,512);bg.addColorStop(0,'#151320');bg.addColorStop(1,'#30202f');
+    c.fillStyle=bg;c.fillRect(0,0,1024,512);
+    // Refined illustrated programme: quiet art-deco grid, stars and ticket
+    // perforations. These are on the *actual cinema screen* CanvasTexture.
+    const glow=c.createRadialGradient(512,40,50,512,230,560);
+    glow.addColorStop(0,'#9c6e876b');glow.addColorStop(1,'#23182700');
+    c.fillStyle=glow;c.fillRect(0,0,1024,512);
+    c.strokeStyle='#b69368a0';c.lineWidth=2;
+    c.strokeRect(22,18,980,478);
+    c.strokeStyle='#d9b78443';c.lineWidth=1;
+    c.strokeRect(29,25,966,463);
+    for(let i=0;i<26;i++){
+      const xx=35+i*38; c.fillStyle=i%2?'#ddc9a059':'#b48fa874';
+      c.fillRect(xx,21,7,3);c.fillRect(xx,487,7,3);
     }
-    c.fillStyle=accent;for(const x of [-180,-60,150,247])c.fillRect(x,0,14,31);
-  } else if(film.id==='mario') {
-    c.fillStyle='#f3c2d2';c.fillRect(-250,-70,500,245);
-    for(const x of [-235,180]) {c.beginPath();c.arc(x,4,62,0,Math.PI*2);c.fill();c.fillStyle='#d94c6f';c.beginPath();c.moveTo(x-70,-15);c.lineTo(x,-135);c.lineTo(x+70,-15);c.fill();c.fillStyle='#f3c2d2';}
-    c.fillStyle='#d65a79';c.beginPath();c.moveTo(-300,-70);c.lineTo(0,-210);c.lineTo(300,-70);c.fill();
-    c.fillStyle='#49384b';c.fillRect(-33,60,66,114);
-  } else {
-    c.fillStyle='#8dd5ea';c.fillRect(-220,-60,440,240);c.fillStyle='#c3f0ff';
-    for(const x of [-240,-115,110,240]) {c.beginPath();c.moveTo(x-45,-50);c.lineTo(x,-250);c.lineTo(x+45,-50);c.fill();}
-    c.beginPath();c.moveTo(-290,-63);c.lineTo(0,-185);c.lineTo(290,-63);c.fill();
-    c.fillStyle='#235c84';c.fillRect(-42,42,84,136);
-  }
-  c.restore();
-  // A short self-authored 2D animated film loop, not a single frozen poster:
-  // Harry Potter's broom glides, Mario jumps, and Frozen's snowflakes sweep
-  // across the illustrated scene.  The 3D meshes are still hidden at this time.
-  const phase=frame%4;
-  c.save();
-  if(film.id==='wizard'){
-    const px=235+phase*110,py=234-Math.sin(phase*Math.PI/3)*40;
-    c.strokeStyle='#edd6a4';c.lineWidth=6;
-    c.beginPath();c.moveTo(px-48,py+21);c.lineTo(px+40,py-12);c.stroke();
-    c.fillStyle='#131724';c.beginPath();c.ellipse(px,py-12,24,36,-.25,0,Math.PI*2);c.fill();
-    c.fillStyle='#f6d88a';
-    for(let i=0;i<5;i++)c.fillRect(px-58-i*18,py+3+i*3,5,5);
-  }else if(film.id==='mario'){
-    const px=254+phase*115,py=272-Math.sin(phase*Math.PI/3)*49;
-    c.fillStyle='#3b4c91';c.fillRect(px-18,py+18,38,42);
-    c.fillStyle='#e34d54';c.fillRect(px-22,py-19,44,35);
-    c.beginPath();c.arc(px,py-24,28,Math.PI,2*Math.PI);c.fill();
-    c.fillStyle='#f9d0a9';c.fillRect(px-13,py-10,26,26);
-    c.fillStyle='#fbe8bf';c.fillRect(px+40,py-42,18,18);
-  }else{
-    c.strokeStyle='#d9f9ff';c.lineWidth=4;c.globalAlpha=.7;
-    for(let i=0;i<8;i++){
-      const x=135+(i*103+phase*37)%760;
-      const y=90+(i*61+phase*13)%260;
-      c.beginPath();c.moveTo(x-11,y);c.lineTo(x+11,y);
-      c.moveTo(x,y-11);c.lineTo(x,y+11);c.stroke();
+    for(const xx of [42,980])for(const yy of [37,471]){
+      c.fillStyle='#edce9e'; c.beginPath();
+      c.moveTo(xx,yy-5);c.lineTo(xx+5,yy);c.lineTo(xx,yy+5);c.lineTo(xx-5,yy);c.fill();
     }
-    c.globalAlpha=1;
-  }
-  c.restore();
-  const fade=c.createLinearGradient(0,280,0,512);fade.addColorStop(0,'#08090a00');fade.addColorStop(1,'#08070be8');
-  c.fillStyle=fade;c.fillRect(0,270,1024,242);
-  c.textAlign='center';c.fillStyle='#fff8e9';c.font='bold 68px Arial';c.fillText(film.english,512,444,920);
-  c.font='24px Arial';c.fillStyle='#fff4e0';c.fillText('CINEVERSE  ·  LIVING FILM  ·  2D → 3D',512,482);
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+    c.textAlign='center';c.fillStyle='#edcf9c';c.font='bold 29px Arial';
+    c.fillText('C I N E V E R S E    /    NOW SHOWING',512,40);
+    c.font='18px Arial';c.fillStyle='#e7d5c8';c.fillText('CHOOSE A FILM · 또는 랜덤 상영',512,69);
+    themes.forEach((film,i)=>{
+      const x=74+i*304, y=87, w=266, h=331;
+      c.shadowColor=highlight===i?film.accent:'#000000';c.shadowBlur=highlight===i?29:14;
+      c.fillStyle='#090c14';c.fillRect(x-7,y-7,w+14,h+14);c.shadowBlur=0;
+
+      const g=c.createLinearGradient(x,y,x,y+h);g.addColorStop(0,film.sky[0]);g.addColorStop(1,film.sky[1]);
+      c.fillStyle=g;c.fillRect(x,y,w,h);
+      c.save();c.translate(x+w/2,y+175);
+      if(i===0){
+        // Hogwarts: castle silhouette, glowing windows and a crescent moon.
+        c.fillStyle='#f5ddaa';c.beginPath();c.arc(73,-83,18,0,Math.PI*2);c.fill();
+        c.fillStyle='#171627';c.fillRect(-115,-40,232,120);
+        for(const [xx,hh] of [[-95,95],[-43,146],[29,128],[85,85]]){
+          c.fillRect(xx,-hh,29,hh+86);c.beginPath();c.moveTo(xx-9,-hh);c.lineTo(xx+14,-hh-47);c.lineTo(xx+38,-hh);c.fill();
+        }
+        c.fillStyle='#f6d69a';for(const xx of [-86,-33,38,94])c.fillRect(xx,-8,9,15);
+      }else if(i===1){
+        // Mushroom Kingdom: a cheerful palace and bright question blocks.
+        c.fillStyle='#a8e0ff';c.fillRect(-124,18,248,80);
+        c.fillStyle='#f5bcd0';c.fillRect(-86,-47,173,112);
+        for(const xx of [-89,62]){c.fillRect(xx,-62,30,131);c.fillStyle='#d95976';c.beginPath();c.moveTo(xx-16,-60);c.lineTo(xx+15,-91);c.lineTo(xx+48,-60);c.fill();c.fillStyle='#f5bcd0';}
+        c.fillStyle='#d95976';c.beginPath();c.moveTo(-108,-48);c.lineTo(0,-135);c.lineTo(108,-48);c.fill();
+        c.fillStyle='#644257';c.fillRect(-23,17,46,65);
+        c.fillStyle='#f2b94d';c.fillRect(76,-118,46,42);c.fillStyle='#724529';c.font='bold 35px Arial';c.fillText('?',100,-84);
+      }else{
+        // Frozen: bright ice crystals in front of snowy mountains.
+        c.fillStyle='#e9f9ff';c.beginPath();c.moveTo(-125,61);c.lineTo(-45,-71);c.lineTo(8,61);c.lineTo(90,-101);c.lineTo(135,61);c.fill();
+        c.fillStyle='#8ad9ee';c.fillRect(-72,-35,144,116);
+        c.fillStyle='#d8f8ff';for(const xx of [-85,-32,33,87]){
+          c.beginPath();c.moveTo(xx-23,-32);c.lineTo(xx,-139);c.lineTo(xx+23,-32);c.fill();
+        }
+        c.beginPath();c.moveTo(-96,-35);c.lineTo(0,-118);c.lineTo(96,-35);c.fill();
+      }
+      c.restore();
+      const fade=c.createLinearGradient(0,y+230,0,y+h);fade.addColorStop(0,'#11121b00');fade.addColorStop(1,'#090812ec');
+      c.fillStyle=fade;c.fillRect(x,y+222,w,110);
+      c.textAlign='center';c.fillStyle='#fff9ed';c.font='bold 29px "Malgun Gothic", Arial';
+      c.fillText(film.title,x+w/2,y+282,w-20);
+      // Movie titles only: no numbered region subtitles on physical posters.
+      c.lineWidth=highlight===i?8:3;c.strokeStyle=highlight===i?'#ffe7a2':film.accent;c.strokeRect(x,y,w,h);
+    });
+    const ticket=c.createLinearGradient(278,440,748,492);
+    ticket.addColorStop(0,spinning?'#b96b8b':'#67455d');
+    ticket.addColorStop(.52,spinning?'#714e8d':'#413c62');
+    ticket.addColorStop(1,'#374a62');
+    c.fillStyle=ticket;c.fillRect(278,440,470,52);
+    for(const xx of [291,737])for(let y=446;y<486;y+=8){c.fillStyle='#fee4c6';c.fillRect(xx,y,2,3);}
+
+    c.strokeStyle='#e1bd83';c.lineWidth=2;c.strokeRect(278,440,470,52);
+    c.fillStyle='#fff4df';c.font='bold 22px "Malgun Gothic", Arial';
+    c.fillText(spinning?'🎲  어떤 영화가 나올까요?':'✦  SURPRISE ME · 랜덤 상영',512,474,445);
+    texture.needsUpdate=true;
+  };
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  draw();return {texture,draw};
 }
+
 const STYLE_ID='cineverse-screening-room-css';
 function installUI() {
   if(!document.getElementById(STYLE_ID)){
@@ -99,7 +130,10 @@ function installUI() {
       #cv-screening-ui{position:fixed;inset:0;z-index:85;pointer-events:none;color:#faf3e9;font:13px/1.45 system-ui,-apple-system,"Malgun Gothic",sans-serif}
       #cv-screening-ui *{box-sizing:border-box}
       #cv-screening-ui .screening-top{position:absolute;top:16px;left:50%;transform:translateX(-50%);width:min(92vw,970px);display:flex;gap:9px;align-items:center;justify-content:space-between;padding:11px 14px;border:1px solid #d4ae7850;background:#12101bdf;border-radius:14px;backdrop-filter:blur(10px);pointer-events:auto;box-shadow:0 8px 38px #0007}
-      #cv-screening-ui .screening-brand{font-weight:900;letter-spacing:.15em;color:#f4daaa;font-size:12px;white-space:nowrap}
+      #cv-screening-ui .screening-brand{font-weight:900;letter-spacing:.12em;color:#f4daaa;font-size:12px;white-space:nowrap}
+      #cv-screening-ui .cinema-pixel-label{display:inline-block;margin-left:9px;padding:4px 8px;border:1px solid #ffca856c;border-radius:4px;background:#412b55;color:#ffe39b;letter-spacing:.06em;font:700 10px monospace}
+      #cv-screening-ui[data-cinematic-phase="cinema"] .cinema-pixel-label{border-color:#9bd7fd76;color:#bcf0ff;background:#233e62}
+      #cv-screening-ui[data-cinematic-phase="voxel"] .cinema-pixel-label{border-color:#e7aaffad;color:#fde0ff;background:#58395c}
       #cv-screening-ui .screening-films{display:none;gap:5px;flex-wrap:wrap;justify-content:center}
       #cv-screening-ui[data-mode="advanced"] .screening-films{display:flex}
       #cv-screening-ui button{font:inherit;cursor:pointer;border:1px solid #cdb89a55;border-radius:9px;background:#312937ed;color:#f8efe4;padding:8px 11px;transition:background .18s,border-color .18s}
@@ -113,8 +147,26 @@ function installUI() {
       #cv-screening-ui .screening-quick span{font-size:12px;color:#f6e7cc}
       #cv-screening-ui .screening-quick button[data-action="glasses"]{background:linear-gradient(110deg,#852c48,#287ba1);font-weight:800;border-color:#efcccf}
       #cv-screening-ui .screening-quick button[data-action="glasses"][hidden]{display:none!important}
+      #cv-screening-ui .screening-chooser[hidden]{display:none!important}
+      #cv-screening-ui .screening-chooser{position:absolute;left:50%;bottom:9.5%;transform:translateX(-50%);width:min(94vw,870px);padding:15px 19px 13px;border:1px solid #bfa17e9c;border-radius:18px;box-shadow:0 18px 55px #000b;background:linear-gradient(145deg,#16121ddc,#261b29ed);backdrop-filter:blur(14px);pointer-events:auto;text-align:center}
+      #cv-screening-ui .screening-chooser h2{margin:0;color:#ffe2ad;font-size:19px;font-weight:800}
+      #cv-screening-ui .screening-chooser p{margin:4px 0 11px;color:#e5d8cd;font-size:12px}
+      #cv-screening-ui .screening-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+      #cv-screening-ui .screening-choices button{min-width:0;font-size:13px;display:flex;flex-direction:column;gap:3px;align-items:center;padding:11px 5px 10px;background:linear-gradient(145deg,#4a3248,#242130);border:1px solid #bda88073}
+      #cv-screening-ui .screening-choices button[data-pick="wizard"]{border-top:3px solid #b7a3eb}
+      #cv-screening-ui .screening-choices button[data-pick="mario"]{border-top:3px solid #f9ab83}
+      #cv-screening-ui .screening-choices button[data-pick="frozen"]{border-top:3px solid #9cdaef}
+      #cv-screening-ui .screening-choices button[data-reel-active="true"]{background:#8b5c76;border-color:#ffe4b1;box-shadow:0 0 18px #ffe4b155}
+      #cv-screening-ui .screening-choices small{font-size:10px;color:#ddd0c3;font-weight:400}
+      #cv-screening-ui .screening-choices button[data-action="random"]{grid-column:1/-1;background:linear-gradient(115deg,#80506a,#435a7f);font-weight:800;padding:10px}
+      #cv-screening-ui .screening-chooser[data-spinning="true"] .screening-choices button{pointer-events:none}
+      #cv-screening-ui .screening-chooser button:focus-visible{outline:2px solid #ffe4b1;outline-offset:2px}
+      @media(max-width:650px){#cv-screening-ui .screening-chooser{bottom:8%;padding:10px}#cv-screening-ui .screening-choices{gap:5px}#cv-screening-ui .screening-choices button{font-size:11px;padding:7px 3px}#cv-screening-ui .screening-chooser h2{font-size:14px}#cv-screening-ui .screening-bottom{display:none}}
       #cv-screening-ui .screening-vision{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .22s ease;background:linear-gradient(90deg,rgba(222,40,72,.13),transparent 45%,rgba(50,202,233,.12));mix-blend-mode:screen}
       #cv-screening-ui .screening-vision[data-on="true"]{opacity:1}
+      #cv-screening-ui .glasses-cue[hidden]{display:none!important}
+      #cv-screening-ui .glasses-cue{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);z-index:2;white-space:nowrap;max-width:90vw;pointer-events:none;text-align:center;padding:9px 17px;border-radius:999px;border:1px solid #ffe2ac9b;background:#181723db;color:#fff2dc;font-weight:750;box-shadow:0 8px 32px #0009;text-shadow:0 1px 3px #0009}
+      @media(max-width:650px){#cv-screening-ui .glasses-cue{font-size:11px;bottom:24%;white-space:normal}}
       #cv-screening-ui .screening-panel h3{font-size:16px;letter-spacing:.03em;margin:0 0 6px;color:#ffe5b9}
       #cv-screening-ui .screening-note{font-size:11px;color:#c8bed3;margin:0 0 14px}
       #cv-screening-ui .screening-label{font-size:11px;color:#dfcfae;margin:14px 0 6px;font-weight:700}
@@ -123,7 +175,8 @@ function installUI() {
       #cv-screening-ui .screening-toggle{display:grid;grid-template-columns:1fr 1fr;gap:7px}
       #cv-screening-ui input[type="range"]{width:100%;accent-color:#f1bf79;cursor:pointer}
       #cv-screening-ui .screening-enter{background:linear-gradient(120deg,#b6665c,#9a6289)!important;color:white!important;font-weight:800;padding:12px 7px;width:100%;border-color:#ffe2aaad;margin-top:13px}
-      #cv-screening-ui .screening-bottom{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);max-width:90vw;text-align:center;background:#11111bdc;border:1px solid #cdb89a44;border-radius:10px;padding:9px 14px;white-space:normal;font-size:12px;color:#f4e4cd;pointer-events:none}
+      #cv-screening-ui .screening-bottom{display:none!important}
+      #cv-screening-ui .screening-chooser p,#cv-screening-ui .screening-quick span{display:none!important}
       #cv-screening-ui .screening-state{font-size:11px;color:#bfc9cf;margin-top:9px}
       #cv-screening-ui .screening-close{color:#ffe8dd;background:#4b2d35}
       #cv-screening-ui .screening-compare-labels{position:absolute;left:6%;right:6%;bottom:70px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
@@ -131,14 +184,37 @@ function installUI() {
       #cv-screening-ui .screening-compare-labels span{border:1px solid #f5dfad6a;border-radius:8px;padding:5px 9px;background:#100e17de;color:#ffe3b3;font-size:11px;font-weight:700}
       #cv-screening-ui button[data-action="compare"][data-active="true"]{background:#8a4e65;border-color:#ffe1a6}
 
+      /* Film-lounge visual system: soft storybook pixels become polished cinema. */
+      @media(max-width:1050px){#cv-screening-ui .screening-top{left:12px;right:12px;transform:none;width:auto;flex-wrap:wrap}}
+      #cv-screening-ui .screening-top{background:linear-gradient(115deg,#151321f2 0%,#302334ed 55%,#1a2738f0 100%);border:1px solid #ead4a379;box-shadow:0 3px 0 #e0b67924 inset,0 16px 45px #08070ec5}
+      #cv-screening-ui .screening-top::after{content:"";position:absolute;inset:5px;border:1px solid #ffffff0c;border-radius:10px;pointer-events:none}
+      #cv-screening-ui .screening-brand{font-weight:850;letter-spacing:.15em;text-shadow:0 1px 9px #c6959955}
+      #cv-screening-ui .cinema-pixel-label{border-radius:3px;box-shadow:0 2px 0 #fddbaa55;image-rendering:pixelated}
+      #cv-screening-ui[data-cinematic-phase="cinema"] .screening-top{background:linear-gradient(105deg,#0c1424ed,#1b2942f0,#211a2ded);border-color:#9fc9ef9a}
+      #cv-screening-ui .screening-chooser{background:radial-gradient(ellipse at 48% 0%,#6b425055,#131322ed 78%),linear-gradient(135deg,#1c1727ef,#161528f7);border:1px solid #edc88e99;box-shadow:0 1px 0 #f5daa338 inset,0 18px 62px #000c}
+      #cv-screening-ui .screening-chooser h2{font-weight:850;letter-spacing:.025em;text-shadow:0 2px 18px #ffc98c45}
+      #cv-screening-ui .screening-choices button{border-radius:13px;box-shadow:0 2px 0 #ffffff0a inset,0 8px 20px #0003;transition:transform .2s,border-color .2s,box-shadow .2s}
+      #cv-screening-ui .screening-choices button[data-pick="wizard"]{background:linear-gradient(160deg,#4d3659,#282139 80%)}
+      #cv-screening-ui .screening-choices button[data-pick="mario"]{background:linear-gradient(160deg,#664354,#28364d 85%)}
+      #cv-screening-ui .screening-choices button[data-pick="frozen"]{background:linear-gradient(160deg,#35566e,#252d4d 85%)}
+      #cv-screening-ui .screening-choices button[data-pick]:hover,#cv-screening-ui .screening-choices button[data-pick]:focus-visible{transform:translateY(-3px);border-color:#ffefd8;box-shadow:0 12px 28px #0008,0 0 16px #f0d6a936}
+      #cv-screening-ui .screening-choices button[data-action="random"]{background:linear-gradient(105deg,#a65379 0%,#755081 48%,#477d91 100%);border-color:#eac7acbd;box-shadow:0 0 19px #c58eac28;font-weight:850;letter-spacing:.045em}
+      #cv-screening-ui .screening-quick{border:1px solid #f4d7ab9c;background:linear-gradient(105deg,#241929eb,#192336ea);box-shadow:0 2px 0 #ffffff10 inset,0 14px 35px #000b}
+      #cv-screening-ui .screening-quick button[data-action="glasses"]{background:linear-gradient(115deg,#c25c83,#407ca0 95%);border-color:#f8d6e8;box-shadow:0 0 18px #df8bc542}
+      #cv-screening-ui .screening-bottom{display:none!important;color:#e9dccc;border:1px solid #f3d49b50;background:linear-gradient(110deg,#14101de8,#252033de)}
+      #cv-screening-ui[data-cinematic-phase="cinema"] .screening-bottom{background:linear-gradient(110deg,#121c2de8,#1c2a3de8);border-color:#abdffc5c}
+      @media(max-height:700px){#cv-screening-ui .screening-chooser{bottom:8px;max-height:calc(100dvh - 94px);overflow-y:auto}}
+      @media(max-width:650px){#cv-screening-ui .screening-choices button[data-pick]:hover{transform:none}}
+      @media(prefers-reduced-motion:reduce){#cv-screening-ui .screening-choices button{transition:none}}
       @media(max-width:800px){#cv-screening-ui .screening-top{top:6px;left:6px;right:6px;transform:none;width:auto;flex-wrap:wrap;justify-content:center;padding:7px;gap:5px}#cv-screening-ui .screening-brand{font-size:10px}#cv-screening-ui .screening-top button{padding:5px 8px;font-size:11px}#cv-screening-ui .screening-panel{top:104px;right:6px;width:min(236px,47vw);padding:10px;max-height:calc(100dvh - 160px)}#cv-screening-ui .screening-panel h3{font-size:13px}#cv-screening-ui .screening-bottom{bottom:6px;font-size:10px}}
     `;document.head.append(style);
   }
   const wrap=document.createElement('section');wrap.id='cv-screening-ui';wrap.hidden=true;
   wrap.innerHTML=`
   <header class="screening-top" aria-label="상영관 영화 선택">
-    <span class="screening-brand">CINEVERSE · SCREENING ROOM</span>
-    <nav class="screening-films">${SCREENING_FILMS.map((f,i)=>`<button data-film="${f.id}" title="${i+1} 키로 선택">${i+1}. ${f.title}</button>`).join('')}</nav>
+    <span class="screening-brand">CINEVERSE · SCREENING ROOM <span class="cinema-pixel-label" data-pixel-label>✦ 2D PIXEL MOVIE</span></span>
+    <nav class="screening-films">${SCREENING_FILMS.map((f,i)=>`<button data-film="${f.id}" title="${i+1} 키로 선택">${f.title}</button>`).join('')}</nav>
+    
     <button data-action="options" title="O">3D 옵션 · O</button>
     <button class="screening-close" data-action="close" title="Esc">상영관 나가기</button>
   </header>
@@ -178,12 +254,23 @@ function installUI() {
     <button data-action="effect" style="width:100%;margin-top:8px">✨ 영화별 3D 특수효과 시연</button>
     <button data-action="resume" style="width:100%;margin-top:8px">▶ 필름 관람 후 자동 입장</button>
     <button class="screening-enter" data-action="enter">지금 영화 세계로 입장  ↗</button>
-    <div class="screening-state" data-state>화면 속 2D 필름이 실제 3D 지형으로 펼쳐져요.</div>
+    <div class="screening-state" data-state>영화 장면을 준비 중입니다.</div>
   </aside>
+  <section class="screening-chooser" data-film-choice hidden aria-label="영화 고르기">
+    <h2>🎟️ 오늘 어떤 세계로 떠나볼까요?</h2>
+    
+    <div class="screening-choices" role="group" aria-label="영화 선택">
+      <button data-pick="wizard">🏰 해리 포터</button>
+      <button data-pick="mario">🍄 슈퍼 마리오</button>
+      <button data-pick="frozen">❄️ 겨울왕국</button>
+      <button data-action="random">✦ 랜덤 상영 · SURPRISE ME</button>
+    </div>
+  </section>
   <div class="screening-vision" data-vision data-on="false" aria-hidden="true"></div>
-  <div class="screening-quick" data-quick-ui><span data-guide>좌석에 앉아 2D 영화를 관람해요.</span><button data-action="glasses">🥽 3D 안경 착용</button><button data-action="options">부가 기능</button><button data-action="enter">영화 속 입장</button></div>
+  
+  <div class="screening-quick" data-quick-ui><button data-action="glasses">🥽 3D 안경</button><button data-action="options">옵션</button><button data-action="enter">영화 속 입장</button></div>
   <div class="screening-compare-labels" data-compare-labels hidden><span>원본 · PBR</span><span data-compare-right>와이어프레임</span></div>
-  <footer class="screening-bottom">착석 → 2D 영화 → 3D 안경 → 입체 팝업 → 영화 속 이동 · 안경 V · 옵션 O · Esc 로비</footer>`;
+  <footer class="screening-bottom"></footer>`;
   document.body.append(wrap);return wrap;
 }
 
@@ -261,9 +348,26 @@ export function createCinemaScreeningRoom({canvas}) {
   const filmFill=new THREE.PointLight('#e5c2fc',4.1,18,2);filmFill.position.set(-4,5,-11.2);scene.add(filmFill);
   const projectorBeam=new THREE.Mesh(new THREE.ConeGeometry(1.45,15,28,1,true),new THREE.MeshBasicMaterial({color:'#d7c7ee',transparent:true,opacity:.026,depthWrite:false,side:THREE.DoubleSide}));
   projectorBeam.name='Projector light cone';projectorBeam.rotation.x=Math.PI/2;projectorBeam.position.set(0,7,-10);root.add(projectorBeam);
+  const cinemaDecor=upgradeCinemaAuditorium(root);
+  const cinemaSpectacle=createCinema3DSpectacle(scene);
   const films={};
+  const filmVortex=createCinemaFilmVortex(scene);
+  const pixelMorph=createCinemaPixelMorph(scene);
+  // Two moving, shadow-forming theatrical key lights make the *real* PBR
+  // stage visibly more dramatic than the playful unlit pixel projection.
+  const stageKey=new THREE.SpotLight('#ffd8ad',0,28,Math.PI/5,.58,1.3);
+  stageKey.name='Cinema PBR warm cinematic key spotlight';
+  stageKey.position.set(-6.3,8.5,-9.4);
+  stageKey.target.position.set(0,2.3,-15.3);
+  stageKey.castShadow=true;stageKey.shadow.mapSize.set(512,512);
+  const stageRim=new THREE.SpotLight('#9cbeff',0,24,Math.PI/4,.56,1.6);
+  stageRim.name='Cinema PBR cool rim spotlight';
+  stageRim.position.set(5.8,7.2,-16.3);
+  stageRim.target.position.set(0,2.3,-14.2);
+  scene.add(stageKey,stageKey.target,stageRim,stageRim.target);
   for(const film of SCREENING_FILMS){
     const sceneModel=makeFilmMiniature(film.id);scene.add(sceneModel.group);
+    const artDirection=addCinemaMiniatureSetDressing(sceneModel.group,film.id);
     sceneModel.group.visible=false;sceneModel.group.traverse(obj=>{if(obj.isMesh)obj.userData.filmBaseMaterial=obj.material;});
     const progressMarkers=[];
     const metal=new THREE.MeshStandardMaterial({color:film.accent,metalness:.58,roughness:.26});
@@ -274,7 +378,7 @@ export function createCinemaScreeningRoom({canvas}) {
       marker.position.set(-.55+i*.55,.63,2.65);marker.visible=false;
       sceneModel.group.add(marker);progressMarkers.push(marker);
     }
-    films[film.id]={...sceneModel,frames:[0,1,2,3].map(frame=>buildPosterTexture(film,frame)),progress:progressMarkers};
+    films[film.id]={...sceneModel,artDirection,short:createAnimatedCinemaFilm(film),progress:progressMarkers};
   }
   const wireMaterial=new THREE.MeshBasicMaterial({color:'#a1efd6',wireframe:true,side:THREE.DoubleSide});
   const normalMaterial=new THREE.MeshNormalMaterial({side:THREE.DoubleSide});
@@ -294,16 +398,25 @@ export function createCinemaScreeningRoom({canvas}) {
   const panelUi=ui.querySelector('.screening-panel');
   const quickUi=ui.querySelector('[data-quick-ui]');
   const guide=ui.querySelector('[data-guide]');
+  const pixelLabel=ui.querySelector('[data-pixel-label]');
   const glassButton=ui.querySelector('[data-action="glasses"]');
+  const enterButtons=[...ui.querySelectorAll('[data-action="enter"]')];
   const vision=ui.querySelector('[data-vision]');
+  const glassesCue=ui.querySelector('[data-glasses-cue]');
+  const chooserUi=ui.querySelector('[data-film-choice]');
+  const choiceGuide=ui.querySelector('[data-choice-guide]');
+  const programme=createCinemaProgramme();
+  let choosingFilm=false,randomReel=null,choiceCursor=0;
+  let returnedFromWorld=false;
   let active=false,current='wizard',lens='final',time=0,reveal=0,fade=0;
   let comparison=false,shot='wide',tour=null;
   let night=false,lighting=true,shadows=true,materials=true,weather=true,rotate=false;
   let distance=19,yaw=0,pitch=.08,drag=null,entry=false;
   let advancedOpen=false, autoEnterArmed=false;
   let appearanceReader=()=>({});
+  let projectGalleryOpen = null;
   let seatedAvatar=null, glassesAt=null, fastEntryRequested=false, userMovedCamera=false;
-  let filmFrame=-1;
+  const entryCameraFrom=new THREE.Vector3(), entryAvatarFrom=new THREE.Vector3();
   let effectAge=Infinity;
   const pulseMaterial=new THREE.MeshBasicMaterial({color:'#fff4c2',transparent:true,opacity:.7,side:THREE.DoubleSide,depthWrite:false});
   const pulse=new THREE.Mesh(new THREE.TorusGeometry(.7,.035,8,42),pulseMaterial);
@@ -311,7 +424,7 @@ export function createCinemaScreeningRoom({canvas}) {
   pulse.rotation.x=-Math.PI/2;pulse.position.set(0,1.58,-13.8);pulse.visible=false;
   scene.add(pulse);
   const cameraTarget=new THREE.Vector3(0,3.5,-14.2);
-  const introTime=1.15;
+  const introTime=2.6;
   const tourSegmentDuration=2.6;
   function updateShotPose(pose){
     distance=pose.distance;yaw=pose.yaw;pitch=pose.pitch;
@@ -336,6 +449,7 @@ export function createCinemaScreeningRoom({canvas}) {
     if(quickUi) quickUi.hidden=advancedOpen;
   }
   function openOptions(){
+    if(choosingFilm)return;
     setAdvancedOpen(true);
     wear3DGlasses();
     status.textContent='부가 기능 모드 · 3D 디렉터 렌즈와 비교 렌더링을 직접 조작할 수 있어요';
@@ -394,9 +508,13 @@ export function createCinemaScreeningRoom({canvas}) {
     camera.lookAt(cameraTarget);
   }
   function wear3DGlasses(){
-    if(!active||entry||glassesAt!==null)return false;
+    if(!active||choosingFilm||entry||glassesAt!==null)return false;
     glassesAt=time;
-    status.textContent='캐릭터가 3D 안경을 들어 착용하는 중…';
+    // Lock the actual current animation frame into the voxel colours, not an
+    // unrelated precomputed image or the movie's very first frame.
+    pixelMorph.setFilm(current,films[current].short.canvas,films[current].short.texture);
+    cinemaSpectacle.setFilm(current);
+    status.textContent='캐릭터가 3D 안경을 손으로 집어 얼굴에 직접 쓰는 중…';
     return true;
   }
   function rebuildSeatedPlayer(){
@@ -410,19 +528,31 @@ export function createCinemaScreeningRoom({canvas}) {
     // back to show the real miniatures emerging from the projection surface.
     const from=new THREE.Vector3(-5.3,3.0,8.0);
     const fromLook=new THREE.Vector3(0,3.7,-15.8);
-    const faceView=new THREE.Vector3(-4.25,2.20,-1.9);
-    const faceLook=new THREE.Vector3(-1.75,1.55,1.86);
+    const faceView=new THREE.Vector3(-3.90,2.70,-1.60);
+    const faceLook=new THREE.Vector3(-1.71,1.57,1.92);
     const popView=new THREE.Vector3(-4.0,3.15,6.45);
     const popLook=new THREE.Vector3(0,3.25,-15.35);
+    // After the 3D pop-up, stay inside the cinema for a real moving 3D
+    // movie shot. The sideways dolly clearly demonstrates parallax and depth.
+    const viewing=THREE.MathUtils.clamp(beat.immersiveSeconds/GLASSES_SEQUENCE.admireSeconds,0,1);
+    const orbit=THREE.MathUtils.smoothstep(viewing,0,1);
+    popView.lerp(new THREE.Vector3(3.8,3.4,3.65),orbit);
+    popLook.lerp(new THREE.Vector3(.15,3.15,-15.55),orbit);
+    const closeUp=THREE.MathUtils.smoothstep(viewing,.55,1);
+    popView.lerp(new THREE.Vector3(1.5,4.45,-.6),closeUp*.74);
+    popLook.lerp(new THREE.Vector3(-.55,3.0,-15.65),closeUp*.55);
     const towardFace=glassesAt!==null
       ? THREE.MathUtils.smoothstep(beat.glasses,0,.62) : 0;
     const towardFilm=glassesAt!==null
-      ? THREE.MathUtils.smoothstep(beat.reveal,0,.75) : 0;
+      ? THREE.MathUtils.smoothstep(beat.reveal,.12,.82) : 0;
     const pos=from.lerp(faceView,towardFace).lerp(popView,towardFilm);
     const target=fromLook.lerp(faceLook,towardFace).lerp(popLook,towardFilm);
     const k=1-Math.exp(-Math.min(Math.max(dt,0),.05)*5.2);
     camera.position.lerp(pos,k);
     camera.lookAt(target);
+    const desiredFov=beat.phase==='wearing-glasses' ? 49 : 46-4.5*THREE.MathUtils.smoothstep(beat.reveal,.25,1);
+    camera.fov=THREE.MathUtils.lerp(camera.fov,desiredFov,k*.7);
+    camera.updateProjectionMatrix();
   }
   function decorateButtons(){
     ui.querySelectorAll('[data-film]').forEach(button=>{button.dataset.active=String(button.dataset.film===current);});
@@ -448,25 +578,66 @@ export function createCinemaScreeningRoom({canvas}) {
     });
   }
   function applyLens(){applyRenderMode(lens);}
+  function beginFilmSelection(){
+    choiceCursor=0;choosingFilm=true;randomReel=null;time=0;fade=0;reveal=0;glassesAt=null;
+    if(glassesCue)glassesCue.hidden=true;
+    entry=false;requestedWorld=null;fastEntryRequested=false;userMovedCamera=false;
+    autoEnterArmed=false;comparison=false;compareLabels.hidden=true;
+    filmVortex.reset();pixelMorph.reset();vision.dataset.on='false';
+    for(const f of Object.values(films))f.group.visible=false;
+    art.material.map=programme.texture;art.material.needsUpdate=true;
+    art.material.opacity=1;art.visible=true;
+    programme.draw();
+    chooserUi.hidden=true;chooserUi.dataset.spinning='false';
+    if(choiceGuide)choiceGuide.textContent='스크린에서 영화를 고르거나 랜덤 상영을 선택해 주세요.';
+    quickUi.hidden=true;setAdvancedOpen(false);quickUi.hidden=true;
+    ui.dataset.mode='choosing';
+    camera.position.set(-2.4,3.45,8.0);camera.lookAt(0,4.4,-18);
+    status.textContent='먼저 좌석에 앉아 영화를 선택합니다 · 1~3 직접 선택 / R 랜덤';
+  }
+  function moveChoiceCursor(direction){
+    choiceCursor=(choiceCursor+direction+CINEMA_FILM_IDS.length)%CINEMA_FILM_IDS.length;
+    programme.draw(choiceCursor);
+    ui.querySelectorAll('[data-pick]').forEach(button=>{
+      button.dataset.reelActive=String(button.dataset.pick===CINEMA_FILM_IDS[choiceCursor]);
+    });
+    if(choiceGuide)choiceGuide.textContent=`${filmById(CINEMA_FILM_IDS[choiceCursor]).title} 선택됨 · Enter로 관람 시작`; 
+  }
+  function randomFilm(){
+    if(!active||!choosingFilm||randomReel||time<GLASSES_SEQUENCE.seatingSeconds)return false;
+    randomReel={elapsed:0,winner:pickRandomCinemaFilm()};
+    chooserUi.dataset.spinning='true';
+    if(choiceGuide)choiceGuide.textContent='영화가 빠르게 지나가는 중… 오늘의 랜덤 상영작은?';
+    return true;
+  }
   function select(id){
-    if(!films[id])return;
+    if(!films[id])return false;
+    choosingFilm=false;randomReel=null;chooserUi.hidden=true;chooserUi.dataset.spinning='false';
+    if(active){autoEnterArmed=featureOn('cinemaAutoEnter');setAdvancedOpen(false);quickUi.hidden=false;enterButtons.forEach(button=>button.hidden=featureOn('cinemaAutoEnter'));}
     current=id;time=0;reveal=0;fade=0;entry=false;requestedWorld=null;effectAge=Infinity;pulse.visible=false;
-    glassesAt=null;fastEntryRequested=false;userMovedCamera=false;filmFrame=-1;
-    vision.dataset.on='false';if(glassButton)glassButton.hidden=false;
+    glassesAt=null;fastEntryRequested=false;userMovedCamera=false;filmVortex.reset();pixelMorph.reset();
+    if(glassesCue)glassesCue.hidden=true;
+    vision.dataset.on='false';if(glassButton)glassButton.hidden=false; enterButtons.forEach(button => button.hidden = featureOn('cinemaAutoEnter'));
     tour=null;
     for(const f of Object.values(films)) f.group.visible=false;
-    art.material.map=films[id].frames[0];art.material.needsUpdate=true;art.visible=true;art.material.opacity=1;
+    films[id].short.update(0,true);
+    pixelMorph.setFilm(id,films[id].short.canvas,films[id].short.texture);
+    cinemaSpectacle.setFilm(id);
+    art.material.map=films[id].short.texture;art.material.needsUpdate=true;art.visible=true;art.material.opacity=1;
     filmFill.color.set(filmById(id).accent);
-    status.textContent='좌석에 앉아 먼저 평면 2D 영화를 관람합니다…';
+    stageKey.color.set(id==='frozen'?'#e9fbff':id==='mario'?'#ffe0bb':'#f3c9ac');
+    stageRim.color.set(id==='frozen'?'#6adfff':id==='mario'?'#ea8895':'#b7a0ff');
+    status.textContent='귀엽고 장난스러운 2D 픽셀 영화 상영 중 · 곧 캐릭터가 3D 안경을 직접 쓰고 영화가 입체로 펼쳐져요';
     if(advancedOpen)wear3DGlasses();
     refreshProgress();applyLens();decorateButtons();
   }
   function applyVisualToggles(){
-    projector.intensity=lighting?(night?8.5:19):0;
-    filmFill.intensity=lighting?(night?2.3:4.1):0;
+    projector.intensity=lighting?(night?6.5:11):0;
+    filmFill.intensity=lighting?(night?2.3:2.7):0;
     ambient.intensity=lighting?(night?.15:.45):.12;
     hemisphere.intensity=lighting?(night?.22:.53):.14;
     projector.castShadow=lighting&&shadows;
+    stageKey.castShadow=lighting&&shadows;stageRim.castShadow=lighting&&shadows;
     scene.background.set(night?'#060912':'#100e17');
     scene.fog.color.copy(scene.background);
     projectorBeam.visible=lighting&&lens==='final';
@@ -474,23 +645,31 @@ export function createCinemaScreeningRoom({canvas}) {
     const golden=films.wizard.group.getObjectByName('Golden magic particles');if(golden)golden.visible=weather;
     applyLens();decorateButtons();
   }
-  function open(id='wizard') {
-    if(!films[id])id='wizard';
+  function open(id=null, fromWorld=false) {
+    returnedFromWorld=fromWorld;
     active=true;entry=false;comparison=false;compareLabels.hidden=true;tour=null;shot='wide';
     lens='final';night=false;lighting=true;shadows=true;materials=true;weather=true;rotate=false;
-    autoEnterArmed=true;setAdvancedOpen(false);
+    autoEnterArmed=false;setAdvancedOpen(false);
     updateShotPose(shotPose('wide'));
+    camera.fov=46;camera.updateProjectionMatrix();
     ui.hidden=false;document.body.dataset.screeningRoom='open';
     rebuildSeatedPlayer();
-    select(id);applyVisualToggles();updateCamera();
-    camera.position.set(-5.3,3.0,8.0);camera.lookAt(0,3.7,-15.8);
-    status.textContent='캐릭터가 객석에 앉아 2D 영화를 관람합니다…';
+    if(id&&films[id]){
+      // Optional explicit film ID remains for test fixtures / replay.
+      select(id);
+      camera.position.set(-5.3,3.0,8.0);camera.lookAt(0,3.7,-15.8);
+    } else {
+      beginFilmSelection();
+      if (fromWorld && choiceGuide) choiceGuide.textContent = 'R 또는 Esc: 로비로 나가기 · 원하는 영화를 다시 선택할 수 있어요.';
+    }
+    applyVisualToggles();
   }
   function close(){
     if(!active)return;
     active=false;entry=false;requestedWorld=null;tour=null;comparison=false;compareLabels.hidden=true;
-    autoEnterArmed=false;setAdvancedOpen(false);
+    autoEnterArmed=false;choosingFilm=false;randomReel=null;chooserUi.hidden=true;setAdvancedOpen(false);
     seatedAvatar?.dispose();seatedAvatar=null;
+    filmVortex.reset();pixelMorph.reset();stageKey.intensity=0;stageRim.intensity=0;camera.fov=46;camera.updateProjectionMatrix();
     vision.dataset.on='false';
     ui.hidden=true;delete document.body.dataset.screeningRoom;drag=null;
   }
@@ -507,20 +686,25 @@ export function createCinemaScreeningRoom({canvas}) {
     })[current];
   }
   function enter(){
-    if(!active||entry)return;
+    if(!active||choosingFilm||entry)return;
     // Even the skip button never bypasses the 3D-glasses reveal: it only
     // shortens the wait once the player has put them on.
     const beat=glassesBeat(time,glassesAt);
-    if(!beat.glassesOn||beat.reveal<.96){
+    // Even an early Enter must still show some animated 3D cinema footage:
+    // wearing glasses alone never sends the player straight into a world.
+    if(!beat.glassesOn||beat.reveal<1||beat.immersiveSeconds<GLASSES_SEQUENCE.minimum3DSeconds){
       fastEntryRequested=true;
       wear3DGlasses();
-      status.textContent='3D 안경을 쓰고 입체 장면이 펼쳐지면 들어갑니다…';
+      status.textContent='먼저 캐릭터가 3D 안경을 직접 쓰는 모습을 본 뒤 입체 영화를 잠깐 관람해요…';
       return;
     }
     autoEnterArmed=false;fastEntryRequested=false;
     entry=true;fade=0;tour=null;comparison=false;compareLabels.hidden=true;
+    entryCameraFrom.copy(camera.position);
+    if(seatedAvatar)entryAvatarFrom.copy(seatedAvatar.root.position);
+    filmVortex.start(filmById(current).accent);
     setAdvancedOpen(false);
-    status.textContent='3D 필름 속으로 카메라가 빨려 들어갑니다…';
+    status.textContent='영화 스크린 안에서 3D 소용돌이가 열려요! 빨려 들어갑니다…';
   }
   function toggle(key){
     openOptions();
@@ -539,13 +723,15 @@ export function createCinemaScreeningRoom({canvas}) {
   }
   ui.addEventListener('click',e=>{
     const button=e.target.closest('button');if(!button)return;
-    if(button.dataset.film)select(button.dataset.film);
+    if(button.dataset.pick){if(choosingFilm&&!randomReel&&time>=GLASSES_SEQUENCE.seatingSeconds)select(button.dataset.pick);}
+    else if(button.dataset.film)select(button.dataset.film);
     else if(button.dataset.lens)setLens(button.dataset.lens);
     else if(button.dataset.toggle)toggle(button.dataset.toggle);
     else if(button.dataset.shot)setShot(button.dataset.shot);
     else if(button.dataset.action==='close')close();
     else if(button.dataset.action==='options')toggleOptions();
     else if(button.dataset.action==='glasses')wear3DGlasses();
+    else if(button.dataset.action==='random')randomFilm();
     else if(button.dataset.action==='resume')resumeScreening();
     else if(button.dataset.action==='compare')toggleComparison();
     else if(button.dataset.action==='tour')startTour();
@@ -555,7 +741,7 @@ export function createCinemaScreeningRoom({canvas}) {
     else if(button.dataset.action==='enter')enter();
   });
   zoom.addEventListener('input',()=>{userMovedCamera=true;openOptions();tour=null;shot='custom';distance=Number(zoom.value);updateCamera();decorateButtons();});
-  canvas.addEventListener('pointerdown',e=>{if(!active)return;userMovedCamera=true;autoEnterArmed=false;tour=null;shot='custom';drag={x:e.clientX,y:e.clientY};decorateButtons();});
+  canvas.addEventListener('pointerdown',e=>{if(!active||choosingFilm)return;userMovedCamera=true;tour=null;shot='custom';drag={x:e.clientX,y:e.clientY};decorateButtons();});
   window.addEventListener('pointerup',()=>{drag=null;});
   canvas.addEventListener('pointermove',e=>{
     if(!active||!drag)return;
@@ -564,13 +750,50 @@ export function createCinemaScreeningRoom({canvas}) {
     pitch=Math.max(-.25,Math.min(.63,pitch+dy*.004));updateCamera();
   });
   canvas.addEventListener('wheel',e=>{
-    if(!active)return;e.preventDefault();userMovedCamera=true;autoEnterArmed=false;
+    if(!active)return;if(choosingFilm)return;e.preventDefault();userMovedCamera=true;
     distance=THREE.MathUtils.clamp(distance+Math.sign(e.deltaY)*1.1,9,29);
     zoom.value=String(distance);updateCamera();
   },{passive:false});
+  // The menu is a REAL projection on the auditorium screen. Clicking the
+  // displayed card works as well as the accessible HTML buttons / 1-3 keys.
+  const screenRay=new THREE.Raycaster(),screenPointer=new THREE.Vector2();
+  canvas.addEventListener('click',e=>{
+    if(!active||!choosingFilm||randomReel||time<GLASSES_SEQUENCE.seatingSeconds)return;
+    const rect=canvas.getBoundingClientRect?.();if(!rect?.width||!rect?.height)return;
+    screenPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
+    camera.aspect=rect.width/rect.height;camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();art.updateWorldMatrix(true,false);
+    screenRay.setFromCamera(screenPointer,camera);
+    const hit=screenRay.intersectObject(art,false)[0];if(!hit?.uv)return;
+    const x=hit.uv.x,y=hit.uv.y;
+    if(y<.16&&x>.27&&x<.73){randomFilm();return;}
+    if(y>.18&&y<.84){
+      const chosen=x<.36?'wizard':x<.65?'mario':'frozen';
+      select(chosen);
+    }
+  });
   function handleKey(event){
     if(!active)return false;
     if(event.code==='Escape'){close();return true;}
+    // From a film, R goes to the screening room; the next R leaves for the lobby.
+    if(event.code==='KeyR' && returnedFromWorld){close();return true;}
+    if(choosingFilm){
+      if(event.code==='Digit1'&&!randomReel&&time>=GLASSES_SEQUENCE.seatingSeconds)select('wizard');
+      else if(event.code==='Digit2'&&!randomReel&&time>=GLASSES_SEQUENCE.seatingSeconds)select('mario');
+      else if(event.code==='Digit3'&&!randomReel&&time>=GLASSES_SEQUENCE.seatingSeconds)select('frozen');
+      else if(event.code==='KeyR')randomFilm();
+      else if(!randomReel&&time>=GLASSES_SEQUENCE.seatingSeconds&&
+        (event.code==='ArrowLeft'||event.code==='ArrowUp'))moveChoiceCursor(-1);
+      else if(!randomReel&&time>=GLASSES_SEQUENCE.seatingSeconds&&
+        (event.code==='ArrowRight'||event.code==='ArrowDown'))moveChoiceCursor(1);
+      else if(!randomReel&&time>=GLASSES_SEQUENCE.seatingSeconds&&
+        (event.code==='Enter'||event.code==='Space')){
+        const chosen=document.activeElement?.dataset;
+        if(chosen?.action==='random')randomFilm();
+        else select(chosen?.pick&&films[chosen.pick]?chosen.pick:CINEMA_FILM_IDS[choiceCursor]);
+      }
+      return true; // disable film/glasses/world controls before selection
+    }
     if(event.code==='Digit1'){select('wizard');return true;}
     if(event.code==='Digit2'){select('mario');return true;}
     if(event.code==='Digit3'){select('frozen');return true;}
@@ -592,19 +815,47 @@ export function createCinemaScreeningRoom({canvas}) {
   function update(dt){
     if(!active)return null;
     time+=dt;
+    if (!choosingFilm && !entry) {
+      if (featureOn('cinemaAutoEnter') && !autoEnterArmed && !advancedOpen && !userMovedCamera) autoEnterArmed = true;
+      enterButtons.forEach(button => button.hidden = featureOn('cinemaAutoEnter'));
+    }
+    if(choosingFilm){
+      seatedAvatar?.update(dt,Math.min(time,GLASSES_SEQUENCE.seatingSeconds+1),0);
+      if(time>=GLASSES_SEQUENCE.seatingSeconds)chooserUi.hidden=false;
+      if(randomReel){
+        randomReel.elapsed+=dt;
+        const i=randomReel.elapsed<1.45 ? reelFrame(randomReel.elapsed)
+          : CINEMA_FILM_IDS.indexOf(randomReel.winner);
+        programme.draw(i,true);
+        ui.querySelectorAll('[data-pick]').forEach((b,j)=>{b.dataset.reelActive=String(i===j);});
+        if(randomReel.elapsed>=1.90){
+          const winner=randomReel.winner;
+          select(winner);
+          status.textContent=`랜덤 상영 결정! ${filmById(winner).title} · 2D 영화가 시작됩니다`;
+        }
+      }
+      // Do not play the 2D/3D sequence before the viewer picks a film.
+      return null;
+    }
     // The cinema is FLAT until the character physically puts the 3D glasses
     // on. Starting a director experiment manually also plays that action.
-    if(autoEnterArmed&&glassesAt===null&&time>=GLASSES_SEQUENCE.twoDSeconds)
+    if(featureOn('cinemaAutoEnter')&&autoEnterArmed&&glassesAt===null&&time>=GLASSES_SEQUENCE.twoDSeconds)
       wear3DGlasses();
     const beat=glassesBeat(time,glassesAt);
     reveal=beat.reveal;
     seatedAvatar?.update(dt,time,beat.glasses);
+    // The animation tells the story without an explanatory caption.
     if(guide)guide.textContent=beat.phase==='seating'?'캐릭터가 좌석에 앉는 중…':
-      beat.phase==='flat-film'?'스크린에서 평면 2D 영화가 재생 중이에요':
-      beat.phase==='wearing-glasses'?'3D 안경을 쓰면 화면이 입체적으로 바뀌어요':
-      beat.phase==='pop-out'?'2D 영화 속 건물들이 실제 3D 공간으로 튀어나와요!':
-      '잠시 뒤 영화 세계로 들어갑니다';
+      beat.phase==='flat-film'?'귀여운 2D 픽셀 영화 재생 중 · 진짜 픽셀 스프라이트가 움직여요':
+      beat.phase==='wearing-glasses'?'캐릭터가 손으로 3D 안경을 쓰는 전체 동작을 볼 수 있어요':
+      beat.phase==='pop-out'?'픽셀이 산산이 분리되어 진짜 입체 큐브와 3D 영화로 변하고 있어요!':
+      beat.phase==='three-dimensional'?'시네마틱 3D 영화 관람 중 · 조명·그림자·입체 카메라가 살아나요':
+      '곧 영화 세계로 이동합니다';
     if(glassButton)glassButton.hidden=glassesAt!==null;
+    const cinematicPhase=beat.reveal>.94?'cinema':beat.reveal>.005?'voxel':'pixel';
+    ui.dataset.cinematicPhase=cinematicPhase;
+    if(pixelLabel)pixelLabel.textContent=cinematicPhase==='cinema'?'◆ CINEMATIC 3D':
+      cinematicPhase==='voxel'?'▣ PIXELS → VOXELS':'✦ 2D PIXEL MOVIE';
     vision.dataset.on=beat.glasses>.6&&beat.reveal<.8?'true':'false';
     const currentModel=films[current];
     const rise=THREE.MathUtils.smoothstep(reveal,0,1);
@@ -612,17 +863,28 @@ export function createCinemaScreeningRoom({canvas}) {
     currentModel.group.scale.set(.35+.65*rise,Math.max(.025,rise),.35+.65*rise);
     currentModel.group.position.z=-18.2+3.1*rise;
     if(reveal>.001)currentModel.animate(time,rise);
-    // Genuine 2D moving frames play on the flat screen before the glasses;
-    // the existing miniatures are not rendered until after wearing them.
-    if(glassesAt===null||!beat.glassesOn){
-      const nextFrame=Math.floor(time*2.4)%currentModel.frames.length;
-      if(nextFrame!==filmFrame){filmFrame=nextFrame;art.material.map=currentModel.frames[filmFrame];art.material.needsUpdate=true;}
-    }
-    art.material.opacity=glassesAt===null?1:1-THREE.MathUtils.smoothstep(reveal,.04,.82);
+    pixelMorph.update(time,reveal);
+    cinemaSpectacle.update(time,reveal,entry);
+    if(reveal>.001)currentModel.artDirection.update(time);
+    // 2D is deliberately bright and flat, 3D has a dramatic warm key,
+    // cold rim, real shadows and moving specular highlights on physical meshes.
+    const drama=THREE.MathUtils.smoothstep(reveal,.06,.94);
+    const shimmer=.85+.15*Math.sin(time*1.9);
+    stageKey.intensity=lighting?(night?6.5:15.5)*drama*shimmer:0;
+    stageRim.intensity=lighting?(night?4.8:11.7)*drama*(1.05-.09*Math.sin(time*1.6)):0;
+    projector.intensity=lighting?(night?6.5:11)+drama*(night?4:8):0;
+    filmFill.intensity=lighting?(night?2.3:2.7)+drama*(night?1.9:4.9):0;
+    ambient.intensity=lighting?(night?.16:.39)-drama*(night?.045:.13):.10;
+    hemisphere.intensity=lighting?(night?.24:.48)-drama*(night?.05:.12):.10;
+    projectorBeam.material.opacity=.024+drama*.021;
+    // Smooth, self-authored 24 FPS 2D animation on ONE CanvasTexture.
+    // Real 3D meshes remain invisible until the glasses have been worn.
+    if(beat.reveal<.90)currentModel.short.update(time);
+    art.material.opacity=glassesAt===null?1:1-THREE.MathUtils.smoothstep(reveal,.08,.72);
     art.visible=art.material.opacity>.003;
     if(beat.phase==='three-dimensional'&&!entry&&!tour)status.textContent=autoEnterArmed
-      ? filmById(current).title+' 3D 필름 · 잠시 뒤 자동으로 영화 세계에 입장합니다'
-      : filmById(current).title+' 3D 필름 · 디렉터 렌즈와 카메라를 관찰해보세요';
+      ? filmById(current).title+' · 3D 영화가 실제로 움직이는 중 · 곧 영화 속으로 이동합니다'
+      : filmById(current).title+' · 움직이는 3D 영화 · 디렉터 렌즈에서 관찰할 수 있어요';
     setCinematicCamera(dt,beat);
     if(effectAge<1.15){
       effectAge+=dt;
@@ -631,7 +893,8 @@ export function createCinemaScreeningRoom({canvas}) {
       pulse.material.opacity=Math.max(0,.68*(1-effectAge/1.15));
       pulse.rotation.z+=dt*.85;
     }
-    if(!entry&&((autoEnterArmed&&beat.ready)||(fastEntryRequested&&reveal>.96))) enter();
+    if(!entry&&((featureOn('cinemaAutoEnter')&&autoEnterArmed&&beat.immersiveSeconds>=GLASSES_SEQUENCE.minimum3DSeconds)||
+      (fastEntryRequested&&beat.immersiveSeconds>=GLASSES_SEQUENCE.minimum3DSeconds))) enter();
     if(tour&&!entry){
       tour.elapsed+=dt;
       const part=Math.min(SCREENING_TOUR.length-2,Math.floor(tour.elapsed/tourSegmentDuration));
@@ -644,8 +907,20 @@ export function createCinemaScreeningRoom({canvas}) {
     if(entry){
       fade+=dt;
       const k=THREE.MathUtils.clamp(fade/introTime,0,1);
-      camera.position.lerp(new THREE.Vector3(0,3.8,-10.7),.10+k*.11);
-      camera.lookAt(0,3,-17);
+      const pulled=THREE.MathUtils.smoothstep(k,0,1);
+      // Travel through the actual 3D auditorium, rather than stopping in
+      // front of the film. The seated player is pulled into the same portal.
+      filmVortex.update(time,k);
+      camera.position.copy(entryCameraFrom).lerp(new THREE.Vector3(0,3.18,-19.8),pulled);
+      camera.lookAt(0,3.12,-20.8);
+      camera.rotateZ(.065*Math.sin(k*Math.PI*5)*Math.sin(Math.PI*k));
+      camera.fov=THREE.MathUtils.lerp(46,61,pulled);camera.updateProjectionMatrix();
+      if(seatedAvatar){
+        seatedAvatar.root.position.copy(entryAvatarFrom).lerp(new THREE.Vector3(0,3.18,-17.6),pulled);
+        seatedAvatar.root.rotation.x=-.5*pulled;
+        seatedAvatar.root.rotation.z=.34*Math.sin(k*Math.PI*3)*pulled;
+        seatedAvatar.root.scale.setScalar(1-.35*pulled);
+      }
       if(fade>=introTime){requestedWorld=current;const result=requestedWorld;close();return result;}
     }
     return null;
@@ -688,15 +963,20 @@ export function createCinemaScreeningRoom({canvas}) {
   }
   select('wizard');applyVisualToggles();updateCamera();
   return {
-    open,close,handleKey,update,render,select,enter,triggerFilmEffect,
+    open,close,handleKey,update,render,select,randomFilm,enter,triggerFilmEffect,
     setProgressReader(reader){ if(typeof reader==='function') progressReader=reader; },
     setAppearanceReader(reader){ if(typeof reader==='function') appearanceReader=reader; },
+    setProjectGalleryOpener(opener){projectGalleryOpen=typeof opener==='function'?opener:null;},
     wear3DGlasses,
-    get screeningPhase(){return glassesBeat(time,glassesAt).phase;},
+    get screeningPhase(){return choosingFilm?'choosing-film':glassesBeat(time,glassesAt).phase;},
     get seatedPlayer(){return seatedAvatar?.root??null;},
     setShot,startTour,toggleComparison,
-    get openNow(){return active;},get selectedFilm(){return current;},
+    get openNow(){return active;},get selectedFilm(){return choosingFilm?null:current;},
     get lens(){return lens;},get scene(){return scene;},
+    get pixelMorph(){return pixelMorph.root;},
+    get cinemaDecor(){return cinemaDecor;},
+    get cinemaSpectacle(){return cinemaSpectacle.root;},
     get comparing(){return comparison;},get shot(){return shot;},get touring(){return !!tour;},
+    get choosingFilm(){return choosingFilm;},get randomReelActive(){return !!randomReel;},
   };
 }

@@ -11,23 +11,7 @@ const ALL_CINEMA_FILMS = Object.freeze([
     rights: 'Harry Potter 및 Wizarding World 관련 영화·캐릭터·상표의 권리는 Warner Bros. 및 해당 권리자에게 있습니다.',
     synopsis: '마법 학교로 향하는 소년의 첫 여정. 9와 ¾번 승강장, 기숙사 배정, 퀴디치를 직접 체험해 봐.',
     official: 'https://www.harrypotter.com/discover/films/harry-potter-and-the-philosophers-stone',
-    color: '#9274d9', accent: '#f1d799', symbol: 'wand', x: -23.37, z: -11.8, side: 'left',
-  },
-  {
-    id: 'spirit', title: '센과 치히로의 행방불명', original: 'Spirited Away',
-    year: 2001, director: '미야자키 하야오', production: '스튜디오 지브리',
-    rights: '© 2001 Hayao Miyazaki/Studio Ghibli, NDDTM. 작품과 캐릭터에 대한 권리는 해당 권리자에게 있습니다.',
-    synopsis: '낯선 목욕탕 세계에서 일하게 된 소녀의 여행. 치히로와 일하고 물 위의 열차에 탑승해 봐.',
-    official: 'https://www.ghibli.jp/works/chihiro/',
-    color: '#d97562', accent: '#f5d4a2', symbol: 'lantern', x: -23.37, z: -2.4, side: 'left',
-  },
-  {
-    id: 'emotion', title: '인사이드 아웃', original: 'Inside Out',
-    year: 2015, director: '피트 닥터', production: '디즈니 · 픽사 애니메이션 스튜디오',
-    rights: 'Inside Out 관련 작품·캐릭터·상표의 권리는 Disney/Pixar 및 해당 권리자에게 있습니다.',
-    synopsis: '기쁨·슬픔 등 다채로운 감정들이 기억을 지켜 주는 세계. 기억 구슬과 감정 통제실을 탐험해 봐.',
-    official: 'https://movies.disney.com/inside-out',
-    color: '#d4a2d4', accent: '#fae19d', symbol: 'orb', x: -23.37, z: 7.0, side: 'left',
+    color: '#9274d9', accent: '#f1d799', symbol: 'wand', x: 23.37, z: -13.2, side: 'right',
   },
   {
     id: 'mario', title: '슈퍼 마리오 브라더스', original: 'The Super Mario Bros. Movie',
@@ -35,7 +19,7 @@ const ALL_CINEMA_FILMS = Object.freeze([
     rights: 'Super Mario 관련 게임·캐릭터·상표의 권리는 Nintendo에, 영화의 관련 권리는 Illumination, Universal 및 해당 권리자에게 있습니다.',
     synopsis: '버섯 왕국에서 모험을 시작한 마리오와 친구들. 동키콩과 결투해 동료가 된 뒤 레인보우 로드의 습격을 돌파해 봐.',
     official: 'https://www.illumination.com/movie/super-mario-movie/',
-    color: '#e87053', accent: '#ffe28a', symbol: 'star', x: 23.37, z: -8.1, side: 'right',
+    color: '#e87053', accent: '#ffe28a', symbol: 'star', x: 23.37, z: -4.9, side: 'right',
   },
   {
     id: 'frozen', title: '겨울왕국', original: 'Frozen',
@@ -43,23 +27,18 @@ const ALL_CINEMA_FILMS = Object.freeze([
     rights: 'Frozen 관련 작품·캐릭터·상표의 권리는 Disney 및 해당 권리자에게 있습니다.',
     synopsis: '겨울이 찾아온 아렌델에서 안나와 함께 엘사를 찾아 떠나는 모험. 얼음 궁전에서 눈꽃 마법을 완성해 봐.',
     official: 'https://movies.disney.com/frozen',
-    color: '#81c9ef', accent: '#effcff', symbol: 'snow', x: 23.37, z: 3.3, side: 'right',
+    color: '#81c9ef', accent: '#effcff', symbol: 'snow', x: 23.37, z: 3.4, side: 'right',
   },
 ]);
 
-// Three active films, in the same order as the lobby portals. Archive data
-// stays here for easy restoration without changing saved user progression.
-export const CINEMA_FILMS = Object.freeze(ALL_CINEMA_FILMS.filter(
-  film => ['wizard', 'mario', 'frozen'].includes(film.id)
-));
+// The cinema has exactly three films.
+export const CINEMA_FILMS = ALL_CINEMA_FILMS;
 
 const STAFF = [
-  { id:'ticket', name:'지우', job:'매표소 직원', x:-17.3, z:10.4, greet:'어서 오세요! 원하시는 영화의 상영관을 안내해 드릴게요.' },
-  { id:'guide', name:'하린', job:'영화관 안내 직원', x:-13.7, z:10.4, greet:'처음 오셨나요? 영화 속 이야기를 시작하는 방법을 알려 드릴게요.' },
-  { id:'snack', name:'민서', job:'스낵바 직원', x:15.4, z:10.4, greet:'영화 보기 전에 간식은 어떠세요? 로비 소품과 펫 이야기도 들려드릴게요.' },
-  { id:'usher-wizard', name:'서준', job:'1관 검표 직원', x:-7.10, z:-15.35, film:'wizard', greet:'1관은 해리 포터 상영관입니다. 좌석과 입체 필름을 보고 영화 세계로 이동해 보세요.' },
-  { id:'usher-mario', name:'소연', job:'2관 검표 직원', x:-2.90, z:-15.35, film:'mario', greet:'2관은 슈퍼 마리오 상영관입니다. 들어가면 피치 성의 입체 장면이 펼쳐집니다.' },
-  { id:'usher-frozen', name:'유나', job:'3관 검표 직원', x:12.90, z:-15.35, film:'frozen', greet:'3관은 겨울왕국 상영관입니다. 얼음궁전의 3D 장면을 먼저 감상해 보세요.' },
+  { id:'ticket', name:'지우', job:'매표소 직원', x:-21.62, z:-12.2, greet:'어서 오세요! 로비 중앙의 한 상영관에서 원하는 영화나 랜덤 상영을 고를 수 있어요.' },
+  { id:'guide', name:'하린', job:'영화관 안내 직원', x:-21.62, z:-8.9, greet:'처음 오셨나요? 영화 속 이야기를 시작하는 방법을 알려 드릴게요.' },
+  { id:'snack', name:'민서', job:'스낵바 직원', x:-21.62, z:1.65, greet:'영화 보기 전에 간식은 어떠세요? 로비 소품과 펫 이야기도 들려드릴게요.' },
+  { id:'usher-cinema', name:'소연', job:'메인 상영관 검표 직원', x:4.15, z:-15.35, greet:'어서 오세요! 중앙 상영관에 입장하고 좌석에 앉으면 해리 포터·마리오·겨울왕국 중 직접 선택하거나 랜덤으로 관람할 수 있어요.' },
 ];
 
 
@@ -353,17 +332,17 @@ export function createCinemaExhibits(lobby, { onGuide = () => {} } = {}) {
   }
   function showStaff(id){const staff=STAFF.find(s=>s.id===id);if(!staff)return false;open();clear();title.textContent=`🎟️ ${staff.name} · ${staff.job}`;textBlock('직원',staff.greet);
     wave={id:staff.id,until:performance.now()+1800};
-    if(staff.film){
-      button(`${staff.job} 영화 안내`,()=>showFilm(staff.film));
-      button('관람 및 디렉터 렌즈 안내',()=>showGuide('이 상영관의 빨간 문 앞에서 E를 누르세요. 영화 속 입체 무대가 자동으로 펼쳐지고 잠시 후 영화 세계로 입장합니다. 3D 그래픽스 실험은 상영관 안의 옵션 또는 O키에서 선택할 수 있어요.'));
+    if(id==='usher-cinema'){
+      button('상영작 3편 보기',showList);
+      button('상영관 이용 방법',()=>showGuide('중앙 빨간 문을 향해 걸어가거나 E로 입장한 뒤, 객석에 앉아 스크린에서 1~3번 영화나 랜덤 상영을 선택하세요. 움직이는 2D 영화를 보다가 3D 안경을 쓰면 입체 영화가 펼쳐지고 소용돌이 속으로 들어갑니다. O키는 선택사항인 디렉터 렌즈예요.'));
     }else if(id==='ticket'){
       button('상영 중인 영화 3편 보기',()=>showList());
       button('추천 영화 안내',()=>showFilm(CINEMA_FILMS[Math.floor(Date.now()/86400000)%CINEMA_FILMS.length].id));
     }else if(id==='guide'){
-      button('영화 세계 이동 방법',()=>showGuide('로비 뒤쪽 SCREEN 1~3 상영관 문에서 E키를 눌러 입장해요. 상영관에서 입체 필름이 펼쳐지면 자동으로 영화 속에 입장합니다. 직접 관찰하려면 옵션 또는 O키를 눌러 자동 입장을 잠시 멈추고 3D 디렉터 렌즈를 사용할 수 있어요. 주요 NPC에게 E로 말을 걸 수 있습니다.'));
+      button('영화 세계 이동 방법',()=>showGuide('로비 중앙의 메인 상영관 문을 향해 걸어가거나 E키로 입장한 뒤, 스크린에서 영화 3개 중 하나 또는 랜덤 상영을 골라요. 2D 영화와 3D 안경, 입체 필름을 관람한 뒤 영화 세계로 들어갑니다. 직접 관찰하려면 옵션 또는 O키를 눌러 자동 입장을 잠시 멈추고 3D 디렉터 렌즈를 사용할 수 있어요. 주요 NPC에게 E로 말을 걸 수 있습니다.'));
       button('펫과 카메라 사용법',()=>showGuide('P키로 펫을 선택하고, H키로 주변 NPC·장소·소품을 탐색해요. O키로 영화 장면 촬영, R키로 영화관 복귀가 가능합니다.'));
     }else{
-      button('간식 위치 안내',()=>showGuide('팝콘과 음료는 스낵바 오른쪽 진열대에 있어요. 가까이 가면 E로 집고, F로 사용하며 I로 가방을 볼 수 있어요.'));
+      button('간식 위치 안내',()=>showGuide('팝콘과 음료는 로비 왼쪽 벽 스낵바의 매대 위에 있어요. 가까이 가면 E로 집고, F로 사용하며 I로 가방을 볼 수 있어요.'));
       button('영화 입장 전 안내',()=>showGuide('입장하기 전에 펫을 선택하고 매표소에서 영화를 추천받아 보세요. 포스터를 누르면 제작 정보와 공식 영화 링크가 열려요.'));
     }
     button('전체 영화 포스터 정보',showList,true);button('대화 마치기',close,true);buttons.querySelector('button')?.focus({preventScroll:true});return true;

@@ -10,8 +10,9 @@ const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => { const t = clamp(x); return t * t * (3 - 2 * t); };
 const growth = (time, begin, length) => ease((time - begin) / length);
 const tint = (color, emissive = '#23436c', metalness = .12) =>
-  new THREE.MeshPhysicalMaterial({ color, metalness, roughness: .20,
-    clearcoat: .82, clearcoatRoughness: .11, emissive, emissiveIntensity: .11 });
+  new THREE.MeshPhysicalMaterial({ color, metalness, roughness: .16,
+    clearcoat: .94, clearcoatRoughness: .085, envMapIntensity: 1.12,
+    emissive, emissiveIntensity: .10 });
 
 function buildStatus() {
   if (!document.getElementById('elsa-palace-style')) {
@@ -70,9 +71,9 @@ export function createElsaIcePalace({ s, facade }) {
   root.name = 'Elsa castle construction - realtime';
   s.group.add(root);
   const palette = {
-    frost: tint('#b5eafc'), white: tint('#e4f9ff', '#6caace'),
-    sapphire: tint('#8ac9e6'), lilac: tint('#b7baf0', '#5a4e90'),
-    trim: tint('#caf6ff', '#318ab8'),
+    frost: tint('#7bd6f4'), white: tint('#e7fbff', '#74b6d8'),
+    sapphire: tint('#4aa6df'), lilac: tint('#998ad9', '#554e9d'),
+    trim: tint('#b4ecff', '#337cb5'),
   };
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const unitCylinder = new THREE.CylinderGeometry(.78, 1, 1, 8, 1);

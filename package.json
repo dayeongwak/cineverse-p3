@@ -4,7 +4,7 @@
   "description": "해리 포터·슈퍼 마리오·겨울왕국 3개 세계를 탐험하는 Three.js 컴퓨터그래픽스 프로젝트",
   "scripts": {
     "start": "node start-game.mjs --open",
-    "dev": "vite --force --host 127.0.0.1 --port 5173 --strictPort",
+    "dev": "node start-game.mjs --open",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test:smoke": "node --test tests/*.test.mjs",
@@ -15,7 +15,10 @@
     "test:cinematic": "node --test tests/cinematic-visual-implementation.test.mjs tests/cinematic-arrival-v4.test.mjs",
     "test:models": "node --test tests/original-cast-models.test.mjs",
     "test:acting": "node --test tests/dialogue-performance.test.mjs tests/dialogue-performance-real-lines.test.mjs",
-    "test:rainbow-safety": "node --test tests/rainbow-guard-camera.test.mjs tests/rainbow-guard-geometry.test.mjs tests/rainbow-race.test.mjs tests/rainbow-ambush.test.mjs tests/rainbow-items.test.mjs tests/rainbow-road-visual-regression.test.mjs"
+    "test:rainbow-safety": "node --test tests/rainbow-guard-camera.test.mjs tests/rainbow-guard-geometry.test.mjs tests/rainbow-race.test.mjs tests/rainbow-ambush.test.mjs tests/rainbow-items.test.mjs tests/rainbow-road-visual-regression.test.mjs",
+    "audit:color": "node tools/audit-film-rgb.mjs",
+    "dev:hot": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "test:e2e": "node tools/browser-smoke.mjs"
   },
   "repository": {
     "type": "git",

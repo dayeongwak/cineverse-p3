@@ -1,3 +1,4 @@
+import { addPeachCastleCraftPass } from './film-hero-craft-pass.js';
 
 import * as THREE from 'three';
 import { area, end, layout, link, stop } from './layout-model.js';
@@ -6,16 +7,17 @@ import { barrel, contactShade, emblem, flag, mushroomCrown, ribbonStar, waterfal
 import { buildRainbowTrack } from './mario-kart.js';
 import { PEACH_CASTLE } from './peach-castle-entry.js';
 import { addPeachFilmArchitecture } from './film-reference-architecture.js';
+import { addPeachThroneFilmMaterialPass } from './film-hero-material-pass.js';
 import { addPeachCastleDepth } from './cinematic-geometry-pass.js';
 import { addPeachCastleHeroDetails } from './hero-scene-detail-pass.js';
 import { decoratePeachThrone, buildPeachGallery, buildPeachTraining, buildBowserKeep } from './mario-royal-expansion.js';
 
-const white = '#fff4ef';
-const stone = '#f7e0ea';
-const coral = '#e95579';
-const forest = '#38875b';
+const white = '#fff9f3';
+const stone = '#f4d7e6';
+const coral = '#e34b74';
+const forest = '#277f51';
 const warmGold = '#f0b54c';
-const grass = '#79bb60';
+const grass = '#35a844';
 
 function blocks(ctx, width, depth, x, z, palette, topY = .018) {
   const cells = palette.map(() => []);
@@ -84,7 +86,7 @@ function castleFront(ctx) {
   // Thin visual footing, NOT an invisible collider spanning the entire palace.
   // The old large solid made the doorway/side paths physically inaccessible.
   s.box('#d8c29b', 0, .045, .8, 22.8, .09, 14.4, root).castShadow = false;
-  s.box('#efe0bf', 0, .095, .8, 21.8, .025, 13.4, root).castShadow = false;
+  s.box('#f6e9d7', 0, .095, .8, 21.8, .025, 13.4, root).castShadow = false;
   s.box('#ceb38e', 0, .018, .8, 23.8, .036, 15.4, root).castShadow = false;
 
   for (const side of [-1, 1]) {
@@ -150,11 +152,13 @@ function castleFront(ctx) {
   vestibule.castShadow = false;
   s.box('#b28d7a', 0, 2.79, .11, 4.08, .19, .94, porch).castShadow = false;
   const doorMaterial = new THREE.MeshPhysicalMaterial({ color: '#8c4a2f', roughness: .52, clearcoat: .14 });
+  const castleDoorHinges=[];
   for (const side of [-1, 1]) {
     const hinge = new THREE.Group();
     hinge.position.set(side * 1.89, .1, .15);
-    hinge.rotation.y = side * .52;
+    hinge.rotation.y = 0; // closed at first; opens on approach
     porch.add(hinge);
+    castleDoorHinges.push(hinge);
     const door = s.mesh(new THREE.BoxGeometry(1, 1, 1), doorMaterial, -side * .88, 1.26, 0, 1.76, 2.52, .14, hinge);
     door.name = 'Peach castle oak door';
     door.castShadow = false;
@@ -168,6 +172,10 @@ function castleFront(ctx) {
     const latch = s.box('#c99d63', -side * 1.34, 1.20, .10, .16, .028, .014, hinge, 'metal');
     latch.castShadow = false;
   }
+  (s.group.userData.autoDoors??=[]).push({
+    gate:{x:PEACH_CASTLE.doorX,z:PEACH_CASTLE.useZ,floor:0},
+    kind:'hinge',hinges:castleDoorHinges,open:0
+  });
   s.box('#eee0c2', 0, .03, .28, 3.76, .04, .74, porch).castShadow = false;
 
   // Rear volume so the castle still looks complete from behind.
@@ -222,7 +230,7 @@ function cottage(ctx, x, z, accent, spots, yaw) {
   s.group.add(root);
   s.solid(x, z, 3.66, 3.58, 2.8);
   contactShade(root, .13, .039, .24, 5.0, 4.65);
-  s.ball('#ecdabd', 0, .933, 0, 1.83, 1.66, 1.6, root);
+  s.ball('#d5b38a', 0, .933, 0, 1.83, 1.66, 1.6, root);
   s.column('#d5a875', 0, .135, 0, 1.60, .27, root);
   mushroomCrown(s, root, 0, 2.1, -.04, 2.32, 1.65, accent, spots);
   const door = s.mesh(archShape(.79, 1.38), s.paint('#a7654e'), 0, .12, 1.548, 1, 1, 1, root);
@@ -249,9 +257,9 @@ function aerialLandscape(ctx) {
     const island = new THREE.Group();
     island.position.set(x, y, z);
     s.group.add(island);
-    const sides = ['#a1b28e', '#a4ba9d', '#8baf81'];
+    const sides = ['#689b5c', '#579c58', '#4a8d54'];
     s.ball(sides[i % 3], 0, -scale * .56, 0, scale, scale * .95, scale * .84, island);
-    s.ball('#a3cf73', 0, .015, 0, scale * 1.05, scale * .224, scale * .85, island);
+    s.ball('#64b64a', 0, .015, 0, scale * 1.05, scale * .224, scale * .85, island);
     s.column('#ead7b0', -.11, scale * .56, 0, scale * .15, scale * .82, island);
     mushroomCrown(s, island, 0, scale * .97, 0, scale * .53, scale * .50, i % 2 ? '#f69e69' : '#ed7785', '#fef0c6');
     if (i < 4) waterfall(s, x + scale * .56, y - scale * .75, z + scale * .68, scale * .31, scale * 2.03);
@@ -274,7 +282,7 @@ function flowerBeds(ctx) {
       const x = side * 16.5;
       s.column('#bc9b72', x, .19, z, .92, .38);
       s.column('#eac9a1', x, .40, z, .98, .08);
-      s.ball('#69aa57', x, .57, z, .83, .35, .79);
+      s.ball('#328c38', x, .57, z, .83, .35, .79);
       for (let i = 0; i < 6; i++) {
         const a = i * Math.PI / 3, gx = x + Math.sin(a) * .61, gz = z + Math.cos(a) * .61;
         s.glow(['#ffdc78', '#ff9cb6', '#fcf3c3'][i % 3], gx, .76, gz, .112).castShadow = false;
@@ -286,8 +294,8 @@ function flowerBeds(ctx) {
 function village(ctx) {
   const { s } = ctx;
   // Central radial plaza is a floor treatment, not a collection of blockers.
-  blocks(ctx, 8, 39, 0, -.15, ['#e8c68f', '#f2d59b', '#e5b67c', '#efd0a0']);
-  blocks(ctx, 38, 4, 0, 3.65, ['#e9bf85', '#ebd19b', '#eed49d']);
+  blocks(ctx, 8, 39, 0, -.15, ['#bd8547', '#d39b54', '#b97737', '#ce9550']);
+  blocks(ctx, 38, 4, 0, 3.65, ['#c48a48', '#ba7c3b', '#d09a57']);
   // Peach crest mosaic and warm paving bands anchor the approach.
   s.column('#fff0cd', 0, .027, 3.0, 2.34, .025).castShadow = false;
   s.column('#f0bbc6', 0, .050, 3.0, 1.87, .018).castShadow = false;
@@ -299,11 +307,11 @@ function village(ctx) {
     }
   }
   castleFront(ctx);
-  cottage(ctx, -12.73, 7.4, '#e45055', '#ffe8bb', .65);
-  cottage(ctx, 12.14, 8.46, '#4e88e9', '#fff2d3', -.84);
-  cottage(ctx, -17.3, -4.95, '#f4aa3c', '#fff1cd', 1.25);
-  cottage(ctx, 17.1, -6.52, '#b777d9', '#fff2c7', -.96);
-  cottage(ctx, -18.55, -11.18, '#e98067', '#ffe5bb', .91);
+  cottage(ctx, -12.73, 7.4, '#e52636', '#f9dfa8', .65);
+  cottage(ctx, 12.14, 8.46, '#2676e3', '#f1dba5', -.84);
+  cottage(ctx, -17.3, -4.95, '#ef911f', '#f3dfaa', 1.25);
+  cottage(ctx, 17.1, -6.52, '#9855cd', '#eed39a', -.96);
+  cottage(ctx, -18.55, -11.18, '#e15a42', '#f0d3a0', .91);
   for (const [x, z, color] of [[-17.6, 11.0, '#fb814e'], [17.0, 11.6, '#e95d76'], [17.5, -10.4, '#f2b75a']]) {
     s.column('#e2d3ae', x, 1.12, z, .41, 2.24);
     mushroomCrown(s, s.group, x, 2.27, z, 1.51, 1.22, color, '#fff0cb');
@@ -336,37 +344,39 @@ function throneRoom(ctx) {
   const { s } = ctx;
   for (const side of [-1, 1]) {
     for (const z of [-8.22, -3.58, 1.18, 6.0]) {
-      s.column('#e4bfa2', side * 10.45, 2.97, z, .403, 5.95);
+      s.column('#ead0c4', side * 10.45, 2.97, z, .403, 5.95);
       s.column(white, side * 10.45, .24, z, .632, .48);
-      s.column('#e9d093', side * 10.45, 5.86, z, .621, .232);
+      s.column('#ddbd86', side * 10.45, 5.86, z, .621, .232);
       s.solid(side * 10.45, z, 1.24, 1.24, 5.95);
       const pane = new THREE.Group();
       pane.position.set(side * 13.12, 2.0, z);
       pane.rotation.y = -side * Math.PI / 2;
       s.group.add(pane);
       archFrame(ctx, pane, 2.6, 4.6, '#fff0b9', .18);
-      s.mesh(archShape(2.6, 4.62), s.paint('#81caec', true), 0, 0, .021, 1, 1, 1, pane);
-      for (const stripe of [-.84, 0, .84]) s.box('#fff1d7', stripe, 1.83, .036, .075, 3.64, .053, pane);
+      s.mesh(archShape(2.6, 4.62), s.paint('#5bb3ec', true), 0, 0, .021, 1, 1, 1, pane);
+      for (const stripe of [-.84, 0, .84]) s.box('#f8e4ce', stripe, 1.83, .036, .075, 3.64, .053, pane);
       ribbonStar(s, 0, 3.28, .081, .50, '#fff1a6', pane);
-      s.box('#e795be', side * 12.5, 6.85, z, .36, 2.1, 2.78);
+      s.box('#3f65a0', side * 12.5, 6.85, z, .36, 2.1, 2.78);
     }
   }
-  carpet(ctx, 0, 1.03, 4.1, 21.2, '#d46495', '#ffce81');
+  carpet(ctx, 0, 1.03, 4.1, 21.2, '#be3457', '#eec587');
   s.box('#f0daaf', 0, .11, -9.69, 7.65, .22, 4.64);
-  s.box('#d7998e', 0, .26, -10.43, 6.36, .30, 3.46);
+  s.box('#bc95a3', 0, .26, -10.43, 6.36, .30, 3.46);
   for (const x of [-2.46, 2.46]) {
     s.column('#dab277', x, .93, -10.43, .13, 1.15);
     s.glow('#ffe7a0', x, 1.68, -10.43, .22);
   }
   const throne = s.group;
   s.box('#da9e60', 0, 1.25, -10.87, 2.07, 1.08, 1.40, throne);
-  round(ctx, '#e586ae', 0, 2.31, -11.31, 1.68, 2.44, .34, .24);
-  round(ctx, '#ffbdcf', 0, 1.48, -10.65, 1.64, .31, 1.18, .12);
+  round(ctx, '#db6d94', 0, 2.31, -11.31, 1.68, 2.44, .34, .24);
+  round(ctx, '#f3a5c5', 0, 1.48, -10.65, 1.64, .31, 1.18, .12);
   ribbonStar(s, 0, 3.01, -11.121, .44, '#fff1b8', throne);
   s.solid(0, -10.88, 2.11, 1.38, 3.53);
   s.label('피치 성 알현실', 0, 4.9, -12.78, 7.1, '#fff0d1');
   propMarker(ctx, '피치의 왕좌', 0, -10.7, '#edabd4');
   decoratePeachThrone(ctx);
+  addPeachThroneFilmMaterialPass(s.group);
+  addPeachCastleCraftPass(s.group);
 }
 
 function jungle(ctx) {
@@ -381,9 +391,9 @@ function jungle(ctx) {
   }
   for (const [x, z, h] of [[-15, -4, 8.15], [-14, 9, 6.62], [14, -6.4, 7.4], [14.3, 8.4, 8.91], [-11.7, -12.45, 8.3], [10.9, -12.45, 9.2]]) {
     s.column('#805234', x, h / 2, z, .73, h);
-    const crown = s.ball('#3d8c56', x, h - .35, z, 3.12, 2.28, 2.46);
+    const crown = s.ball('#237d42', x, h - .35, z, 3.12, 2.28, 2.46);
     crown.castShadow = false;
-    s.ball('#8ebd57', x + .84, h + .66, z + .6, 2.25, 1.53, 1.88).castShadow = false;
+    s.ball('#4ca33c', x + .84, h + .66, z + .6, 2.25, 1.53, 1.88).castShadow = false;
     for (const side of [-1, 1]) {
       const root = s.box('#9b6e43', x + side * .94, .24, z, 1.92, .45, .47);
       root.rotation.y = side * .35;
@@ -531,11 +541,19 @@ function darkLands(ctx) {
     s.box(black, x, 1.4, -12.74, 4.71, 2.86, 2.02);
   }
   s.box(black, 0, 4.67, -14.55, 9.08, 3.34, 1.4);
-  // 통로 중앙을 막는 어두운 평면을 양옆으로 열린 문짝으로 교체한다.
+  // Keep entrance leaves closed until the player approaches the fortress.
+  const fortressDoorHinges=[];
   for (const sign of [-1, 1]) {
-    const door = s.box('#342b32', sign * 2.52, 1.65, -13.71, 1.42, 3.18, .18);
-    door.rotation.y = sign * .45;
+    const hinge=new THREE.Group();
+    hinge.position.set(sign*2.55,0,-13.71);
+    s.group.add(hinge);
+    const door=s.box('#342b32',-sign*1.18,1.65,0,2.38,3.18,.18,hinge);
+    door.name='Bowser fortress automatic door';
+    fortressDoorHinges.push(hinge);
   }
+  (s.group.userData.autoDoors??=[]).push({
+    gate:{x:0,z:-13.12,floor:0},kind:'hinge',hinges:fortressDoorHinges,open:0
+  });
   for (const x of [-2.35, -1.22, 1.22, 2.35]) s.cone('#f1cb99', x, 3.80, -13.67, .30, .74).rotation.z = Math.PI;
   s.particles({ color: '#ffae77', count: 76, size: .122, opacity: .65, origin: [0, .45, 1.3], span: [24, 4.5, 25], up: true, speed: .38 });
   propMarker(ctx, '쿠파의 요새', 0, -12.46, '#ffa275');

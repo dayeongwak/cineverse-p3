@@ -15,7 +15,7 @@ test('lobby prioritizes screening-room doors and informative posters rather than
   assert.doesNotMatch(lobby, /addProjectorBeam\(/);
   assert.doesNotMatch(lobby, /CINEMATIC LOBBY · NOW SHOWING/);
   assert.doesNotMatch(lobby, /const medallion =/);
-  assert.match(lobby, /PointLight\(portal\.color, 1\.3, 6\)/);
+  assert.match(lobby, /PointLight\('#e8b68b',1\.6,8\)/);
   assert.match(lobby, /Screening Room Velvet Door/);
   assert.match(lobby, /surface\.visible = false/);
 });

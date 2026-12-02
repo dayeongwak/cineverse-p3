@@ -14,11 +14,11 @@ const LIGHT = {
   london: domain('#7f929d', '#c4c6c3', '#e3c6a4', '#cddce9', '#6b655f', '#f1d4ae', .56),
   alley: domain('#65738d', '#b2a4a1', '#dba577', '#c2c8dc', '#655665', '#ffd4a7', .45),
   train: domain('#8898ac', '#c5c6c0', '#f7deb5', '#bdc9db', '#73646c', '#ffe0b4', .40),
-  school: domain('#384455', '#9eabb0', '#f6d2a6', '#c9d3e0', '#837366', '#f9d8a6', .42, .06),
-  library: domain('#30334c', '#897185', '#d8a472', '#dbc1af', '#594754', '#ffe2b9', .37),
-  dungeon: domain('#303944', '#77837b', '#b08b58', '#afcbb7', '#50414b', '#f5d9a4', .32),
-  forest: domain('#293d53', '#91a4b0', '#b8adb2', '#bacfdf', '#485f61', '#f1d9c6', .48),
-  lake: domain('#18233f', '#5b7890', '#b0b9cc', '#9fb9dd', '#414852', '#f1d6b9', .44, .70),
+  school: domain('#53687f', '#8da0ac', '#e5c6a1', '#c6d1dc', '#786b61', '#ecd2a8', .45, .06),
+  library: domain('#493f4d', '#7e6b62', '#efc38b', '#d8c2af', '#5b4c4c', '#ffdcb0', .39),
+  dungeon: domain('#374748', '#667060', '#c5ad83', '#b7c7b6', '#4d444d', '#e8d1aa', .34),
+  forest: domain('#435d63', '#768781', '#c3cabb', '#c2d0d7', '#4b625f', '#e2d3c2', .46),
+  lake: domain('#314a66', '#607f98', '#d3dce6', '#9cb7d8', '#444c58', '#d9e0e9', .46, .70),
   spiritRoad: domain('#989ab0', '#edbf9b', '#f7d280', '#dfc9ab', '#756c58', '#ffe2a7', .47),
   spiritNight: domain('#222c4a', '#647286', '#d99c80', '#aab5d1', '#5c4858', '#ffc489', .34, .30),
   spiritInside: domain('#4f3448', '#9d6f70', '#efbb89', '#e0b7a1', '#784f55', '#ffce9b', .42),
@@ -29,18 +29,34 @@ const LIGHT = {
   darkMind: domain('#423d65', '#9782a9', '#cda5c8', '#c4b5df', '#66577f', '#e4ccf4', .39, .12),
 
   // 버섯 왕국의 밝은 영화 색감을 유지하되 재질의 명암을 보존
-  marioMeadow: domain('#66bff6', '#e3f7ff', '#fff9f1', '#f5faff', '#7abb76', '#fff0d7', .57),
-  marioCastle: domain('#bf9bc2', '#f4dfeb', '#fff0cb', '#ffe8de', '#bd8fa8', '#ffe2b9', .50),
-  marioJungle: domain('#397f94', '#86b8a6', '#dfc991', '#a3c1aa', '#4d7055', '#e8d29f', .41),
-  marioSpace: domain('#191839', '#3e316e', '#b28ddb', '#afbaff', '#514277', '#e1d5ff', .37, .93),
-  marioVolcano: domain('#301c36', '#734355', '#ec754c', '#c8a6bc', '#7a453b', '#ffb37b', .30, .15),
+  marioMeadow: domain('#75c6f1', '#a4dff4', '#fff4e8', '#c8e6f4', '#438a5d', '#fff7ef', .61),
+  marioCastle: domain('#c8afc5', '#ead7e2', '#ffe8c3', '#f7e5dd', '#b58ca1', '#ffd8aa', .56),
+  marioJungle: domain('#4f968e', '#9fcaaf', '#f0d8a3', '#b3d0bc', '#547256', '#f0d1a0', .47),
+  marioSpace: domain('#1d2148', '#353160', '#bea7ff', '#b8c1ff', '#51457a', '#ddd8ff', .40, .93),
+  marioVolcano: domain('#2f2135', '#5a3542', '#f29f66', '#c9a1b0', '#7a463c', '#ffb07a', .32, .15),
 
-  arendelle: domain('#8dbbd3', '#e2eef0', '#ffebc8', '#e4f1fb', '#92b2b4', '#ffebcc', .67),
-  royals: domain('#869eaf', '#ded8d1', '#ffe0ad', '#e7d8ce', '#a18b8b', '#ffe4b4', .53),
-  snow: domain('#96b9d8', '#eef7fc', '#e8f7ff', '#e4f4ff', '#abc4d8', '#f1fbff', .61),
-  ice: domain('#5a99c6', '#d4f1fc', '#e6eaff', '#d5f2ff', '#8fb6d4', '#e9faff', .72, .18),
+  arendelle: domain('#9ec0cb', '#dbe6e7', '#f9e1c4', '#e6f1f8', '#8faeb2', '#fbe7cc', .67),
+  royals: domain('#8fa4b6', '#d4d9dd', '#f6dbb8', '#e7ddd4', '#9d8887', '#ffe1b0', .56),
+  snow: domain('#7eaacc', '#d8eaf4', '#eefaff', '#e7f5ff', '#a7c4d8', '#f4fbff', .64),
+  ice: domain('#6ab9dd', '#dcf3fb', '#e9fdff', '#d7f4ff', '#8eb8d7', '#eefcff', .78, .18),
   oaken: domain('#667c90', '#d6bfb2', '#ffc88b', '#ebc8aa', '#77606a', '#ffd7a0', .47),
 };
+
+
+
+function mixHex(a, b, amount = .5) {
+  const ca = new THREE.Color(a);
+  const cb = new THREE.Color(b);
+  return ca.lerp(cb, Math.min(1, Math.max(0, amount))).getStyle();
+}
+
+function liftHex(hex, amount = .08) {
+  const c = new THREE.Color(hex);
+  const hsl = {};
+  c.getHSL(hsl);
+  c.setHSL(hsl.h, Math.max(0, hsl.s * (1 - amount * .12)), Math.min(1, hsl.l + amount));
+  return c.getStyle();
+}
 
 const OVERRIDES = {
   great: {
@@ -181,14 +197,25 @@ export function createFilmLighting(group, area, theme) {
     ['arendelle', 'royals', 'snow', 'ice', 'oaken'].includes(area.theme) ? 'frozen' :
     ['london', 'alley', 'train', 'school', 'library', 'dungeon', 'forest', 'lake'].includes(area.theme) ? 'wizard' : null;
   const matched = filmWorld ? filmColorFor(filmWorld, area.id) : null;
-  const grade = {
+  const baseGrade = {
     ...LIGHT[area.theme],
     ...OVERRIDES[area.id],
+  };
+  const grade = {
+    ...baseGrade,
     // Treat authored key/fill as a coloured studio light rather than an
     // ever-changing blanket tint over the film's recognisable palette.
     ...(matched ? {
-      key: matched.sunColor,
+      // Align the generated sky/ambient colours with the same authored palette
+      // that drives the screen-grade. This makes the room itself inherit the
+      // movie's colour relationships instead of only recolouring the key light.
+      zenith: matched.background,
+      horizon: matched.fogColor,
       glow: matched.sunColor,
+      key: matched.sunColor,
+      fill: mixHex(matched.fogColor, liftHex(matched.background, .06), .52),
+      bounce: mixHex(matched.background, '#483f4d', .18),
+      reflection: Math.max(baseGrade.reflection ?? .45, matched.envIntensity ?? .45),
     } : {}),
   };
 
@@ -251,7 +278,7 @@ export function applyFilmLighting(room, dusk) {
 
   // Preserve each world's art direction at dusk: a single generic purple
   // sky made Mushroom Kingdom grey and Arendelle indistinguishable from Hogwarts.
-  const profile = dusk ? {
+  const profile = (dusk && room.area.theme !== 'marioMeadow') ? {
     ...grade,
     zenith: new THREE.Color(grade.zenith).lerp(new THREE.Color('#344767'), .46).getStyle(),
     horizon: new THREE.Color(grade.horizon).lerp(new THREE.Color('#d7a0a1'), .34).getStyle(),

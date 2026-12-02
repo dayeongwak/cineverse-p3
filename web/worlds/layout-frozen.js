@@ -1,8 +1,10 @@
+import { addIceHallCraftPass } from './film-hero-craft-pass.js';
 import * as THREE from 'three';
 import { createElsaIcePalace } from './elsa-ice-palace.js';
 import { addArendelleFilmArchitecture } from './film-reference-architecture.js';
 import { addArendelleCourtyardDepth, addIceHallDepth } from './cinematic-geometry-pass.js';
 import { addIceHallHeroDetails } from './hero-scene-detail-pass.js';
+import { addIceHallFilmMaterialPass } from './film-hero-material-pass.js';
 import { area, end as gate, link, layout, stop } from './layout-model.js';
 import { archFrame, bridge, cabinet, carpet, chandelier, facade, house, panel,
   paving, planks, pole, propMarker, round, table, tree, water } from './architecture.js';
@@ -251,7 +253,8 @@ function tradingPost(ctx) {
   const {s}=ctx;
   paving(ctx,0,0,4.63,19,'#ccd5d6');
   const front=facade(ctx,'shop',{width:14.6,height:6.47,color:'#a17b63',roof:'#745d56',levels:1});
-  s.box('#d6e1e5',0,7.21,.05,14.85,.20,2.64,front);
+  s.box('#f5faff',0,7.21,.05,14.85,.20,2.64,front);
+  for (let i=-3;i<=3;i++) s.ball('#f7fcff',i*1.84,7.37,.06,.95,.14,1.02,front).castShadow=false;
   for(const x of [-8.06,8.06])tree(ctx,x,0,2.19,true);
   pole(ctx,-2.26,2.92,3.02,'#edbf8d');
   s.label('WANDERING OAKEN’S',0,4.73,-9.36,4.27,'#ffe5bb');
@@ -359,8 +362,8 @@ function iceHall(ctx) {
   snowflake(ctx,.031,1.16);
   for(const side of [-1,1]) {
     for(const z of [-10.2,-5.11,0,5.14,10.10]) {
-      crystal(ctx,side*9.32,3.89,z,.81,7.80,side<0?'#9bc6dd':'#b2bfdb');
-      panel(ctx,{x:side*11.53,z,y:4.22,w:2.50,h:6.9,face:-side*Math.PI/2,view:true,color:'#c7deec'});
+      crystal(ctx,side*9.32,3.89,z,.81,7.80,side<0?'#5abce7':'#998bcc');
+      panel(ctx,{x:side*11.53,z,y:4.22,w:2.50,h:6.9,face:-side*Math.PI/2,view:true,color:'#8ac9ea'});
     }
   }
   const stairs=[];
@@ -376,37 +379,39 @@ function iceHall(ctx) {
     for(let i=0;i<steps;i++){
       const y=(i+1)*rise/steps;
       const stepZ=-(i+.5)*length/steps;
-      s.box(i%2?'#a6ccdf':'#abcfe3',0,y-.09,stepZ,2.55,.18,length/steps+.026,root);
-      for(const dx of [-1.26,1.26])s.column('#c2deec',dx,y+.42,stepZ,.056,.83,root);
+      s.box(i%2?'#84c2e1':'#9ad6ef',0,y-.09,stepZ,2.55,.18,length/steps+.026,root);
+      for(const dx of [-1.26,1.26])s.column('#c5f2ff',dx,y+.42,stepZ,.056,.83,root);
     }
     for(const dx of [-1.26,1.26]) {
-      const rail=s.box('#cce5ef',dx,rise/2+.86,-length/2,.09,.10,Math.hypot(length,rise),root);
+      const rail=s.box('#b5eafd',dx,rise/2+.86,-length/2,.09,.10,Math.hypot(length,rise),root);
       rail.rotation.x=Math.atan(rise/length);
     }
     stairs.push({from:0,to:1,x,z,yaw,length,steps,swing:0,root});
   }
-  s.box('#abccde',0,rise-.115,-10.75,16.5,.23,2.50);
-  s.box('#d1e8f0',0,rise+.43,-9.50,1.38,.87,.16);
-  for(const side of [-1,1])s.box('#c2dfe9',side*6.17,rise+.43,-9.50,3.91,.87,.16);
+  s.box('#79bee3',0,rise-.115,-10.75,16.5,.23,2.50);
+  s.box('#c3efff',0,rise+.43,-9.50,1.38,.87,.16);
+  for(const side of [-1,1])s.box('#8ec6e8',side*6.17,rise+.43,-9.50,3.91,.87,.16);
   ctx.stairs={floors:ctx.area.floors,links:stairs,decks:[null,{x:[-8.12,8.12],z:[-11.99,-9.55]}]};
 
   const arch=new THREE.Group();
   arch.position.set(0,rise,-11.04);
   s.group.add(arch);
-  archFrame(ctx,arch,6.14,6,'#b8d7e9',.37);
-  chandelier(ctx,0,8.09,.74,2.81,'#cdeefa');
+  archFrame(ctx,arch,6.14,6,'#8ec9ec',.37);
+  chandelier(ctx,0,8.09,.74,2.81,'#b0eaff');
   for(let i=0;i<6;i++){
     const angle=i*Math.PI/3;
     const dx=Math.cos(angle),dz=Math.sin(angle);
-    const branch=s.box('#cde7f3',dx*1.55,7.87,.74+dz*1.55,2.22,.11,.13);
+    const branch=s.box('#b4e8fb',dx*1.55,7.87,.74+dz*1.55,2.22,.11,.13);
     branch.rotation.y=-angle;
-    crystal(ctx,dx*2.32,7.60,.74+dz*2.32,.19,1.02,'#c6def1');
-    crystal(ctx,dx*1.41,7.83,.74+dz*1.41,.16,.63,'#b0d0e8');
+    crystal(ctx,dx*2.32,7.60,.74+dz*2.32,.19,1.02,'#a2b6f0');
+    crystal(ctx,dx*1.41,7.83,.74+dz*1.41,.16,.63,'#7ec9ee');
   }
-  crystal(ctx,0,7.53,.74,.30,1.51,'#c3dbf3');
+  crystal(ctx,0,7.53,.74,.30,1.51,'#afd2fd');
 
   addIceHallDepth(s.group);
   addIceHallHeroDetails(s.group, s.effects);
+  addIceHallFilmMaterialPass(s.group);
+  addIceHallCraftPass(s.group);
   propMarker(ctx,'눈꽃 바닥과 양쪽 얼음 계단',0,1.2);
 }
 
@@ -445,7 +450,10 @@ function ravine(ctx) {
 export const frozenLayout=layout('market',[
   area('market','아렌델 시장과 항구',[35,29],[2,4],'arendelle',market,{spawn:[0,8.7],camera:[0,4,10]}),
   area('causeway','성으로 가는 다리',[31,26],[2,3],'arendelle',causeway),
-  area('court','아렌델 성 안뜰',[34,28],[2,2],'royals',courtyard),
+  area('court','아렌델 성 안뜰',[34,28],[2,2],'royals',courtyard,{cast:{
+    anna:[stop(2.8,1.9,'greet'),stop(4.5,-1.7,'look')],
+    hans:[stop(4.8,2.4,'greet'),stop(5.7,-1.7,'look')],
+  }}),
   area('foyer','아렌델 성 중앙 현관',[22,22],[2,1],'royals',foyer,{indoor:true,ceiling:8.4,floorLabel:'1층'}),
   area('chapel','대관식 예배당',[19,23],[1,1],'royals',chapel,{indoor:true,ceiling:8.4,floorLabel:'1층'}),
   area('ballroom','대관식 연회장',[23,24],[3,1],'royals',ballroom,{indoor:true,ceiling:8.6,floorLabel:'1층',cast:{

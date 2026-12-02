@@ -1,4 +1,5 @@
 import { SHOP, levelForXP, inventoryEntries } from './world-economy.js';
+import { mountDeveloperSettings } from '../developer-features.js';
 
 // Only carried/held movie props consume inventory slots. Gear is equipped,
 // never a hidden extra prop slot. Large bags increase capacity, not carry size.
@@ -91,7 +92,11 @@ export function installProgressUI(state, save) {
       box-sizing:border-box;padding:20px;background:#263046;border:1px solid #e3cba7;border-radius:17px}
     #movie-settings-modal h2{margin:0 0 12px}#movie-settings-modal label{display:flex;
       justify-content:space-between;gap:10px;align-items:center;margin:12px 0}
-    #movie-settings-modal .mw-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:17px}
+    #movie-settings-modal .mw-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+    #movie-settings-modal section{display:flex;flex-direction:column;gap:14px}
+    #movie-settings-modal section > label{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+    #movie-settings-modal section button{min-height:40px;padding:10px 13px}
+    #movie-settings-modal section > p{line-height:1.6;margin:4px 0}
     #movie-settings-modal .mw-danger{background:#673f46}
     @media(max-width:620px){#movie-progress-hud{bottom:8px;right:8px;width:210px}}
   `;
@@ -124,6 +129,7 @@ export function installProgressUI(state, save) {
     <p>초기화하면 미션·코인·레벨·의상·구매 내역이 이 브라우저에서 삭제돼.</p>
   </section>`;
     document.body.append(overlay);
+    const developerPanel = mountDeveloperSettings(overlay.querySelector('section'), {state,save});
 
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem('movie-worlds-settings-v1') || '{}') || {}; }

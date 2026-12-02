@@ -1,6 +1,8 @@
 import './hud-layout.js';
 import './clean-hud.js';
 import './location-visuals.js';
+import { createLocationNameHud } from './worlds/location-name-hud.js';
+createLocationNameHud();
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -17,15 +19,19 @@ import { createPortalTravel } from './portal-travel.js';
 import { createPortalViews } from './portal-views.js';
 import { createPlayerAvatar, mountPlayerModel } from './worlds/player-avatar.js';
 import { createPetCompanion } from './worlds/pet-companion.js';
+import { createCineverseActivities } from './worlds/cineverse-activities.js';
+import { createFilmRelicExploration } from './worlds/film-relic-exploration.js';
+import { createExplorerQuickbar } from './worlds/explorer-quickbar.js';
 import { createRenderBudget } from './worlds/render-budget.js';
 import { createCinematicPhotoMode } from './worlds/cinematic-photo.js';
 import { createGraphicsDirector } from './worlds/graphics-director.js';
-import { createDayNightCycle } from './worlds/day-night-cycle.js';
+import { createFixedFilmLighting } from './worlds/fixed-film-lighting.js';
 import { setCinematicAtmosphereEnabled } from './worlds/cinematic-atmosphere.js';
 import { createCinematicArrival } from './worlds/cinematic-arrival.js';
 import { createVisualDiagnostics } from './visual-diagnostics.js';
 import { createCgLectureInspector } from './cg-lecture-inspector.js';
 import { filmExposureFor } from './worlds/film-color-bible.js';
+import { featureOn } from './developer-features.js';
 import { cameraLookAhead } from './worlds/camera-composition.js';
 import { createJourneyAlbum } from './worlds/journey-album.js';
 import { createResidentBonds } from './worlds/npc-friendship.js';
@@ -63,7 +69,12 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMappingExposure = 1.02;
 // Colour bible controls room-specific film exposure, avoiding one global
 // exposure washing out Arendelle's snow or Mario's pink castle.
-const FILM_EXPOSURE = filmExposureFor;
+const FILM_EXPOSURE = (world, area) => {
+  const base = filmExposureFor(world, area);
+  if (world === 'frozen') return Math.max(base, 1.055);
+  if (world === 'mario' && ['mushroom', 'peachTraining'].includes(area)) return Math.max(.97, base);
+  return base;
+};
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -120,7 +131,7 @@ const sun = new THREE.DirectionalLight(
 );
 
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set((navigator.deviceMemory ?? 8) >= 6 ? 2048 : 1024, (navigator.deviceMemory ?? 8) >= 6 ? 2048 : 1024);
 
 Object.assign(sun.shadow.camera, {
   left: -24,
@@ -141,18 +152,19 @@ scene.add(sun, sun.target);
 // texture reallocation during navigation or racing.
 function applyShadowPreset() {
   const mode=renderBudget.mode;
-  const size=mode === 'quality' ? 1536 : mode === 'performance' ? 512 : 1024;
+  const size=mode === 'quality' ? 2048 : mode === 'performance' ? 512 : 1024;
   if (sun.shadow.mapSize.x !== size) {
     sun.shadow.map?.dispose?.();
     sun.shadow.map=null;
     sun.shadow.mapSize.set(size,size);
     sun.shadow.needsUpdate=true;
   }
-  renderer.shadowMap.enabled=mode !== 'performance';
+  renderer.shadowMap.enabled=mode !== 'performance' && featureOn('shadows');
   document.body.dataset.graphicsMode=mode;
 }
 applyShadowPreset();
 document.getElementById('graphics-quality')?.addEventListener('change', applyShadowPreset);
+window.addEventListener('cineverse-developer-settings-changed', applyShadowPreset);
 
 
 // 바닥
@@ -224,6 +236,19 @@ async function place(desc) {
 
 const colliders = [];
 const cinema = createCinemaLobby(scene, ground, sun, colliders);
+function applyLobbyGuestVisibility() {
+  const visible = featureOn('lobbyGuests');
+  // A disabled feature is not a fatal startup error: read the controller's
+  // optional collections safely while the game is being initialized.
+  for (const guest of cinema?.userData?.loungeGuests ?? []) {
+    if (guest?.group) guest.group.visible = visible;
+  }
+  for (const employee of cinema?.userData?.cinemaStaff ?? []) {
+    if (employee?.group) employee.group.visible = visible;
+  }
+}
+applyLobbyGuestVisibility();
+window.addEventListener('cineverse-developer-settings-changed', applyLobbyGuestVisibility);
 
 // ============================================================
 // 플레이어, 강아지, 공
@@ -284,10 +309,19 @@ const cgInspector = createCgLectureInspector({ scene, camera, player,
   isBusy: () => portalTravel.controlsLocked || portalTravel.editorOpen,
 });
 const companion = await createPetCompanion({ scene, player, dog });
+portalTravel.setKartPetSource(() => ({ ...companion.selected, model: companion.visualModel }));
+const adventureGames = createCineverseActivities({ scene, camera, renderer, player, portalTravel });
+const filmRelics = createFilmRelicExploration({ scene, player, portalTravel });
+const explorerBar = createExplorerQuickbar();
 const portalViews = createPortalViews({ scene, player, dog, ballMesh, ground, companion, disabled:true });
 const photoMode = createCinematicPhotoMode({ renderer, scene, camera, player, companion, portalTravel });
 const graphicsDirector = createGraphicsDirector({ renderer, scene, sun });
-const dayNight = createDayNightCycle({ scene, sun });
+window.addEventListener('cineverse-developer-settings-changed', () => {
+  if (!featureOn('pets')) companion.hideEditor?.();
+  if (!featureOn('miniGames') && adventureGames.openNow) adventureGames.stop('개발자 설정에서 미니게임을 껐어.');
+  if (!featureOn('photo') && !featureOn('selfie') && photoMode.active) photoMode.closeMode();
+});
+const dayNight = createFixedFilmLighting({ scene, sun });
 const cinematicArrival = createCinematicArrival({ camera });
 const journeyAlbum = createJourneyAlbum({bonds:npcBonds});
 portalTravel.setMemoryGallerySource(()=>journeyAlbum.data);
@@ -298,6 +332,7 @@ friendshipNotice.setAttribute('role','status');
 friendshipNotice.setAttribute('aria-live','polite');
 friendshipNotice.style.cssText = 'position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:114;max-width:calc(100vw - 32px);pointer-events:none;text-align:center;padding:10px 16px;border:1px solid #eed5b0;border-radius:13px;background:#292637f0;color:#fff2df;font:600 13px/1.5 system-ui;box-shadow:0 9px 25px #0006';
 document.body.append(friendshipNotice);
+let lastExplorationRewardArea = '';
 let friendshipNoticeTimer = null;
 function showFriendshipUnlock(name) {
   friendshipNotice.textContent = `${name}와 친해졌어! 다음에 함께 장소를 구경하면 특별 활동이 열려.`;
@@ -354,6 +389,19 @@ player.onThrow.push((pl) => {
 // ============================================================
 
 const sound = new Sound(scene);
+let soundMutedBeforeDev = false;
+let devSoundForced = false;
+function applyDevAudio() {
+  if (!featureOn('music')) {
+    if (!devSoundForced) {soundMutedBeforeDev = sound.muted; devSoundForced = true;}
+    if (!sound.muted) sound.toggleMute();
+  } else if (devSoundForced) {
+    devSoundForced = false;
+    if (!soundMutedBeforeDev && sound.muted) sound.toggleMute();
+  }
+}
+applyDevAudio();
+window.addEventListener('cineverse-developer-settings-changed', applyDevAudio);
 
 sound.load().catch((error) => {
   console.warn('Sound off:', error);
@@ -629,6 +677,18 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  // Feature switches act on keyboard input as well as menu buttons.
+  const disabledShortcut = (e.code === 'Tab' && !featureOn('map')) ||
+    (e.code === 'KeyI' && !featureOn('inventory')) ||
+    (e.code === 'KeyV' && !featureOn('wardrobe')) ||
+    (e.code === 'KeyP' && !featureOn('pets')) ||
+    (e.code === 'KeyU' && !featureOn('miniGames')) ||
+    (e.code === 'KeyJ' && !featureOn('album')) ||
+    (e.code === 'KeyO' && !(e.shiftKey ? featureOn('selfie') : featureOn('photo'))) ||
+    (e.code === 'F12' && !featureOn('photo'));
+  if (disabledShortcut) {e.preventDefault(); return;}
+  if ((featureOn('miniGames') || adventureGames.openNow) && adventureGames.handleKey(e)) {e.preventDefault();return;}
+  if (filmRelics.handleKey(e)) {e.preventDefault();return;}
   if (companionActivityPanel.openNow) {
     if (companionActivityPanel.handleKey(e)) e.preventDefault();
     return;
@@ -650,7 +710,14 @@ addEventListener('keydown', (e) => {
     if (photoMode.handleKey(e)) e.preventDefault();
     return;
   }
-  if (e.code === 'KeyO' && !e.repeat && !portalTravel.controlsLocked && !portalTravel.bossPlaying && !companion.openNow) {
+  if (featureOn('selfie') && e.code === 'KeyO' && e.shiftKey && !e.repeat && !portalTravel.controlsLocked && !portalTravel.bossPlaying && !companion.openNow) {
+    if (photoMode.openSelfie(cam)) {
+      keys.clear(); walkTarget = null;
+      e.preventDefault();
+      return;
+    }
+  }
+  if (featureOn('photo') && e.code === 'KeyO' && !e.repeat && !portalTravel.controlsLocked && !portalTravel.bossPlaying && !companion.openNow) {
     if (photoMode.openMode(cam)) {
       keys.clear();
       walkTarget = null;
@@ -662,7 +729,7 @@ addEventListener('keydown', (e) => {
     if (companion.key(e)) e.preventDefault();
     return;
   }
-  if (!portalTravel.controlsLocked && !portalTravel.bossPlaying && !portalTravel.editorOpen && companion.key(e)) {
+  if (featureOn('pets') && !portalTravel.controlsLocked && !portalTravel.bossPlaying && !portalTravel.editorOpen && companion.key(e)) {
     e.preventDefault();
     return;
   }
@@ -720,16 +787,13 @@ addEventListener('keydown', (e) => {
     }
   }
 
-  // N: 목욕탕의 밤과 황혼
-  if (e.code === 'KeyN' && !e.repeat) portalTravel.toggleDusk();
-
   // C: 카메라 초기화
   if (e.code === 'KeyC' && !e.repeat) {
     resetCamera();
   }
 
   // M: 음소거
-  if (e.code === 'KeyM' && !e.repeat) {
+  if (e.code === 'KeyM' && !e.repeat && featureOn('music')) {
     sound.toggleMute();
   }
 
@@ -945,7 +1009,7 @@ function step(dt) {
   }
 
   // 플레이어 이동 전에 먼저 시선 방향을 바꾼다.
-  const locked = portalTravel.controlsLocked || portalTravel.screeningRoomOpen || companion.openNow || photoMode.active ||
+  const locked = portalTravel.controlsLocked || portalTravel.screeningRoomOpen || companion.openNow || photoMode.active || adventureGames.locksMovement ||
     journeyAlbum.openNow || companionActivityPanel.openNow;
   if (!locked) updateKeyboardCamera(dt);
 
@@ -955,7 +1019,11 @@ function step(dt) {
 
   const before = player.pos.clone();
 
-  player.update(dt, locked ? stopped : moveInput(), !locked && sprint, portalTravel.guidedWalk);
+  // Seated characters can orbit the camera, but WASD must not step into the
+  // furniture collider and snap them back every frame.
+  const seated = portalTravel.sittingInLobby;
+  player.update(dt, (locked || seated) ? stopped : moveInput(),
+    !locked && !seated && sprint, portalTravel.guidedWalk);
 
   if (portalTravel.update(simT, keys, cam.yaw)) {
     if (portalTravel.lastTransitionContinuous) {
@@ -990,27 +1058,39 @@ function step(dt) {
   }
 
   const petContext = portalTravel.petContext;
-  companion.update(dt, petContext);
+  const rewardArea = portalTravel.inWorld && !petContext.hidden
+    ? `${petContext.world}:${petContext.area}` : '';
+  if (rewardArea && rewardArea !== lastExplorationRewardArea) {
+    globalThis.dispatchEvent?.(new CustomEvent('movie-worlds-exploration-visit', {
+      detail:{world:petContext.world,area:petContext.area},
+    }));
+  }
+  lastExplorationRewardArea = rewardArea;
+  if (featureOn('pets')) companion.update(dt, petContext);
+  companion.root.visible = featureOn('pets') && !portalTravel.kartRiding;
+  if (featureOn('miniGames') || adventureGames.openNow) adventureGames.update(dt, petContext);
+  filmRelics.update(dt, petContext);
+  explorerBar.update(dt, petContext);
   const filmScope = petContext.world;
   const filmArea = petContext.area;
   if (portalTravel.inWorld && !petContext.hidden) journeyAlbum.recordVisit(filmScope, filmArea);
   footprintTrails.update(dt, player.pos, petContext, {
     indoor: portalTravel.indoor,
-    locked: locked || petContext.hidden,
+    locked: locked || petContext.hidden || !featureOn('footprints'),
     quality: renderBudget.mode,
   });
-  filmGlints.update(dt, petContext, player.pos, renderBudget.mode);
-  renderer.toneMappingExposure = THREE.MathUtils.damp(
-    renderer.toneMappingExposure, FILM_EXPOSURE(filmScope, filmArea), 2.6, dt
-  );
+  filmGlints.update(dt, petContext, player.pos, featureOn('sparkles') ? renderBudget.mode : 'performance');
+  // A single deterministic exposure per film/location; no lingering grade
+  // from the previous visit to a different world.
+  renderer.toneMappingExposure = FILM_EXPOSURE(filmScope, filmArea);
   graphicsDirector.update(filmScope, filmArea, dt);
   // The optional third-pass atmosphere respects the existing graphics setting.
   // In Auto it switches off only after dynamic resolution has dropped this far.
-  setCinematicAtmosphereEnabled(renderBudget.mode === 'quality' ||
-    (renderBudget.mode !== 'performance' && renderBudget.ratio >= .95));
+  setCinematicAtmosphereEnabled(featureOn('atmosphere') && (renderBudget.mode === 'quality' ||
+    (renderBudget.mode !== 'performance' && renderBudget.ratio >= .95)));
   dayNight.update(dt, filmScope, filmArea, player.pos, portalTravel.indoor);
   reactiveWeather.update(dt, petContext, player.pos, {
-    indoor: portalTravel.indoor, quality: renderBudget.mode,
+    indoor: portalTravel.indoor, quality: renderBudget.mode, forceClear: !featureOn('weather'),
     floorY: portalTravel.floorHeight, busy: petContext.hidden,
   });
 
@@ -1027,7 +1107,7 @@ function step(dt) {
   cinematicArrival.update(dt, {
     inWorld: portalTravel.inWorld,
     photoActive: photoMode.active,
-    storyActive: document.body.classList.contains('guided-story-active') ||
+    storyActive: !featureOn('arrivalCamera') || document.body.classList.contains('guided-story-active') ||
       document.body.classList.contains('movie-photo-active') ||
       !!document.querySelector('.world-dialogue:not([hidden])'),
     controlsLocked: portalTravel.controlsLocked,
@@ -1094,9 +1174,73 @@ let fpsTime = 0;
 
 updateCamera(0);
 
-let recoveryCount = 0;
-let lastRecovery = -Infinity;
+// Read-only scene/state audit plus controlled placement for browser tests.
+// It is NEVER available during normal gameplay.
+if (new URLSearchParams(location.search).get('e2e') === '1') {
+  const lobbyObject = scene.getObjectByName('CinemaLobby');
+  Object.defineProperty(window, '__CINEVERSE_TEST__', {
+    configurable: false,
+    value: Object.freeze({
+      ready: true,
+      snapshot() {
+        return {
+          world: portalTravel.petContext.world,
+          area: portalTravel.petContext.area,
+          screening: portalTravel.screeningRoomOpen,
+          controlsLocked: portalTravel.controlsLocked,
+          kartDriving: portalTravel.e2eKartDriving,
+          position: player.pos.toArray(),
+          renderErrors: consecutiveRuntimeErrors,
+          startupHidden: startup.hidden,
+        };
+      },
+      place(x,z,y=0) {
+        player.pos.set(x,y,z);
+        walkTarget=null;
+        return player.pos.toArray();
+      },
+      openFilm(id) { return portalTravel.e2eOpenFilm(id); },
+      moveToRoom(id) { return portalTravel.e2eMoveToRoom(id); },
+      walkGate() {
+        const gate=portalTravel.e2eWalkGate();
+        if(!gate)return null;
+        // Place just INSIDE an existing paired doorway. The test then uses
+        // an actual W keypress; no direct startPassage/enterRoom invocation.
+        cam.yaw=Math.atan2(-gate.dx,-gate.dz);
+        player.pos.set(gate.x-gate.dx*1.03,portalTravel.floorHeight,gate.z-gate.dz*1.03);
+        walkTarget=null;
+        return gate;
+      },
+      startKart() { return portalTravel.e2eStartKart(); },
+      lobbyObjects() {
+        const result=[];
+        lobbyObject?.traverse(obj=>{
+          if(!obj.isMesh && !obj.isGroup)return;
+          if(!/Popcorn|BOX OFFICE|SNACKS|Main Title|Rear theatre accent|CinemaExhibitionWall|Poster-|Single Main Cinema Arch/i.test(obj.name))return;
+          const world=obj.getWorldPosition(new THREE.Vector3());
+          result.push({name:obj.name,x:world.x,y:world.y,z:world.z});
+        });
+        return result;
+      },
+      itemProps() {
+        const result=[];
+        scene.traverse(obj=>{
+          if(obj.name==='Item popcorn'||obj.name==='Item juice'){
+            const world=obj.getWorldPosition(new THREE.Vector3());
+            result.push({name:obj.name,x:world.x,y:world.y,z:world.z});
+          }
+        });
+        return result;
+      },
+    }),
+  });
+}
 
+// One transient render/update exception must never teleport the player to the lobby.
+// Preserve the current room, camera and inventory so a graphics hiccup does not
+// accidentally restart an entire film. Consecutive errors stop the loop in place.
+let consecutiveRuntimeErrors = 0;
+let lastRuntimeErrorNotice = -Infinity;
 renderer.domElement.addEventListener('webglcontextlost', event => {
   event.preventDefault();
   showRuntimeNotice('그래픽 장치 연결이 끊어졌어. 브라우저 탭을 다시 열거나 그래픽 설정을 낮춰 줘.');
@@ -1109,6 +1253,7 @@ renderer.setAnimationLoop(() => {
     step(Math.min(elapsed, .05));
     renderFrame();
     if (!startup.hidden) startup.hidden = true;
+    consecutiveRuntimeErrors = 0;
     frames++;
     fpsTime += elapsed;
     if (fpsTime > .5) {
@@ -1124,26 +1269,20 @@ renderer.setAnimationLoop(() => {
       fpsTime = 0;
     }
   } catch (error) {
-    console.error('[Movie Worlds] 게임 업데이트/렌더링 오류:', error);
-    const enoughTimePassed = simT - lastRecovery > 8;
-    recoveryCount = enoughTimePassed ? 1 : recoveryCount + 1;
-    lastRecovery = simT;
-    if (recoveryCount > 2) {
-      renderer.setAnimationLoop(null);
-      showRuntimeNotice(`게임 오류가 반복됐어: ${String(error?.message ?? error).slice(0, 240)} · 페이지를 새로고침해 줘.`);
-      return;
+    consecutiveRuntimeErrors++;
+    console.error('[Movie Worlds] 일시적인 업데이트/렌더링 오류, 현재 위치 유지:', error);
+    keys.clear();
+    walkTarget = null;
+    // Preserve room, player position, and camera; no automatic navigation during error recovery.
+    // They previously caused a visible snap back to the beginning.
+    if (simT - lastRuntimeErrorNotice > 3 || consecutiveRuntimeErrors >= 3) {
+      const detail = String(error?.message ?? error).slice(0, 190);
+      showRuntimeNotice(`현재 위치를 유지했어. 렌더링 오류: ${detail}`);
+      lastRuntimeErrorNotice = simT;
     }
-    try {
-      keys.clear();
-      walkTarget = null;
-      portalTravel.returnToCinema();
-      resetCamera();
-      afterWorldTravel();
-      showRuntimeNotice(`영화관으로 복귀했어. 발생한 오류: ${String(error?.message ?? error).slice(0, 240)}`);
-    } catch (recoveryError) {
-      console.error('[Movie Worlds] 영화관 복구 오류:', recoveryError);
+    if (consecutiveRuntimeErrors >= 3) {
       renderer.setAnimationLoop(null);
-      showRuntimeNotice(`복구 실패: ${String(recoveryError?.message ?? recoveryError).slice(0, 240)} · 새로고침이 필요해.`);
+      showRuntimeNotice('반복 오류로 화면을 일시 정지했어. 현재 위치를 강제로 초기화하지 않았어. F12 콘솔의 첫 오류를 확인해 줘.');
     }
   }
 });

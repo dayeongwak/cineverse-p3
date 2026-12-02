@@ -11,7 +11,7 @@
 // greeting, the player calls onThrow when the ball leaves the hand. main.js
 // connects them: the player waves back, and the dog runs after the ball.
 import * as THREE from 'three';
-import { pushOut } from './physics.js';
+import { pushOut, moveCircleSwept } from './physics.js';
 
 export function turnToward(heading, target, rate, dt) {
   let d = (target - heading + Math.PI) % (2 * Math.PI);
@@ -96,8 +96,8 @@ export class Player {
     if (move.lengthSq() > 1e-12) {
       speed = sprint ? Player.SPRINT : Player.WALK;
       const bx = this.obj.position.x, bz = this.obj.position.z;
-      this.obj.position.addScaledVector(move, speed * dt);
-      pushOut(this.obj.position, this.radius, this.colliders);
+      moveCircleSwept(this.obj.position, this.radius, this.colliders,
+        move.x * speed * dt, move.z * speed * dt);
       const dx=this.obj.position.x-bx, dz=this.obj.position.z-bz;
       const walked=Math.hypot(dx,dz);
       this.stride += walked;

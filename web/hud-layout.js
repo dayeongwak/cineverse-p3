@@ -209,6 +209,10 @@ function prepareClock(clock) {
   header.append(toggle);
 }
 
+function overlayMenuVisible() {
+  return document.body.classList.contains('mw-menu-open');
+}
+
 function layout() {
   const w = document.documentElement.clientWidth;
   const h = document.documentElement.clientHeight;
@@ -245,6 +249,9 @@ function layout() {
   // If the two top corners cannot fit side by side, stack right-hand controls
   // *under* the clock rather than over it (small screens and expanded clock).
   let rightTop = EDGE;
+  // Menu can temporarily be visually hidden while an overlay closes. Its
+  // reserved top-right area must still be respected by the minimap.
+  const menuBox = cleanMenu?.getBoundingClientRect();
   if (visible(cleanMenu)) {
     topRight(cleanMenu, rightTop);
     rightTop = rect(cleanMenu).bottom + HUD_GAP;
@@ -258,6 +265,8 @@ function layout() {
   }
   for (const element of [tools, map, places]) {
     if (!visible(element)) continue;
+    if (element === map && menuBox?.height && !overlayMenuVisible())
+      rightTop = Math.max(rightTop, menuBox.bottom + HUD_GAP);
     topRight(element, rightTop);
     rightTop = rect(element).bottom + HUD_GAP;
   }
@@ -324,12 +333,18 @@ function layout() {
     centerTop = rect(element).bottom + HUD_GAP;
   }
 
+  // Put the nearest-door prompt in its own lane; status/location toasts
+  // reserve the center-top lane first. Avoid stale rectangles after layout.
+  // The interaction prompt never competes with a destination/title banner.
+  const extraCenter = [...document.querySelectorAll(
+    '#cine-relic-guide:not([hidden]), #cine-chest-hint:not([hidden]), #cineverse-place-name:not([hidden]), #movie-location-chapter.movie-chapter-show:not([hidden])'
+  )].filter(visible);
   // Put the nearest-door prompt at the top center, not across the two
   // bottom corners. Compare its measured rectangle with existing panels.
   if (visible(locationPrompt)) {
     // Center the prompt inside the usable lane, including narrow viewports.
     const width = rect(locationPrompt).width;
-    const edges = [clock, mission, wardrobe, tools, map, places, notice,
+    const edges = [clock, mission, wardrobe, tools, map, places, ...extraCenter, notice,
       kart, journey, story, guidedTracker, info, progress, spellHud, pet, held].filter(visible);
     const xCandidates = [w / 2, Math.max(width / 2 + EDGE, w * 0.50)];
     let selected = null;
@@ -348,7 +363,7 @@ function layout() {
     }
     const place = selected ?? {
       left: Math.max(EDGE, (w - width) / 2),
-      top: Math.max(EDGE, Math.min(h / 2, h - rect(locationPrompt).height - EDGE)),
+      top: Math.max(EDGE, Math.min(h - rect(locationPrompt).height - 105, h * .66)),
     };
     position(locationPrompt, {
       top: `${Math.round(place.top)}px`,
@@ -366,5 +381,6 @@ const bodyObserver = new MutationObserver(schedule);
 bodyObserver.observe(document.body, { childList: true, attributes: true, attributeFilter: ['class'] });
 window.addEventListener('resize', schedule);
 window.addEventListener('orientationchange', schedule);
+window.addEventListener('cineverse-hud-reflow', schedule);
 document.fonts?.ready.then(schedule);
 schedule();

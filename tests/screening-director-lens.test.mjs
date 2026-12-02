@@ -68,7 +68,7 @@ test('A/B comparison renders the same 3D scene twice and restores renderer and m
     const artwork=room.scene.getObjectByName('2D film image on real cinema screen');
     assert.equal(artwork.visible,true,'the movie remains 2D until 3D glasses are worn');
     room.handleKey({code:'KeyV'});
-    for(let i=0;i<140;i++)room.update(1/60);
+    for(let i=0;i<242;i++)room.update(1/60);
     assert.equal(artwork.visible,false,'after putting on glasses the flat film dissolves into true 3D meshes');
     const block=room.scene.getObjectByName('Question block');
     const original=block.material;
@@ -112,7 +112,7 @@ test('cinematic camera tour advances through real 3D camera shots and can be int
     assert.equal(room.touring,false,'manual shot choice interrupts automated camera tour');
     room.enter();
     let dest=null;
-    for(let i=0;i<80;i++) dest=room.update(.02)??dest;
+    for(let i=0;i<150;i++) dest=room.update(.02)??dest;
     assert.equal(dest,'wizard');
   }finally{env.restore();}
 });

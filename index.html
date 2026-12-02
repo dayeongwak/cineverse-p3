@@ -10,13 +10,41 @@
   <link rel="stylesheet" href="./web/world-ui.css">
 
   <style>
+    :root {
+      --cine-bg: #10131b;
+      --cine-surface: rgba(20, 24, 35, 0.88);
+      --cine-surface-strong: rgba(24, 29, 41, 0.95);
+      --cine-surface-soft: rgba(255,255,255,0.06);
+      --cine-border: rgba(230, 203, 151, 0.36);
+      --cine-border-soft: rgba(255,255,255,0.10);
+      --cine-text: #f7f1e7;
+      --cine-text-soft: #d9d2c6;
+      --cine-accent: #f1d192;
+      --cine-accent-2: #8cccf7;
+      --cine-shadow: 0 20px 55px rgba(4, 7, 14, 0.42);
+      --cine-radius: 18px;
+    }
+
     html,
     body {
       margin: 0;
       height: 100%;
       overflow: hidden;
-      background: #161a23;
+      background: radial-gradient(circle at top, #1b2231 0%, #121723 35%, #0c1018 100%);
+      color: var(--cine-text);
       font-family: system-ui, "Malgun Gothic", sans-serif;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 12% 14%, rgba(76, 119, 196, 0.14), transparent 24%),
+        radial-gradient(circle at 86% 10%, rgba(239, 189, 106, 0.12), transparent 20%),
+        linear-gradient(180deg, rgba(255,255,255,0.03), transparent 22%);
+      z-index: -1;
     }
 
     canvas {
@@ -26,43 +54,52 @@
     #hud {
       position: fixed;
       z-index: 28;
-      bottom: max(12px, env(safe-area-inset-bottom));
-      left: max(12px, env(safe-area-inset-left));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: max(14px, env(safe-area-inset-left));
       box-sizing: border-box;
-      width: min(302px, calc(100vw - 24px));
-      padding: 8px 11px;
-      border: 1px solid #d9c3988c;
-      border-radius: 14px;
-      background: #191b28df;
-      box-shadow: 0 8px 25px #080a164d;
-      color: #fff1db;
+      width: min(336px, calc(100vw - 28px));
+      padding: 14px 14px 12px;
+      border: 1px solid var(--cine-border);
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(29, 34, 48, 0.94), rgba(20, 24, 35, 0.96));
+      box-shadow: var(--cine-shadow);
+      backdrop-filter: blur(12px);
+      color: var(--cine-text);
       font-size: 12px;
-      line-height: 1.5;
+      line-height: 1.55;
     }
 
-    .hud-actions { display:flex;gap:5px;align-items:center; }
+    .hud-actions { display:flex;gap:6px;align-items:center;flex-wrap:wrap; }
     #hud-settings[hidden] {display:none!important;}
     #hud-settings {margin-top:9px;border-top:1px solid #ffffff22;padding-top:4px;}
     .hud-top {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
     }
 
+    .hud-title-wrap { display:grid; gap:2px; }
+    .hud-kicker { color: var(--cine-accent); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
     .hud-title {
-      font-weight: 750;
-      letter-spacing: .02em;
+      font-weight: 800;
+      letter-spacing: .04em;
+      font-size: 18px;
     }
+    .hud-subtitle { color: var(--cine-text-soft); font-size: 11px; }
+    .hud-chip-row { display:flex; gap:6px; flex-wrap:wrap; margin-top: 10px; }
+    .hud-chip { padding: 4px 8px; border-radius: 999px; border:1px solid var(--cine-border-soft); background: rgba(255,255,255,0.05); color: #f6ead3; font-size: 10px; font-weight: 650; letter-spacing: .01em; }
 
     #hud button {
-      padding: 5px 7px;
-      border-radius: 8px;
-      border: 1px solid #efd6a69c;
-      background: #343247;
+      min-height: 34px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(241, 209, 146, 0.46);
+      background: linear-gradient(180deg, rgba(63, 59, 85, 0.95), rgba(45, 42, 64, 0.95));
       color: #ffeac5;
-      font: 600 12px/1.2 system-ui, sans-serif;
+      font: 700 12px/1.2 system-ui, sans-serif;
       cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
     }
 
     #hud button:hover,
@@ -73,15 +110,19 @@
 
     .hud-hint {
       display: block;
-      margin-top: 5px;
-      color: #e4d5c2;
+      margin-top: 10px;
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.05);
+      color: #eee1cc;
     }
 
     #fps {
       display: block;
-      margin-top: 4px;
-      color: #cbd9dc;
+      margin-top: 10px;
+      color: #cdd8e5;
       font-variant-numeric: tabular-nums;
+      font-size: 11px;
     }
 
     .quality-line {
@@ -89,7 +130,10 @@
       grid-template-columns: auto 1fr;
       align-items: center;
       gap: 10px;
-      margin-top: 8px;
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.04);
     }
 
     .quality-line label {
@@ -213,12 +257,33 @@
       inset: 0;
       z-index: 100;
       display: grid;
-      place-content: center;
+      place-items: center;
       padding: 1.5rem;
-      text-align: center;
-      background: #161a23;
+      text-align: left;
+      background: radial-gradient(circle at top, #1d2638 0%, #131925 35%, #0b1018 100%);
       color: #fff;
     }
+
+    .startup-card {
+      max-width: 490px;
+      width: min(620px, 100%);
+      padding: clamp(20px, 4vw, 30px);
+      border-radius: 24px;
+      border: 1px solid var(--cine-border);
+      background: linear-gradient(180deg, rgba(26, 31, 45, 0.96), rgba(16, 20, 30, 0.98));
+      box-shadow: var(--cine-shadow);
+      backdrop-filter: blur(14px);
+    }
+    .startup-kicker { color: var(--cine-accent); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; font-weight: 800; }
+    .startup-title { margin: 10px 0 6px; font-size: clamp(30px, 5vw, 44px); letter-spacing: .06em; }
+    .startup-subtitle { margin: 0 0 20px; color: var(--cine-text-soft); font-size: 14px; line-height: 1.65; }
+    .startup-goals { display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 18px 0 20px; }
+    .startup-goal { padding: 12px 13px; border-radius: 14px; border:1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.05); }
+    .startup-goal strong { display:block; color: #fff0cb; margin-bottom: 4px; font-size: 13px; }
+    .startup-goal span { display:block; color: #d8d1c5; font-size: 12px; line-height: 1.55; }
+    .startup-loading { display:flex; align-items:center; gap: 10px; margin-top: 4px; }
+    .startup-spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.18); border-top-color: var(--cine-accent); animation: cine-spin 1s linear infinite; }
+    @keyframes cine-spin { to { transform: rotate(360deg); } }
 
     #startup[hidden] {
       display: none;
@@ -232,12 +297,18 @@
       display: none !important;
     }
 
+    .help-intro { margin: 14px 0 0; padding: 12px 13px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.05); }
+    .help-intro strong { display:block; margin-bottom: 5px; color: #fff0c8; font-size: 13px; }
+    .help-tags { display:flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+    .help-tags span { padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,0.06); color: #efe3d1; border:1px solid rgba(255,255,255,0.08); font-size: 11px; }
+
     @media (max-width: 500px) {
       #hud {
         font-size: 11px;
-        width: min(280px, calc(100vw - 24px));
-        padding: 8px 10px;
+        width: min(296px, calc(100vw - 24px));
+        padding: 12px 12px 11px;
       }
+      .startup-goals { grid-template-columns: 1fr; }
 
       .help-sheet {
         padding: 17px;
@@ -251,6 +322,7 @@
   </style>
   <link rel="stylesheet" href="./web/polished-experience.css">
   <link rel="stylesheet" href="./web/conversation-upgrade.css">
+  <link rel="stylesheet" href="./web/presentation-finish.css">
 </head>
 
 <body>
@@ -259,7 +331,11 @@
   <aside id="hud" aria-label="게임 정보 및 그래픽 설정">
 
     <div class="hud-top">
-      <span class="hud-title">CINEVERSE</span>
+      <div class="hud-title-wrap">
+        <span class="hud-kicker">Computer Graphics Project</span>
+        <span class="hud-title">CINEVERSE</span>
+        <span class="hud-subtitle">3개 영화 세계 탐험 · 상호작용 · 카메라 · 재질 표현</span>
+      </div>
 
       <span class="hud-actions">
         <button id="hud-settings-toggle" type="button" aria-controls="hud-settings" aria-expanded="false" title="화질 설정">⚙ 설정</button>
@@ -267,8 +343,14 @@
       </span>
     </div>
 
+    <div class="hud-chip-row" aria-hidden="true">
+      <span class="hud-chip">3D 공간 탐험</span>
+      <span class="hud-chip">영화별 연출</span>
+      <span class="hud-chip">직관적 UI</span>
+    </div>
+
     <span class="hud-hint">
-      WASD 이동 · E 대화 · Tab 지도 · F2 메뉴 · F1 전체 조작법
+      <strong>핵심 조작</strong> · WASD 이동 · E 상호작용 · Tab 지도 · F2 메뉴 · F1 도움말
     </span>
 
     <span id="fps" aria-live="off">
@@ -311,6 +393,14 @@
         영화관에서 해리 포터·슈퍼 마리오·겨울왕국 중 원하는 세계를 골라 E로 입장해.
         스토리는 머리 위에 !가 뜬 NPC를 찾아 E로 대화하면 진행돼.
       </p>
+
+      <div class="help-intro">
+        <strong>이 프로젝트의 목적</strong>
+        영화 세계를 3D 장면으로 재구성하고, 모델링·재질·조명·카메라 이동·애니메이션·UI/UX를 한 작품 안에서 보여주는 컴퓨터그래픽스 과제야.
+        <div class="help-tags">
+          <span>Modeling</span><span>Materials</span><span>Lighting</span><span>Animation</span><span>Interaction</span><span>UI/UX</span>
+        </div>
+      </div>
 
       <h3>이동과 카메라</h3>
 
@@ -416,11 +506,17 @@
 
   <!-- 게임 시작 화면 -->
   <div id="startup">
-    <p id="startup-message" role="status">
-      영화관 불러오는 중…
-    </p>
+    <section class="startup-card" aria-label="CINEVERSE 시작 안내">
+<div class="startup-kicker">CINEMA · THREE WORLDS</div>
+      <h1 class="startup-title">CINEVERSE</h1>
+      <p class="startup-subtitle">세 편의 영화 속으로 떠나는 3D 시네마 여행</p>
 
-    <p id="startup-error" role="alert" hidden></p>
+      <div class="startup-loading">
+        <span class="startup-spinner" aria-hidden="true"></span>
+        <p id="startup-message" role="status">영화관 불러오는 중…</p>
+      </div>
+      <p id="startup-error" role="alert" hidden></p>
+    </section>
   </div>
 
   <script>

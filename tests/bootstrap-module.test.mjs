@@ -10,7 +10,9 @@ test('Vite uses a static main.js module entry to avoid fragile startup dynamic i
   assert.match(html, /<script\s+type="module"\s+src="\.\/web\/main\.js"/);
   assert.doesNotMatch(html, /import\(['"]\.\/web\/main\.js['"]\)/);
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.match(pkg.scripts.dev, /--strictPort/);
+  assert.match(pkg.scripts.dev, /start-game\.mjs/);
+  assert.doesNotMatch(pkg.scripts.dev, /vite|--force/);
+  assert.match(pkg.scripts['dev:hot'], /--strictPort/);
 });
 
 test('all relative JS module imports exist in the shipped source tree', async () => {

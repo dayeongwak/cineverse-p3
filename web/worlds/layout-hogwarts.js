@@ -1,9 +1,11 @@
+import { addGreatHallCraftPass } from './film-hero-craft-pass.js';
 
 import * as THREE from 'three';
 import { trainBody } from './train-boarding.js';
 import { addHogwartsFilmArchitecture, addGreatHallFilmArchitecture } from './film-reference-architecture.js';
 import { addHogwartsHallDepth, addHogwartsExteriorDepth } from './cinematic-geometry-pass.js';
 import { addGreatHallHeroDetails } from './hero-scene-detail-pass.js';
+import { addGreatHallFilmMaterialPass } from './film-hero-material-pass.js';
 import { buildKingsCrossRailway, buildMagicPlatformRailway, STATION_RAIL_OPENINGS } from './railway-set.js';
 import { area, end as gate, link, layout, stop } from './layout-model.js';
 import {
@@ -160,38 +162,38 @@ function entry(ctx) {
 
 function greatHall(ctx) {
   const { s } = ctx;
-  carpet(ctx, 0, 0, 3.1, 22.0, '#776864', '#9a8974');
+  carpet(ctx, 0, 0, 3.1, 22.0, '#65514c', '#a58a74');
   for (const [i, x] of [-7.1, -3.55, 3.55, 7.1].entries()) {
     table(ctx, x, -.28, 1.24, 15.2, .91);
     for (const side of [-1, 1]) {
-      const bench = s.box('#684c3a', x + side * .94, .47, -.28, .36, .111, 14.95);
+      const bench = s.box('#47332b', x + side * .94, .47, -.28, .36, .111, 14.95);
       bench.castShadow = false;
     }
     const plates = Array.from({ length: 15 }, (_, j) => [x, .953, -7.04 + j * .97]);
-    s.repeatBoxes('#bbac8b', [.43, .052, .32], plates);
+    s.repeatBoxes('#c4ad89', [.43, .052, .32], plates);
     s.box(['#944c48', '#53776e', '#526883', '#c19c63'][i], x, 4.59, -13.51, 1.41, 3.18, .171);
   }
   table(ctx, 0, -10.23, 12.8, 1.61, 1.08);
-  const moonlight = s.paint('#748aab', true);
+  const moonlight = s.paint('#526f8c', true);
   for (const x of [-10.77, 10.77]) for (const z of [-8.9, -3.7, 1.5, 6.7]) {
     const root = new THREE.Group();
     root.position.set(x, 1.81, z);
     root.rotation.y = -Math.sign(x) * Math.PI / 2;
     s.group.add(root);
     const w = 2.35, h = 5.64;
-    archFrame(ctx, root, w, h, '#998a78', .23);
+    archFrame(ctx, root, w, h, '#9f8a72', .23);
     s.mesh(archShape(w, h), moonlight, 0, 0, -.02, 1, 1, 1, root).castShadow = false;
     for (const shift of [-.64, 0, .64]) {
-      s.box('#66616a', shift, 2.35, .063, .062, 4.70, .057, root);
+      s.box('#514f59', shift, 2.35, .063, .062, 4.70, .057, root);
     }
     for (const y of [.66, 1.60, 2.54, 3.48, 4.42]) {
-      s.box('#66616a', 0, y, .072, 2.29, .064, .057, root);
+      s.box('#514f59', 0, y, .072, 2.29, .064, .057, root);
     }
   }
   for (let i = 0; i < 33; i++) {
     const x = -7.65 + (i % 7) * 2.53, z = -8.3 + Math.floor(i / 7) * 3.8, y = 5 + (i % 4) * .38;
-    const candle = s.column('#decea0', x, y, z, .044, .43);
-    const fire = s.glow('#f7cd8b', x, y + .256, z, .074);
+    const candle = s.column('#f0deaf', x, y, z, .044, .43);
+    const fire = s.glow('#ffc274', x, y + .256, z, .074);
     candle.castShadow = false;
     s.effects.push(time => { fire.position.y = y + .256 + Math.sin(time * 4 + i) * .012; });
   }
@@ -204,6 +206,8 @@ function greatHall(ctx) {
   addGreatHallFilmArchitecture(s.group);
   addHogwartsHallDepth(s.group);
   addGreatHallHeroDetails(s.group, s.effects);
+  addGreatHallFilmMaterialPass(s.group);
+  addGreatHallCraftPass(s.group);
 }
 
 function library(ctx) {

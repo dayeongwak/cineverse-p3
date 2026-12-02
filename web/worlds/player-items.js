@@ -939,6 +939,8 @@ export function createPlayerItems(player, avatar, progress, notify) {
     );
   }
 
+  globalThis.addEventListener?.('cineverse-dev-inventory-updated', reattach);
+
   return {
     closest,
     enter,

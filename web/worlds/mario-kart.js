@@ -1,5 +1,6 @@
 
 import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { emblem, ribbonStar } from './mario-props.js';
 import { rainbowWidthAt, isOffRainbowRoad, rainbowRank } from './rainbow-race-rules.js';
@@ -321,6 +322,9 @@ function assembleKart(s, { color = '#e63a4c', label = 'M', name = 'Player kart' 
     s.column('#ffe7a0', Math.sign(x) * .108, 0, 0, .051, .028, spin).rotation.z = Math.PI / 2;
     tyres.push({ axle, spin, front: z > 0 });
   }
+  // Keep the racing vehicle empty while parked and during the ride.
+  // A permanently sculpted placeholder driver looks like an unwanted passenger.
+  /* Permanent driver removed:
   // Keep a seated driver visible above the kart so the player never looks
   // like they are falling through the rainbow surface while racing.
   const driverRig = new THREE.Group();
@@ -338,7 +342,8 @@ function assembleKart(s, { color = '#e63a4c', label = 'M', name = 'Player kart' 
   moustache.castShadow = false;
   const nose = s.ball('#efbf99', 0, .245, .22, .055, .055, .04, driverRig);
   nose.castShadow = false;
-  return { root, tyres, wheel, driverRig };
+  */
+  return { root, tyres, wheel, driverRig: null };
 }
 
 function driveSurface(s, ctx) {
@@ -513,6 +518,10 @@ function createKartDrive(kart, rivals, s) {
   const botCenter = new THREE.Vector3(), botForward = new THREE.Vector3(), botSide = new THREE.Vector3();
   let distance = 0, lateral = 0, speed = 0, steering = 0, lap = 0, lapClock = 0, boost = 0;
   let driver = null, state = 'ready', dropTime = 0, pendingResult = null, fallingReason = 'fall';
+  let countdown = 0, goTime = 0;
+  let passenger = null;
+  const driverOffset = new THREE.Vector3(-.13, .26, -.19);
+  const riderWorld = new THREE.Vector3();
   let health = MAX_RAINBOW_HEALTH, dodgeTime = 0, dodgeCooldown = 0, dodgeHeld = false;
   let hitGrace = 0, hitTime = 0, hitMessage = '', enemyWarning = '', attackWave = 0;
   let heldItem = null, queuedItem = null, rouletteTime = 0, itemUseHeld = false;
@@ -546,8 +555,7 @@ function createKartDrive(kart, rivals, s) {
       Math.min(.999999, distance / TRACK_LENGTH));
     // The seated player uses the same road altitude, not a separate Y guess.
     if (driver) {
-      driver.pos.copy(kart.root.position);
-      driver.pos.y += .36;
+      driver.pos.copy(riderWorld.copy(driverOffset).applyQuaternion(kart.root.quaternion).add(kart.root.position));
       driver.obj.rotation.y = Math.atan2(heading.x, heading.z);
     }
   }
@@ -592,9 +600,27 @@ function createKartDrive(kart, rivals, s) {
     guardSparks.burst(kart.root.position, Math.sign(lateral) || 1);
   }
 
-  function start(player) {
+  function start(player, pet = null) {
+    if (driver) return false;
     driver = player;
-    state = 'racing';
+    state = 'staged';
+    countdown = goTime = 0;
+    if (passenger) {passenger.removeFromParent(); passenger = null;}
+    if (pet?.model) {
+      try {
+        passenger = cloneSkinned(pet.model);
+        passenger.name = `${pet.name ?? '펫'} · 레인보우 로드 조수석`;
+        passenger.position.set(.34, .37, -.30);
+        passenger.rotation.set(0, 0, 0);
+        passenger.scale.multiplyScalar(.48);
+        passenger.scale.y *= .78; // pet sits compactly beside the driver
+        kart.root.add(passenger);
+      } catch (error) {
+        passenger = null;
+        console.warn('[CINEVERSE] 조수석 펫 복제 실패, 카트 탑승은 유지합니다.', error);
+      }
+    }
+
     distance = lateral = speed = steering = lap = lapClock = boost = dropTime = 0;
     pendingResult = null; fallingReason='fall';
     health=MAX_RAINBOW_HEALTH; dodgeTime=dodgeCooldown=hitGrace=hitTime=0;
@@ -615,12 +641,21 @@ function createKartDrive(kart, rivals, s) {
     place();
     moveRivals(0); // Show film characters in the starting lineup immediately.
     updateTrackCamera(1 / 60, true);
+    return true;
+  }
+
+  function beginCountdown() {
+    if (!driver || state !== 'staged') return false;
+    state = 'countdown'; countdown = 3.15;
+    return true;
   }
 
   function stop() {
     const player = driver;
     driver = null;
     state = 'ready';
+    countdown = goTime = 0;
+    if (passenger) { passenger.removeFromParent(); passenger = null; }
     distance = lateral = speed = steering = lap = lapClock = boost = dropTime = 0;
     for (const tyre of kart.tyres) {
       tyre.axle.rotation.y = 0;
@@ -628,7 +663,11 @@ function createKartDrive(kart, rivals, s) {
     }
     kart.wheel.rotation.z = 0;
     kart.root.rotation.set(0, 0, 0);
-    rivals.forEach(r => { r.model.root.visible = false; });
+    rivals.forEach(r => {
+      r.distance = r.startOffset; r.elapsed = null; r.stun = 0;
+      r.model.root.visible = true;
+    });
+    moveRivals(0); // Film racers remain visible at their starting grid.
     ambush.reset(); itemBoxes.reset(); itemShots.reset();
     heldItem = queuedItem = null; rouletteTime = starTime = itemMessageTime = 0;
     collectedBoxes = 0; itemMessage=''; itemUseHeld=false; starAura.visible=false;
@@ -672,7 +711,7 @@ function createKartDrive(kart, rivals, s) {
       kart.root.position.addScaledVector(fallVelocity, dt);
       kart.root.rotateZ(dt * 2.4);
       kart.root.rotateX(dt * .65);
-      if (driver) driver.pos.copy(kart.root.position);
+      if (driver) driver.pos.copy(riderWorld.copy(driverOffset).applyQuaternion(kart.root.quaternion).add(kart.root.position));
       guardSparks.update(dt);
       cameraLook.lerp(kart.root.position, 1 - Math.exp(-2.7 * dt));
       if (dropTime >= .88) {
@@ -683,7 +722,18 @@ function createKartDrive(kart, rivals, s) {
       }
       return null;
     }
+    if (state === 'staged' || state === 'countdown') {
+      if (state === 'countdown') {
+        countdown = Math.max(0, countdown - dt);
+        if (countdown === 0) { state = 'racing'; goTime = .85; }
+      }
+      place();
+      moveRivals(0);
+      updateTrackCamera(dt);
+      return null;
+    }
     if (state !== 'racing') return null;
+    goTime = Math.max(0, goTime - dt);
     guardSparks.update(dt);
     guardCooldown = Math.max(0, guardCooldown - dt);
     const has = (...codes) => codes.some(code => keys?.has(code));
@@ -819,11 +869,18 @@ function createKartDrive(kart, rivals, s) {
   }
 
   place();
+  // Peach is a real named racer and appears on the starting grid before boarding.
+  rivals.forEach(r => { r.distance = r.startOffset; r.model.root.visible = true; });
+  moveRivals(0);
   return {
-    start, stop, update,
+    start, beginCountdown, stop, update,
     launch: START,
     mapPoints: samples.filter((_, i) => i % 8 === 0).map(({ center }) => [center.x, center.z]),
     get driving() { return driver !== null; },
+    get countdownSeconds() { return countdown; },
+    get goSeconds() { return goTime; },
+    get raceReady() { return state === 'staged'; },
+    get passengerVisible() { return Boolean(passenger?.parent); },
     get speed() { return speed; },
     get lap() { return lap; },
     get boost() { return boost > 0; },
@@ -876,7 +933,7 @@ export function createKartHud() {
   panel.className = 'kart-hud';
   panel.hidden = true;
   panel.setAttribute('aria-label', '레인보우 로드 레이스 순위와 진행률');
-  panel.style.cssText = 'min-width:min(300px,calc(100vw - 24px));max-width:min(420px,calc(100vw - 24px));border-color:#dcbeffb3;background:#211a41ec;';
+  panel.style.cssText = 'min-width:0;max-width:min(440px,calc(100vw - 24px));border-color:#dcbeffb3;background:#211a41ed;';
   const stats = document.createElement('strong');
   const bar = document.createElement('div');
   bar.style.cssText = 'height:6px;background:#ffffff32;border-radius:99px;overflow:hidden;';

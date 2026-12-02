@@ -30,24 +30,31 @@ function fakeBrowser(run) {
   finally {globalThis.document=previous.document;globalThis.window=previous.window;}
 }
 
-test('lobby 3D layout has six staff including three ushers and no obstructing ropes or display cases',()=>fakeBrowser(()=>{
+test('lobby renders exactly one grand screening entrance, one usher and no obstructing ropes',()=>fakeBrowser(()=>{
   const scene=new THREE.Scene();
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(50,50),new THREE.MeshBasicMaterial({color:'#222222'}));
   const sun=new THREE.DirectionalLight('white',1);
   createCinemaLobby(scene,ground,sun,[]);
   const lobby=scene.getObjectByName('CinemaLobby');
   const ids=lobby.userData.cinemaStaff.map(s=>s.id);
-  assert.deepEqual(ids.slice(-3),CINEMA_PORTALS.map(portal=>`usher-${portal.id}`));
+  assert.equal(ids.filter(id=>id.startsWith('usher-')).length,1);
+  assert.ok(ids.includes('usher-cinema'));
   assert.equal(lobby.getObjectByName('Queue Rope'),undefined);
   assert.equal(lobby.getObjectByName('Lobby Display Base'),undefined);
-  const posters=[];lobby.traverse(obj=>{if(obj.name==='Screening Room Side Poster')posters.push(obj);});
-  assert.equal(posters.length,6,'each screening entrance has two distinctive side posters');
-  for(const [i,actor] of lobby.userData.cinemaStaff.slice(-3).entries()){
-    assert.ok(actor.group.rotation.y>2.5,'ticket inspectors face arriving visitors');
-    const portal=CINEMA_PORTALS[i];
-    assert.ok(Math.hypot(actor.group.position.x-portal.x,actor.group.position.z-portal.z)>3.05,
-      'the usher can be spoken to without the nearby cinema door stealing E');
-  }
+  let doors=0,arches=0,programme=0;
+  lobby.traverse(obj=>{
+    if(obj.name==='Screening Room Velvet Door')doors++;
+    if(obj.name==='Single Main Cinema Arch')arches++;
+    if(obj.name==='Cinema Programme Frame')programme++;
+  });
+  assert.equal(doors,2,'the only theatre has two leaves, not three entrances');
+  assert.equal(arches,1,'one grand arch above the shared theatre');
+  assert.equal(programme,2,'film-choice signage flanks the single door');
+  const usher=lobby.userData.cinemaStaff.find(s=>s.id==='usher-cinema');
+  assert.ok(usher.group.rotation.y>2.5);
+  assert.ok(Math.hypot(usher.group.position.x,usher.group.position.z+17.6)>3.7,
+    'the usher can be spoken to without opening the theatre');
+  assert.equal(CINEMA_PORTALS.length,3,'all three separately playable worlds are preserved');
 }));
 
 test('ordinary screening lets the 3D film unfold and automatically opens the selected world',()=>fakeBrowser(()=>{
@@ -56,7 +63,7 @@ test('ordinary screening lets the 3D film unfold and automatically opens the sel
   assert.equal(room.openNow,true);
   assert.equal(room.screeningPhase,'seating');
   let selected=null;
-  for(let i=0;i<425;i++)selected=room.update(.02)??selected;
+  for(let i=0;i<940;i++)selected=room.update(.02)??selected;
   assert.equal(selected,'frozen');
   assert.equal(room.openNow,false);
 }));
@@ -76,7 +83,7 @@ test('director lens is optional; O pauses automatic entry, O again resumes, and 
   for(let i=0;i<260;i++)assert.equal(room.update(.02),null,'options pause world entry');
   room.handleKey({code:'KeyO'});
   assert.equal(ui.dataset.mode,'viewing');
-  let result=null;for(let i=0;i<200;i++)result=room.update(.02)??result;
+  let result=null;for(let i=0;i<390;i++)result=room.update(.02)??result;
   assert.equal(result,'mario');
   room.open('wizard');
   assert.equal(room.lens,'final');

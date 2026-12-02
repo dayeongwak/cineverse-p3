@@ -54,7 +54,8 @@ function buildAvatar(scope, look, ownHeight = null, houseId = null) {
     longHair: ['hermione', 'haku', 'elsa', 'anna'].includes(chosenId),
     pony: ['chihiro', 'lin'].includes(chosenId),
     dress: ['elsa', 'anna'].includes(chosenId) ||
-      (scope === 'emotion' && classic),
+      (scope === 'emotion' && classic) ||
+      (chosenId.startsWith('player-') && scope === 'lobby'),
     hat: scope === 'mario' && classic ? 'cap' : null,
     trim: scope === 'wizard' ? '#b78c57'
       : scope === 'frozen' ? '#b4ddde' : '#e3bfb1',
@@ -150,7 +151,8 @@ export function createPlayerAvatar(player, original) {
         if (listening.remaining <= 0) listening = null;
       }
       const reaction = override ? null : listening;
-      visual?.pose(dt, override ?? (moving ? 'walk' : reaction?.gesture ?? 'idle'),
+      visual?.pose(dt, override === 'drive' && activeTheme === 'mario' ? 'ride' :
+        override ?? (moving ? 'walk' : reaction?.gesture ?? 'idle'),
         time, stride, held, reaction?.mood ?? mood, 1, !reaction);
       backpack.updateMotion(dt, { moving, sprint: clip === 'sprint', stride });
     },
@@ -173,6 +175,31 @@ export function createPlayerAvatar(player, original) {
     // lobby. Entering a film changes costume only, never turns the player into
     // the lead movie character. Existing per-world outfit choices are retained.
     const lobbyLook = { ...defaultLook('lobby'), ...state?.looks?.lobby };
+    // Existing players often have the old pink default stored in localStorage.
+    // Update only that untouched default; preserve intentional custom outfits.
+    if (lobbyLook.outfitColor?.toLowerCase() === '#bd91a2' || lobbyLook.outfitColor?.toLowerCase() === '#56739a') {
+      lobbyLook.outfitColor = '#8ea8d4';
+      lobbyLook.outfit = 'casual';
+      if (!state?.looks?.lobby?.shoeColor || state.looks.lobby.shoeColor === '#493c54')
+        lobbyLook.shoeColor = '#f2e8dc';
+    }
+    if (!state?.looks?.lobby) {
+      lobbyLook.face = 'soft';
+      lobbyLook.eyes = 'soft';
+      lobbyLook.eyebrows = 'soft';
+      lobbyLook.hair = 'long';
+      lobbyLook.hairColor = '#6b4c42';
+      lobbyLook.eyeColor = '#5a4a44';
+      lobbyLook.skin = '#f0c9ad';
+      lobbyLook.outfitColor = '#8ea8d4';
+      lobbyLook.shoeColor = '#f2e8dc';
+    }
+    if (scope === 'lobby') {
+      lobbyLook.hair = 'long';
+      lobbyLook.eyes = 'soft';
+      if (!state?.looks?.lobby?.outfitColor || ['#56739a','#bd91a2'].includes((state.looks.lobby.outfitColor||'').toLowerCase())) lobbyLook.outfitColor = '#8ea8d4';
+      if (!state?.looks?.lobby?.hairColor || ['#5b4038'].includes((state.looks.lobby.hairColor||'').toLowerCase())) lobbyLook.hairColor = '#6b4c42';
+    }
     const worldLook = scope === 'lobby'
       ? lobbyLook
       : { ...defaultLook(scope), ...state?.looks?.[scope], ...look };
@@ -208,8 +235,8 @@ export function createPlayerAvatar(player, original) {
   }
 
   function syncKartVisibility(nextAction = override) {
-    const driving = nextAction === 'drive';
-    if (visual?.root) visual.root.visible = !driving;
+    const driving = nextAction === 'drive' || nextAction === 'ride' || nextAction === 'kart-seat';
+    if (visual?.root) visual.root.visible = true;
     if (backpack?.root) backpack.root.visible = !driving;
     if (!visual) original.visible = !driving;
   }

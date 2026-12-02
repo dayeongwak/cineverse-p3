@@ -173,6 +173,12 @@ function paintCanvasFace(config, emotion, blinking, talking) {
       }
     }
     c.restore();
+    if(player && !blinking){
+      // Fine lower-lid definition follows the actual curved eye contour.
+      stroke(new THREE.Color(skin).lerp(new THREE.Color('#9b6c70'),.20).getStyle(),.62);
+      c.beginPath();c.moveTo(ex-rx*.78,ey+ry*.33);
+      c.quadraticCurveTo(ex,ey+ry*1.06,ex+rx*.77,ey+ry*.30);c.stroke();
+    }
     stroke(eyeliner,player ? 1.48 : 1.22);c.beginPath();c.moveTo(ex-rx,ey);
     c.bezierCurveTo(ex-rx*.40,ey-ry*1.25,ex+rx*.50,ey-ry*1.16,ex+rx,ey);c.stroke();
     if(player && !blinking) {
@@ -217,6 +223,11 @@ function paintCanvasFace(config, emotion, blinking, talking) {
       c.strokeStyle='#c7888c';c.lineWidth=1.2*unit;
       c.beginPath();c.moveTo(xL+2*unit,y+2*unit);
       c.quadraticCurveTo(xM,y+5*unit,xR-2*unit,y+2*unit);c.stroke();
+    } else if(player){
+      // A soft lip highlight gives expression without a stuck-on 3D decal.
+      stroke(new THREE.Color(skin).lerp(new THREE.Color('#d8918c'),.42).getStyle(),.80);
+      c.beginPath();c.moveTo(xL+3*unit,y+2.3*unit);
+      c.quadraticCurveTo(xM,y+4.8*unit,xR-3*unit,y+2.3*unit);c.stroke();
     }
   }
   const tex=new THREE.CanvasTexture(canvas);
@@ -362,7 +373,7 @@ export function createSmoothFace({ head, width = .275, length = .325, depth = wi
   if (!head) return null;
   const size = player ? 320 : 160;
   const config = { width, length, eyes, eyebrows, skin, hair, eyeColor,
-    freckles, eyeY, mouthY, eyeSpacing: width * .385 * faceIdentity(id).eyeSpace, size, mustache, player };
+    freckles, eyeY, mouthY, eyeSpacing: width * (player ? .43 : .385) * faceIdentity(id).eyeSpace, size, mustache, player };
   const skinMaterial = material?.clone?.() ?? new THREE.MeshPhysicalMaterial({roughness:.64,metalness:0});
   skinMaterial.map = paintTexture(config);
   skinMaterial.color.set('#ffffff');

@@ -1,0 +1,58 @@
+/* Final submission: compact, legible controls without ornamental instruction cards. */
+:root { --cine-control-gap: 10px; }
+#startup .startup-card { width:min(480px,calc(100vw - 32px));padding:clamp(24px,4vw,38px); }
+#startup .startup-title {margin-bottom:8px;}
+#startup .startup-subtitle {margin-bottom:22px;font-size:14px;line-height:1.6;}
+#startup .startup-loading {gap:11px;}
+#startup #startup-message {margin:0;font-size:13px;}
+#cv-screening-ui .screening-chooser {padding:24px clamp(16px,2.7vw,30px) 22px!important;}
+#cv-screening-ui .screening-chooser h2 {margin:0 0 19px!important;line-height:1.35!important;font-size:clamp(17px,2.0vw,23px)!important;}
+#cv-screening-ui .screening-choices {gap:12px!important;row-gap:12px!important;}
+#cv-screening-ui .screening-choices button {min-height:56px!important;padding:14px 12px!important;line-height:1.45!important;}
+#cv-screening-ui .screening-choices button[data-action="random"] {min-height:51px!important;}
+#cv-screening-ui .glasses-cue, #cv-screening-ui .screening-quick span,
+#cv-screening-ui .screening-state, #cv-screening-ui .screening-bottom { display:none!important; }
+#cv-screening-ui .screening-quick {gap:10px!important;padding:9px 12px!important;}
+#cv-screening-ui .screening-quick button {min-height:39px!important;}
+body .world-dialogue-buttons { gap:8px; }
+body .world-dialogue-buttons button { line-height:1.45; }
+#mw-menu-panel .mw-menu-grid {gap:14px!important;row-gap:14px!important;}
+#mw-menu-panel .mw-menu-detail {padding:8px 15px 17px;}
+#mw-menu-panel details {margin-top:14px;}
+#mw-menu-panel summary {padding:13px 16px;line-height:1.5;}
+#mw-menu-panel .mw-menu-row {margin:11px 0;}
+body :is(.mission-notice,.mission-panel,.world-places) {display:none!important;}
+@media(max-width:650px) {
+  #cv-screening-ui .screening-chooser {bottom:4%!important;}
+  #cv-screening-ui .screening-choices {gap:8px!important;}
+  #cv-screening-ui .screening-choices button {min-height:49px!important;padding:10px 6px!important;}
+  #mw-menu-panel .mw-menu-grid {grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+}
+@media(max-height:670px) {
+  #cv-screening-ui .screening-chooser {padding:14px 16px!important;}
+  #cv-screening-ui .screening-chooser h2 {margin-bottom:10px!important;}
+  #cv-screening-ui .screening-choices button {min-height:43px!important;padding:8px 7px!important;}
+}
+
+/* Final spacing audit: all controls have a comfortable touch target and
+   button groups wrap instead of pressing adjacent labels together. */
+#mw-menu-panel .mw-menu-action{min-height:80px!important;padding:12px 13px!important;line-height:1.48!important}
+#mw-menu-panel .mw-menu-detail{display:flex;flex-direction:column;gap:12px!important;padding:10px 16px 18px!important}
+#mw-menu-panel .mw-menu-detail > button{align-self:flex-start;min-height:42px!important;padding:10px 14px!important}
+#mw-menu-panel .mw-menu-row{column-gap:15px!important;row-gap:10px!important;margin:10px 0!important}
+#mw-menu-panel details summary{padding:15px 16px!important;line-height:1.55!important}
+#movie-settings-modal .mw-actions{gap:12px!important;row-gap:14px!important}
+#movie-settings-modal .mw-actions button{min-height:40px!important;padding:9px 14px!important}
+#movie-settings-modal .dev-toolbar{gap:10px!important;row-gap:11px!important}
+.world-dialogue-buttons{gap:10px!important;row-gap:10px!important}
+.world-dialogue-buttons button{min-height:40px!important;padding:9px 12px!important;line-height:1.45!important}
+.wardrobe-world-tabs,.wardrobe-character-options{gap:11px!important;row-gap:11px!important}
+.wardrobe-actions{gap:12px!important;row-gap:12px!important}
+.wardrobe-actions button{min-height:40px!important;padding:9px 12px!important}
+/* Only one persistent room title; temporary chapter cards cannot overlap it. */
+body:has(#cineverse-place-name:not([hidden])) #movie-location-chapter{display:none!important}
+#cineverse-place-name{top:14px!important;z-index:33!important;max-width:min(360px,48vw)!important}
+@media(max-width:760px){#cineverse-place-name{top:52px!important;max-width:56vw!important}}
+/* Short-lived relic helper belongs below the room title, never above NPC key. */
+#cine-relic-guide{top:auto!important;bottom:100px!important;left:auto!important;right:16px!important;transform:none!important;
+ max-width:min(290px,calc(100vw - 24px))!important;font-size:11px!important;line-height:1.45!important}

@@ -2,12 +2,10 @@
 import * as THREE from 'three';
 import { ITEMS, itemModel } from './item-models.js';
 
-// The five main worlds each have one meaningful, one-time NPC gift.
+// Each active film has a meaningful, one-time NPC gift.
 // These are real world items, not merely dialogue or badge rewards.
 const GIVERS = Object.freeze({
     hermione: 'gift-feather',
-    chihiro: 'gift-towel',
-    joy: 'gift-memory',
     toad: 'gift-mushroom',
     elsa: 'gift-snowflake',
 });

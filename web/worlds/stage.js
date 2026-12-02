@@ -90,17 +90,16 @@ export function createStage(group, colliders, palette = null) {
     ctx.fillText(text, 256, 58, 472);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: texture, depthWrite: false, depthTest: false, transparent: true, opacity: 1,
+    }));
+    sprite.renderOrder = 900;
     sprite.position.set(x, y, z);
     // Never allow decorative name sprites to become wall-sized billboards.
     const displayedWidth = Math.min(2.65, Math.max(1.25, width * .44));
     sprite.scale.set(displayedWidth, displayedWidth * .21, 1);
-    const worldPosition = new THREE.Vector3();
-    sprite.onBeforeRender = (_renderer, _scene, camera) => {
-      sprite.getWorldPosition(worldPosition);
-      const distance = camera.position.distanceTo(worldPosition);
-      sprite.material.opacity = THREE.MathUtils.smoothstep(distance, 2.0, 4.5);
-    };
+    // THREE.Sprite always faces the active camera. Do not fade it at close range
+    // or let scenery hide it when the view angle changes.
     parent.add(sprite);
     return sprite;
   }

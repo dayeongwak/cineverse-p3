@@ -32,10 +32,10 @@ test('three original miniature scenes are real sculpted 3D meshes and can animat
   }
 });
 
-test('lobby doors take players into a physical cinema auditorium before movies',()=>{
+test('single lobby door takes players into a shared cinema auditorium before movie choice',()=>{
   assert.match(lobby,/Screening Room Velvet Door/);
   assert.match(lobby,/surface\.visible = false/);
-  assert.match(travel,/screeningRoom\.open\(portal\.id\)/);
+  assert.match(travel,/screeningRoom\.open\(\)/);
   assert.match(travel,/requestedFilm = screeningRoom\.update\(dt\)/);
   assert.match(travel,/open\(targetWorld\)/);
   assert.doesNotMatch(travel,/vortex\.start\(\s*portal,/);

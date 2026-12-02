@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FROZEN_SCRIPT,FROZEN_CASTLE_PAUSES,readFrozenStep,saveFrozenStep } from '../web/worlds/frozen-sisters-story-data.js';
+import { FROZEN_SCRIPT,FROZEN_CASTLE_PAUSES,readFrozenStep,saveFrozenStep,migrateFrozenAutoplayStep } from '../web/worlds/frozen-sisters-story-data.js';
 import { dialogueCue } from '../web/worlds/dialogue-performance.js';
 
 class Vec {
@@ -49,8 +49,8 @@ function controllerFixture() {
   const head=new MockElement('head');
   head.append=(...parts)=>{MockElement.prototype.append.call(head,...parts);for(const n of parts)if(n.id)nodes.set(n.id,n);};
   const document={getElementById:id=>nodes.get(id)??null,createElement:tag=>new MockElement(tag),head,body};
-  const factory=new Function('THREE','document','FROZEN_SCRIPT','FROZEN_CASTLE_PAUSES','readFrozenStep','saveFrozenStep','dialogueCue',
-    contents+'\nreturn createFrozenSistersArc;')(THREE,document,FROZEN_SCRIPT,FROZEN_CASTLE_PAUSES,readFrozenStep,saveFrozenStep,dialogueCue);
+  const factory=new Function('THREE','document','FROZEN_SCRIPT','FROZEN_CASTLE_PAUSES','readFrozenStep','saveFrozenStep','dialogueCue','migrateFrozenAutoplayStep',
+    contents+'\nreturn createFrozenSistersArc;')(THREE,document,FROZEN_SCRIPT,FROZEN_CASTLE_PAUSES,readFrozenStep,saveFrozenStep,dialogueCue,migrateFrozenAutoplayStep);
   const storage=new Map();
   const oldStorage=globalThis.localStorage;
   globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
@@ -59,7 +59,7 @@ function controllerFixture() {
   const ice={area:{id:'iceHall'},group:new Obj(),cast:{actors:[actor('elsa-icehall')]}};
   const castle={running:false,paused:false,completed:false,seconds:0,
     setVisible(){},reset(){this.running=false;this.paused=false;this.completed=false;this.seconds=0;},
-    start(opts){this.pauses=opts.pauseAt;this.running=true;this.completed=false;return true;},
+    start(opts={}){this.pauses=opts.pauseAt??[];this.running=true;this.completed=false;return true;},
     resume(){this.paused=false;},setAccent(color){this.accent=color;}};
   const mountain={area:{id:'mountain'},group:new Obj(),cast:{actors:[actor('elsa')]},elsaCastle:castle};
   const areas={ballroom,mountain,iceHall:ice};
@@ -75,53 +75,47 @@ function controllerFixture() {
   return {arc,state,castle,layer,buttons,storage,messages,closeFixture};
 }
 
-test('Interactive Frozen scene: conflict -> north mountain -> glove -> stair/castle choices',()=>{
+test('Frozen coronation through castle building runs automatically without clicking', () => {
   const f=controllerFixture();
   try {
-    const start=f.arc.options({id:'anna'}).find(([label])=>label.includes('대관식'));
-    assert.ok(start);
-    start[1]();
-    assert.equal(f.layer.hidden,false);
-    for(let i=0;i<4;i++)f.buttons()[0].click();
+    // Elsa is visible inside Arendelle Castle at the start.
+    f.arc.onEnter('ballroom');
     assert.equal(f.arc.step,'ballroom');
-    assert.equal(f.buttons().length,2);
-    f.buttons()[1].click();  // reassure Elsa
-    f.buttons()[0].click();  // Elsa apologizes
-    f.arc.update(2,1);
-    f.buttons()[0].click();  // follow Elsa
+    assert.equal(f.layer.hidden,false);
+    assert.equal(f.buttons().length,0, 'no continue/skip buttons during coronation');
+    assert.equal(f.state.room.cast.actors[0].model.visible,true);
+
+    // Timed dialogue transitions to the mountain on its own.
+    for(let t=0;t<420;t++)f.arc.update(.05,t*.05);
     assert.equal(f.state.area,'mountain');
     assert.equal(f.arc.step,'mountain');
-    f.buttons()[0].click(); // talk Elsa
-    assert.equal(f.arc.step,'glove');
-    f.buttons()[0].click(); // throw
-    for(let t=0;t<75;t++)f.arc.update(.05,t*.05);
-    assert.equal(f.arc.step,'glove');
-    assert.equal(f.layer.hidden,false);
-    f.buttons()[0].click(); // begin ice
-    assert.equal(f.arc.step,'magic');
-    assert.deepEqual(f.castle.pauses,[7.7,13.4,19.7]);
-    f.castle.seconds=7.7;f.castle.paused=true;
-    f.arc.update(.05,6);
-    assert.equal(f.layer.hidden,false);
-    f.buttons()[1].click();
-    assert.equal(f.castle.accent,'violet');
+    assert.equal(f.buttons().length,0, 'mountain introduction also needs no click');
+
+    for(let t=0;t<135;t++)f.arc.update(.05,20+t*.05);
+    assert.equal(f.state.area,'mountain');
+    assert.equal(f.arc.step,'magic', 'the thrown glove starts construction automatically');
+    assert.equal(f.castle.running,true);
+    assert.deepEqual(f.castle.pauses,[], 'castle does not pause at intermediate milestones');
+    assert.equal(f.layer.hidden,true);
+    // Existing saved scenes with a paused castle should resume automatically.
+    f.castle.paused=true;
+    f.arc.update(.05,29);
     assert.equal(f.castle.paused,false);
-    f.castle.seconds=13.4;f.castle.paused=true;
-    f.arc.update(.05,7);
-    f.buttons()[0].click();
-    f.castle.seconds=19.7;f.castle.paused=true;
-    f.arc.update(.05,8);
-    f.buttons()[0].click();
-    f.castle.running=false;f.castle.completed=true;
-    f.arc.update(.05,9);
+
+    f.castle.running=false;
+    f.castle.completed=true;
+    f.arc.update(.05,30);
     assert.equal(f.arc.step,'complete');
-    assert.equal(f.layer.hidden,false);
-    f.buttons()[0].click(); // palace interior
-    assert.equal(f.state.area,'iceHall');
-    assert.equal(f.arc.step,'complete');
-    const elsa= f.state.room.cast.actors[0];
-    f.arc.update(.05,10);
-    assert.equal(elsa.model.visible,true);
-    assert.equal(f.arc.options(elsa).length,2);
+    assert.equal(f.layer.hidden,false, 'ending subtitle displays automatically');
+    assert.equal(f.buttons().length,0, 'ending does not require a click');
+    for(let t=0;t<87;t++)f.arc.update(.05,31+t*.05);
+    assert.equal(f.layer.hidden,true);
+
+    // Elsa appears in the finished palace; not on the mountain forever.
+    f.state.area='iceHall'; f.state.room={area:{id:'iceHall'},group:new Obj(),cast:{actors:[{id:'elsa-icehall',model:new Obj(),phase:0,pose(){}}]}};
+    f.arc.onEnter('iceHall');
+    f.arc.update(.05,40);
+    assert.equal(f.state.room.cast.actors[0].model.visible,true);
+    assert.equal(f.arc.options(f.state.room.cast.actors[0]).length,2);
   } finally {f.closeFixture();}
 });

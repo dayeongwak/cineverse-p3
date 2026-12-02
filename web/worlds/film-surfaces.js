@@ -8,7 +8,7 @@ const FINISH={
   wallpaper:[2.8,2.8,.87,.016],fabric:[2.9,2.6,.9,.011],shingle:[2.1,2.1,.59,.056],
   tatami:[1.86,1.53,.91,.028],ceramic:[3.04,3.04,.29,.044],
   terrazzo:[2.8,2.8,.44,.021],memory:[3.63,3.63,.32,.013],
-  snow:[6.4,6.4,.94,.041],ice:[4.7,4.7,.20,.033],
+  snow:[6.4,6.4,.94,.041],ice:[4.7,4.7,.16,.025],
   grass:[4.6,4.6,.95,.029],soil:[4.9,4.9,.94,.026],
   water:[12,8,.28,.034],
 };
@@ -180,7 +180,7 @@ function weave(ctx,size,fabric){
 }
 
 function minerals(ctx,size,rand,kind){
-  const base=kind==='ice'?'#e6eff4':kind==='snow'?'#f8f9f5':'#e5e2dc';
+  const base=kind==='ice'?'#d6edf8':kind==='snow'?'#f8f9f5':'#e5e2dc';
   ctx.fillStyle=base;
   ctx.fillRect(0,0,size,size);
   if(kind==='ice'){
@@ -191,9 +191,9 @@ function minerals(ctx,size,rand,kind){
       ctx.lineTo(x+22+rand()*90,y-26+rand()*56);
       ctx.lineTo(x+27+rand()*139,y+18+rand()*98);
       ctx.closePath();
-      ctx.fillStyle=i%3===0?'#a1bad330':'#ffffff58';
+      ctx.fillStyle=i%3===0?'#879eda34':'#e2faff65';
       ctx.fill();
-      ctx.strokeStyle=i%3===0?'#92a9c248':'#ffffff9b';
+      ctx.strokeStyle=i%3===0?'#739dd24a':'#ffffffa6';
       ctx.lineWidth=i%4===0?2:.9;
       ctx.stroke();
     }
@@ -363,8 +363,8 @@ export function finishMaterial(color, size, kind) {
     return new THREE.MeshPhysicalMaterial({
       ...options,
       metalness: kind === 'ice' ? .10 : kind === 'water' ? .06 : .02,
-      clearcoat: kind === 'lacquer' ? .65 : kind === 'ice' ? .76 : .50,
-      clearcoatRoughness: kind === 'ice' ? .13 : .24,
+      clearcoat: kind === 'lacquer' ? .65 : kind === 'ice' ? .91 : .50,
+      clearcoatRoughness: kind === 'ice' ? .095 : .24,
     });
   }
   return new THREE.MeshStandardMaterial(options);

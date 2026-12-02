@@ -1,4 +1,4 @@
-import { filmClock } from './npc-routines.js';
+import { readFrozenStep, elsaLocationForStep, elsaLocationText } from './frozen-sisters-story-data.js';
 
 const FONT='system-ui, "Malgun Gothic", sans-serif';
 const OUTLINE='#aeb1bd96';
@@ -51,6 +51,24 @@ function grid(ctx,w,h,spacing=25) {
   ctx.strokeStyle='#a8b3c913';
   for(let x=spacing/2;x<w;x+=spacing)line(ctx,x,0,x,h);
   for(let y=spacing/2;y<h;y+=spacing)line(ctx,0,y,w,y);
+}
+
+/** Resolve Elsa from story progression, not her generic repeating work schedule.
+ * The latter keeps a ballroom record for all times, even after she leaves. */
+export function mapResidents(world, areaId, elsaStep = null) {
+  if (!world) return [];
+  const residents = world.majorByArea.get(areaId) ?? [];
+  if (world.id !== 'frozen') return residents;
+  const step = elsaStep ?? readFrozenStep();
+  const location = elsaLocationForStep(step);
+  const visible = residents.filter(npc => npc.id !== 'elsa' && npc.id !== 'elsa-icehall');
+  if (areaId === location) visible.push({
+    id: location === 'iceHall' ? 'elsa-icehall' : 'elsa',
+    name: '❄ 엘사',
+    activity: location === 'ballroom' ? '대관식에서 이야기 시작'
+      : location === 'mountain' ? '얼음 성 건설 중' : '완성된 얼음 성에 있어요',
+  });
+  return visible;
 }
 
 export function getFloorName(area,floor) {
@@ -211,7 +229,12 @@ function drawRoutes(canvas,world,activeId,seen) {
     if(questTarget)dot(ctx,x,y,13,'#ffe39c');
     dot(ctx,x,y,current?9.2:6.3,current?world.color:visited?'#d8dde8':'#8b96ab');
     if(current)dot(ctx,x,y,3,'#252d3c');
-    const cast=world.majorByArea.get(area.id);
+    const cast=mapResidents(world,area.id);
+    const elsaHere=world.id==='frozen' && elsaLocationForStep(readFrozenStep())===area.id;
+    if(elsaHere) {
+      dot(ctx,x,y,14,'#9be5ff77');
+      text(ctx,'❄',x,y-15,30,18,'#dcf8ff',800);
+    }
     if(cast?.length){
       dot(ctx,x+12,y-7,5.8,'#25202c');
       dot(ctx,x+12,y-7,4.2,NPC_INK);
@@ -245,13 +268,11 @@ export function createWorldMap(canOpen,goTo) {
   const header=element('header','world-map-header');
   const heading=element('h2','','세계 지도');
   heading.id='world-map-title';
-  const clock=element('time','world-map-clock');
-  clock.setAttribute('aria-label','영화 세계의 시간');
   const closeButton=element('button','world-map-close','×');
   closeButton.id='world-map-close';
   closeButton.type='button';
   closeButton.setAttribute('aria-label','미니맵 접기');
-  header.append(heading,clock,closeButton);
+  header.append(heading,closeButton);
 
   const content=element('div','world-map-content');
   const grids=element('div','world-map-grids');
@@ -283,6 +304,8 @@ export function createWorldMap(canOpen,goTo) {
   let world,room,floor,player;
   let lastDraw=-Infinity;
   let lastRoom;
+  let lastFrozenStep;
+  let rosterStep;
   let lastRosterVersion;
   const status = element('p', 'world-map-legend');
   status.style.color = '#ffcb9d';
@@ -316,7 +339,7 @@ export function createWorldMap(canOpen,goTo) {
   function draw(t) {
     if(t-lastDraw<.075 || !room)return;
     lastDraw=t;
-    const major=world.majorByArea.get(room.area.id)??[];
+    const major=mapResidents(world,room.area.id);
     drawPlan(small,room,floor,player,world.color,false,major);
     if(!overlay.hidden)drawPlan(plan,room,floor,player,world.color,true,major);
   }
@@ -335,9 +358,10 @@ export function createWorldMap(canOpen,goTo) {
         else buttons.append(next);
         button=next;
       }
-      const residents=(world.majorByArea.get(area.id)??[]).map(npc=>npc.name).join(', ');
+      const residents=mapResidents(world,area.id).map(npc=>npc.name).join(', ');
       const guided=typeof document!=='undefined' && document.body?.dataset?.storyTargetArea===area.id;
-      button.title=(guided?'❗ 다음 스토리 장소 · ':'') + (residents?area.name+' · '+residents:area.name+' (순간이동)');
+      const elsaHere=world.id==='frozen' && elsaLocationForStep(readFrozenStep())===area.id;
+      button.title=(guided?'❗ 다음 스토리 장소 · ':'')+(elsaHere?'❄ 엘사 위치 · ':'') + (residents?area.name+' · '+residents:area.name+' (순간이동)');
       button.style.left=x+'%';
       button.style.top=y+'%';
       button.style.width=width+'%';
@@ -347,14 +371,16 @@ export function createWorldMap(canOpen,goTo) {
     while(buttons.children.length>marks.length)buttons.lastElementChild.remove();
     renderRoster();
     lastRosterVersion=world.routines.version;
+    rosterStep=world.id==='frozen' ? readFrozenStep() : null;
   }
 
   function renderRoster(){
     const focused=rosterList.contains(document.activeElement)?document.activeElement.dataset.location:null;
     const locations=[];
-    for(const [id,npcs] of world.majorByArea){
+    for(const area of world.layout.areas){
+      const id=area.id;
+      const npcs=mapResidents(world,id);
       if(!npcs.length)continue;
-      const area=world.layout.byId[id];
       const button=element('button','world-map-npc-location');
       button.type='button';
       button.dataset.location=id;
@@ -379,7 +405,7 @@ export function createWorldMap(canOpen,goTo) {
     status.hidden=true;
     compact.setAttribute('aria-expanded','true');
     renderDestinations();
-    drawPlan(plan,room,floor,player,world.color,true,world.majorByArea.get(room.area.id)??[]);
+    drawPlan(plan,room,floor,player,world.color,true,mapResidents(world,room.area.id));
     closeButton.focus();
   }
 
@@ -393,8 +419,6 @@ export function createWorldMap(canOpen,goTo) {
     floor=nextFloor;
     player=avatar;
     compact.hidden=false;
-    const now=filmClock(t);
-    if(clock.textContent!==now)clock.textContent=now;
     const key=world.id+'/'+room.area.id+'/'+floor;
     if(lastRoom!==key){
       lastRoom=key;
@@ -405,14 +429,22 @@ export function createWorldMap(canOpen,goTo) {
       location.textContent=current;
       heading.textContent=world.label+' 지도';
       floorTitle.textContent=current;
-      routeLegend.textContent='장소 이름을 누르면 순간이동 · '+(world.id==='mario'?'녹색 점선은 파이프':'점선은 탑승 경로')+' · 금색 점은 주요 NPC';
+      routeLegend.textContent=world.id==='frozen'
+        ? '❄ 엘사: '+elsaLocationText(readFrozenStep())+' · 장소 이름을 누르면 이동'
+        : '장소 이름을 누르면 순간이동 · '+(world.id==='mario'?'녹색 점선은 파이프':'점선은 탑승 경로')+' · 금색 점은 주요 NPC';
       const exits=room.area.gates.filter(g=>g.floor===floor);
       routes.textContent=exits.length
         ? '이 층에서 이어지는 곳 · '+exits.map(g=>world.layout.byId[g.target].name+(g.mode==='ride'?' (E)':'')).join(' / ')
         : '계단을 이용해 다른 층으로 갈 수 있어.';
       lastRosterVersion=undefined;
     }
-    if(!overlay.hidden&&lastRosterVersion!==world.routines.version)renderDestinations();
+    const frozenStep=world.id==='frozen' ? readFrozenStep() : null;
+    if(world.id==='frozen' && lastFrozenStep!==frozenStep) {
+      lastFrozenStep=frozenStep;
+      routeLegend.textContent='❄ 엘사: '+elsaLocationText(frozenStep)+' · 장소 이름을 누르면 이동';
+    }
+    if(!overlay.hidden&&(lastRosterVersion!==world.routines.version ||
+        (world.id==='frozen' && rosterStep!==frozenStep))) renderDestinations();
     draw(t);
   }
 

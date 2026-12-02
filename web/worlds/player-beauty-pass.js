@@ -221,7 +221,7 @@ export function stylePlayerCostume({ torso, style, scope, outfit, traits }) {
 // All sections share edges, so no detached hair beads appear during head turns.
 function sculptedHairCurtain(head, hairColor, width, depth, length, cut) {
   const lower = cut === 'bob' ? -.34 : cut === 'braid' ? -.24
-    : cut === 'twin' ? -.14 : -.095;
+    : cut === 'twin' ? -.14 : cut === 'long' ? -.63 : -.095;
   const upper = .24 + length * .20;
   const across = 30, rows = 18;
   const p = [], uv = [], indices = [];
@@ -283,13 +283,13 @@ export function stylePlayerHair({ head, style, hairColor, faceWidth, faceLength,
     }
   }
   // Natural side-swept bangs are attached at the hairline, not hovering over eyes.
-  for (let i=0;i<3;i++) {
-    const x = -.125 + i*.115;
-    strand('Side-swept sculpted fringe', [
-      [x-.02, .08+l*.96, d*.35],
-      [x+.035, .08+l*.79, d*.73],
-      [x+.070, .08+l*.64, d*.87],
-    ], [.035, .012]);
+  for (let i=0;i<2;i++) {
+    const x = -.075 + i*.11;
+    strand('Soft feathered front fringe', [
+      [x-.015, .08+l*.95, d*.27],
+      [x+.018, .08+l*.83, d*.52],
+      [x+.045, .08+l*.70, d*.62],
+    ], [.024, .008]);
   }
   // Slim glint curves create a brushed-hair look, subtle enough for dark hair.
   for (const side of [-1, 1]) {
@@ -330,6 +330,17 @@ export function stylePlayerHair({ head, style, hairColor, faceWidth, faceLength,
         [side*w*1.02,-.18,-d*.40],[side*w*1.05,-.29,-d*.35],
         [side*w*.84,-.37,-d*.18],
       ], [.074,.042]);
+    }
+  } else if(cut==='long') {
+    for(const side of [-1,1]) {
+      strand('Long wavy face frame', [
+        [side*w*.90,.24,-d*.22], [side*w*1.08,.04,-d*.30],
+        [side*w*1.00,-.28,-d*.18], [side*w*.84,-.56,-d*.05],
+      ], [.072,.028]);
+      strand('Back long wave', [
+        [side*w*.46,.16,-d*.62], [side*w*.58,-.10,-d*.72],
+        [side*w*.42,-.40,-d*.56], [side*w*.30,-.66,-d*.42],
+      ], [.095,.038]);
     }
   }
 }

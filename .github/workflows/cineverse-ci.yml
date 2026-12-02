@@ -1,4 +1,3 @@
-
 name: CINEVERSE - Build and Tests
 
 on:
@@ -16,36 +15,52 @@ jobs:
     name: Vite build
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v6
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build CINEVERSE
-        run: npm run build
+      - run: npm ci
+      - run: npm run build
 
   tests:
-    name: Existing automated tests
+    name: Node automated tests
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v6
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
+      - run: npm ci
+      - run: npm run test:smoke
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run smoke tests
-        run: npm run test:smoke
+  browser:
+    name: Chromium actual-play checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install project and Playwright
+        run: |
+          npm ci
+          npm install --no-save --package-lock=false playwright
+      - name: Install Chromium and OS libraries
+        run: npx playwright install --with-deps chromium
+      - name: Build deployable game
+        run: npm run build
+      - name: Test real-browser gameplay
+        run: npm run test:e2e
+        env:
+          CI: 'true'
+      - name: Upload diagnostic screenshots/logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cineverse-browser-debug
+          path: test-results/browser/**
+          if-no-files-found: ignore

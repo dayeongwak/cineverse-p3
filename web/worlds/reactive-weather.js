@@ -141,7 +141,7 @@ export function createReactiveWeather({ scene, sun, readHour = () => 12 } = {}) 
     const world = context?.world ?? 'lobby';
     const area = context?.area ?? 'cinema';
     const indoor = Boolean(optionsExtra.indoor || context?.hidden || world === 'lobby');
-    const kind = weatherFor(world, area, indoor, readHour(), mode);
+    const kind = optionsExtra.forceClear ? 'clear' : weatherFor(world, area, indoor, readHour(), mode);
     current = { kind, mode, world, area, indoor };
     const quality = optionsExtra.quality || 'auto';
     const reduced = quality === 'performance';

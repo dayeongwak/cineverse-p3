@@ -14,7 +14,6 @@ import { createSmoothFace } from './smooth-face.js';
 import { makePlayerSleeve, makePlayerTrouser, makePlayerShoe, playerBottomColor,
   stylePlayerCostume, stylePlayerHair } from './player-beauty-pass.js';
 import { addHogwartsHouseUniform } from './hogwarts-house-uniform.js';
-import { createPremiumAvatarBody } from './premium-avatar-body.js';
 import { adjustFeaturedHuman } from './focused-cast-proportions.js';
 import { applyOriginalCastModel } from './original-cast-models.js';
 import { advanceDialoguePerformance, situationCue } from './dialogue-performance.js';
@@ -73,11 +72,11 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
   const eyes = [], brows = [];
   let mouth = null;
   let smoothFace = null;
+  let dressSkirt = null;
   const shoulders = [];
   const gloves = [];
   const legs = [];
   const workProps = new Map();
-  let premiumBody = null;
   const { cone, column, glow } = s;
   const theme = detectCharacterTheme(id, style, species);
   const applyCharacterSurface = (color, object) => {
@@ -98,7 +97,7 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
   if (species === 'kamaji' || species === 'olaf') width = .43;
   if (traits.wide) width *= 1.49;
   if (traits.headScale) head.scale.setScalar(traits.headScale);
-  if (cuteAvatar && species === 'human' && !traits.headScale) head.scale.setScalar(1.105);
+  if (cuteAvatar && species === 'human' && !traits.headScale) head.scale.setScalar(1.035);
   if (species === 'human' && !playerLike) adjustFeaturedHuman(id, head);
 
   if (species === 'shadow') {
@@ -250,7 +249,8 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     }
     if (traits.dress) {
       const skirt = new THREE.CylinderGeometry(width * .66, width * 1.55, .85, 15);
-      s.mesh(skirt, s.paint(outfit), 0, .43, 0, 1, 1, 1, figure);
+      dressSkirt = s.mesh(skirt, s.paint(outfit), 0, .43, 0, 1, 1, 1, figure);
+      dressSkirt.name = playerLike ? 'Player dress - animated seated folds' : 'Long dress skirt';
     }
     if (traits.scarf && !playerLike) {
       box(traits.scarf, 0, .615, .155, .194, .088, .224, torso);
@@ -401,27 +401,29 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
       case 'haul': lean = .10; break;
       case 'ride': arm = -.74; lean = .07; lift = -.36 * size; break;
       case 'screening-seat': arm = -.29; lean = .055; lift = -.36 * size; break;
+      case 'kart-seat': arm = -1.05; lean = .12; lift = -.36 * size; break;
+      case 'lounge-seat': arm = -.27; lean = -.035; lift = -.16 * size; break;
       case 'screening-glasses': arm = -1.65; lean = -.02; lift = -.36 * size; break;
       default: break;
     }
 
     if (traits.equipment && (action === 'carry' || action === 'walk')) arm = -.72;
-    const walk = action === 'walk' ? Math.sin(stride * 7.3 / size) : 0;
+    const walk = action === 'walk' ? Math.sin(stride * 5.3 / size) : 0;
     const lerpTo = (a, b) => a + (b - a) * turn;
     legs.forEach((leg, i) => {
-      const target = ['ride','screening-seat','screening-glasses'].includes(action) ? -1.16 : walk * (i % 2 ? -.49 : .49);
+      const target = ['ride','screening-seat','screening-glasses','kart-seat'].includes(action) ? -1.16 : action === 'lounge-seat' ? -1.30 : walk * (i % 2 ? -.40 : .40);
       leg.rotation.x = lerpTo(leg.rotation.x, target);
       // Player-only toe clearance during swing; keep the physical player
       // position unchanged so stairs, doors and Rainbow Road remain stable.
       if (playerLike && species === 'human') {
         const swing = action === 'walk' ? Math.max(0, walk * (i ? -1 : 1)) : 0;
-        leg.position.y = lerpTo(leg.position.y, .80 + swing * .032);
+        leg.position.y = lerpTo(leg.position.y, .80 + swing * .018);
       }
     });
     shoulders.forEach((shoulder, i) => {
       const pushing = traits.equipment && (action === 'carry' || action === 'walk');
       const acting = ['celebrate','startle','comfort','plead','laugh','bow'].includes(action);
-      const swing = pushing ? arm : (acting ? arm * (i ? 1 : .83) : (i ? arm : arm * .46)) + (i ? walk * .41 : -walk * .41);
+      const swing = pushing ? arm : (acting ? arm * (i ? 1 : .83) : (i ? arm : arm * .46)) + (i ? walk * .33 : -walk * .33);
       const idleSway = playerLike && action === 'idle' ? .027 * Math.sin(time * 1.18 + i * 1.1) : 0;
       shoulder.rotation.x = lerpTo(shoulder.rotation.x,
         holding && i === 1 && (action === 'idle' || action === 'walk') ? -.86 : swing + idleSway);
@@ -429,21 +431,42 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
         action === 'plead' ? -.09 : action === 'shake' ? .06 : action === 'greet' ? .23 : 0;
       shoulder.rotation.z = lerpTo(shoulder.rotation.z, (i ? 1 : -1) * (.10 + open * intensity));
     });
+    // Subtle breathing in place; keep the skeleton and foot contact unchanged.
+    const resting = action === 'idle' || action === 'look' || action === 'talk' || action === 'greet';
+    torso.scale.y = lerpTo(torso.scale.y,
+      resting ? 1 + .006*Math.sin(time*(playerLike ? 1.52 : 1.39)) : 1);
     torso.rotation.x = lerpTo(torso.rotation.x, lean);
-    torso.rotation.z = lerpTo(torso.rotation.z, action === 'walk' ? walk * .035 : Math.sin(time * 1.63) * .022);
+    torso.rotation.z = lerpTo(torso.rotation.z, action === 'walk' ? walk * .016 :
+      Math.sin(time * (playerLike ? 1.63 : 1.27)) * (playerLike ? .022 : .017));
     const nod = action === 'nod' || action === 'explain' || action === 'comfort' || action === 'bow';
     const no = action === 'shake';
+    const idleAttention = !playerLike && (action === 'idle' || action === 'look');
+    const conversationalAttention = !playerLike && ['talk','greet','offer','explain'].includes(action);
+    const glance = idleAttention ? Math.sin(time*.64)*.18 + Math.sin(time*.23)*.07 :
+      conversationalAttention ? Math.sin(time*1.31)*.055 : 0;
     head.rotation.x = lerpTo(head.rotation.x, (action === 'look' ? beat * .081 : lean * .16) +
       (nod ? (.10 + .075 * Math.sin(time * 4.7)) * intensity :
-        action === 'ponder' ? -.16 : action === 'startle' ? -.16 : action === 'plead' ? .12 : 0));
+        action === 'ponder' ? -.16 : action === 'startle' ? -.16 : action === 'plead' ? .12 : 0) +
+      (idleAttention ? .021*Math.sin(time*.91) : conversationalAttention ? -.016 : 0));
     head.rotation.y = lerpTo(head.rotation.y,
-      action === 'look' ? Math.sin(time * 1.4) * .36 :
       no ? Math.sin(time * 5.2) * .24 * intensity :
-      action === 'ponder' ? .13 : 0);
+      action === 'ponder' ? .13 : playerLike && action === 'idle' ? Math.sin(time*.68)*.028 : glance);
     head.rotation.z = lerpTo(head.rotation.z, action === 'ponder' ? -.08 :
       action === 'comfort' ? .075 : action === 'plead' ? -.06 :
       playerLike && action === 'idle' ? Math.sin(time * .83) * .012 : 0);
-    figure.position.y = lift + Math.abs(walk) * .040 * size;
+    figure.position.y = lift + Math.abs(walk) * .014 * size;
+    if (dressSkirt && playerLike) {
+      // Gather the fabric over the thighs in a seated pose. The original
+      // long vertical cone otherwise extends through the cushion and gives
+      // the illusion that the avatar is hovering above the sofa.
+      const k = action === 'lounge-seat' ? 1 : 0;
+      dressSkirt.scale.x = lerpTo(dressSkirt.scale.x, 1 + .12 * k);
+      dressSkirt.scale.y = lerpTo(dressSkirt.scale.y, 1 - .43 * k);
+      dressSkirt.scale.z = lerpTo(dressSkirt.scale.z, 1 + .44 * k);
+      dressSkirt.position.y = lerpTo(dressSkirt.position.y, .43 + .075 * k);
+      dressSkirt.position.z = lerpTo(dressSkirt.position.z, .14 * k);
+      dressSkirt.rotation.x = lerpTo(dressSkirt.rotation.x, -.38 * k);
+    }
 
     const blink = Math.max(.13, 1 - .91 * Math.exp(-((time % 4.17 - .23) ** 2) * 980));
     const emotion = mood;
@@ -469,7 +492,6 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     }
 
     smoothFace?.update(speaking ? action : 'look', mood, time);
-    premiumBody?.sync();
 
     const propNow = workProps.get(action);
     if (propNow !== visibleProp) {
@@ -486,9 +508,6 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     glow('#efb66d', 0, 0, 0, .133, lamp);
     for (const x of [-.104, .104]) box('#876d55', x, .012, 0, .035, .31, .15, lamp);
     box('#705b50', 0, -.161, 0, .25, .063, .24, lamp);
-  }
-  if (playerLike && species === 'human') {
-    premiumBody = createPremiumAvatarBody({ figure, torso, shoulders, legs, outfit, scope: theme, style });
   }
   // Upgrade the *visible* costume/hair/limb surfaces with self-authored GLBs.
   // Keep every parent joint, animated expression and hand socket intact.

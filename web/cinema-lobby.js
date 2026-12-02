@@ -15,6 +15,12 @@ export const CINEMA_PORTALS = Object.freeze([
     { id: 'frozen', label: '겨울왕국', x: 10.0, z: -17.6, color: '#90c7eb' }
 ]);
 
+// One physical entrance; the three CINEMA_PORTALS above remain distinct
+// playable film-world definitions and must never be collapsed into one world.
+export const CINEMA_SCREENING_ENTRANCE = Object.freeze({
+    id: 'cinema', label: 'CINEVERSE 메인 상영관', x: 0, z: -17.6, color: '#d7aa77'
+});
+
 export function createCinemaLobby(scene, ground, sun, colliders) {
     const lobby = new THREE.Group();
     lobby.name = 'CinemaLobby';
@@ -26,22 +32,22 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
     const portalShaders = [];
     const particleSystems = [];
 
-    scene.background = new THREE.Color('#252329');
-    scene.fog = new THREE.FogExp2('#252329', 0.0025);
-    ground.material.color.set('#343035');
-    sun.intensity = 0.75;
+    scene.background = new THREE.Color('#242229');
+    scene.fog = new THREE.FogExp2('#242229', 0.0022);
+    ground.material.color.set('#2a2328');
+    sun.intensity = 0.72;
 
     const makeMat = (color, metalness = 0.05, roughness = 0.65) =>
         new THREE.MeshStandardMaterial({ color, metalness, roughness });
 
     const MAT = {
-        wall: makeMat('#393439'),
-        black: makeMat('#211e23', 0.18, 0.48),
-        dark: makeMat('#18161b', 0.25, 0.42),
-        red: makeMat('#7d2c3d', 0.04, 0.78),
-        redLight: makeMat('#a94c5c'),
-        white: makeMat('#f2ece5'),
-        cream: makeMat('#e5ddd5'),
+        wall: makeMat('#8d8790', 0.06, 0.90),
+        black: makeMat('#171419', 0.22, 0.44),
+        dark: makeMat('#0f0c11', 0.28, 0.40),
+        red: makeMat('#5f1220', 0.06, 0.74),
+        redLight: makeMat('#8d2236', 0.08, 0.58),
+        white: makeMat('#f5f0eb'),
+        cream: makeMat('#eadfd4'),
         metal: makeMat('#b9b2ae', 0.62, 0.26),
         bronze: makeMat('#b69a75', 0.55, 0.34),
         gold: makeMat('#d4b06a', 0.68, 0.22),
@@ -155,19 +161,31 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
     }
 
     // rotationY = Math.PI이면 -Z 방향에서 읽을 수 있다.
-    function sign(text, x, y, z, w, h, rotationY = 0) {
+    function sign(text, x, y, z, w, h, rotationY = 0, options = {}) {
+        // Match canvas aspect ratio to the actual sign: a 4:1 texture mapped
+        // onto a 10:1 plane stretched previous logos and smeared characters.
+        const texWidth = Math.max(1024, Math.min(4096, Math.round(w / h * 512)));
+        const texHeight = Math.max(256, Math.round(texWidth * h / w));
         const tex = texture((ctx, cw, ch) => {
-            ctx.fillStyle = '#1b191e';
+            ctx.fillStyle = options.background ?? '#151419';
             ctx.fillRect(0, 0, cw, ch);
-            ctx.fillStyle = '#bc4251';
-            ctx.fillRect(45, ch - 19, cw - 90, 6);
-            ctx.fillStyle = '#fff8ef';
+            ctx.strokeStyle = options.frame ?? '#2b2930';
+            ctx.lineWidth = Math.max(6, ch * .035);
+            ctx.strokeRect(18, 18, cw - 36, ch - 36);
+            ctx.fillStyle = options.accent ?? '#bc4251';
+            ctx.fillRect(72, ch - 44, cw - 144, 10);
+            ctx.fillStyle = options.color ?? '#fff8ef';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.font = 'bold 81px "Malgun Gothic", Arial, sans-serif';
-            ctx.fillText(text, cw / 2, ch / 2 - 8, cw - 80);
-        }, 1024, 256);
-
+            const fitted = Math.floor((cw - 160) / Math.max(5, String(text).length) / .62);
+            const size = Math.max(55, Math.min(Math.round(ch * .55), fitted));
+            ctx.font = `700 ${size}px "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif`;
+            ctx.shadowColor = 'rgba(0,0,0,.23)';
+            ctx.shadowBlur = 5;
+            ctx.fillText(String(text), cw / 2, ch * .48, cw - 150);
+            ctx.shadowBlur = 0;
+        }, texWidth, texHeight);
+        tex.anisotropy = 8;
         return display(`Sign-${text}`, tex, x, y, z, w, h, rotationY);
     }
 
@@ -273,6 +291,27 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         addSconce(23.45, 4.4, z, -Math.PI / 2);
     }
 
+    function addLoungeRingLight(x, z) {
+        const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(1.1, 0.05, 12, 36),
+            MAT.gold
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(x, 7.45, z);
+        ring.castShadow = false;
+        lobby.add(ring);
+        const glowRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.94, 0.032, 10, 32),
+            glow('#fff0d8')
+        );
+        glowRing.rotation.x = Math.PI / 2;
+        glowRing.position.set(x, 7.45, z);
+        lobby.add(glowRing);
+        const light = new THREE.PointLight('#ffe1bb', 10, 11, 2.1);
+        light.position.set(x, 7.0, z);
+        lobby.add(light);
+    }
+
     // ============================================================
     // 바닥, 벽, 천장
     // ============================================================
@@ -295,11 +334,11 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
 
     // InstancedMesh 대리석 타일
     const tileMaterial = new THREE.MeshPhysicalMaterial({
-        color: '#ffffff',
-        metalness: 0.12,
-        roughness: 0.27,
-        clearcoat: 0.75,
-        clearcoatRoughness: 0.19
+        color: '#ece4dd',
+        metalness: 0.10,
+        roughness: 0.31,
+        clearcoat: 0.62,
+        clearcoatRoughness: 0.25
     });
 
     const tiles = new THREE.InstancedMesh(
@@ -318,7 +357,7 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
             tiles.setMatrixAt(tileIndex, dummy.matrix);
             tiles.setColorAt(
                 tileIndex,
-                new THREE.Color((row + col) % 3 === 0 ? '#56504e' : '#484443')
+                new THREE.Color((row + col) % 3 === 0 ? '#4d4546' : '#372f33')
             );
             tileIndex++;
         }
@@ -359,24 +398,16 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
             x, 9.22, -0.5, glow('#ffece0'), false);
     }
 
+    const woodPanel=makeMat('#4b3330',.02,.82);
     for (const x of [-23.6, 23.6]) {
-        box('Wall Lower Panel', 0.08, 2.7, 39,
-            x, 1.35, -0.5, MAT.black, false);
-        box('Wall LED', 0.09, 0.06, 39,
-            x, 3.0, -0.5, glow('#e7d8c8'), false);
+        box('Warm walnut wall wainscot', 0.08, 1.38, 39,
+            x, .69, -0.5, woodPanel, false);
+        box('Brass chair rail', 0.10, 0.055, 39,
+            x, 1.44, -0.5, MAT.bronze, false);
     }
 
-    // 뒤쪽 영화 상영관 구역
-    box('Portal Back Accent', 47, 6.8, 0.075,
-        0, 3.4, -20.08, MAT.velvet, false);
-
-    rounded('Main Title', 17.5, 1.3, 0.22,
-        0, 8.25, -19.95, MAT.black);
-
-    sign('CINEVERSE', 0, 8.25, -19.8, 16.5, 1.06);
-
-    addCurtainPanel(-21.3, 5.0, -20.02, 1.25, 6.5, 1);
-    addCurtainPanel(21.3, 5.0, -20.02, 1.25, 6.5, -1);
+    // The cinema door already has a clear marquee. Keep the rear wall flat:
+    // no enormous decorative rectangle, repeated sign, or curtain boxes.
 
     // ============================================================
     // 매표소와 스낵바
@@ -412,52 +443,103 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         }, 1024, 560);
     }
 
-    function counter(x, name, rows) {
-        // 카운터 뒤벽
-        box(`${name} Back Wall`, 10, 4.8, 0.26,
-            x, 2.4, 14.0, MAT.black);
-
-        rounded(`${name} Canopy`, 10.3, 0.35, 5.2,
-            x, 4.68, 11.4, MAT.dark, 0.07);
-
-        rounded(`${name} Sign Frame`, 8.8, 1.02, 0.17,
-            x, 4.65, 8.7, MAT.cream, 0.06);
-
-        // 플레이어가 보는 쪽(-Z)으로 회전한다.
-        sign(name, x, 4.65, 8.58, 8.35, 0.8, Math.PI);
-
-        rounded(`${name} Menu Frame`, 8.45, 3.05, 0.12,
-            x, 2.7, 13.8, MAT.metal, 0.05);
-
-        display(
-            `${name} Digital Menu`,
-            menuBoard(name === 'BOX OFFICE' ? 'NOW SHOWING' : 'SNACK MENU', rows),
-            x, 2.7, 13.68, 8.08, 2.73,
-            Math.PI
-        );
-
-        rounded(`${name} Counter Body`, 9.6, 1.0, 1.5,
-            x, 0.56, 8.5, MAT.black, 0.12);
-
-        rounded(`${name} White Countertop`, 9.85, 0.16, 1.68,
-            x, 1.1, 8.5, MAT.cream, 0.06);
-
-        box(`${name} Counter LED`, 9.0, 0.05, 0.04,
-            x, 0.5, 7.73, glow('#ce5968'), false);
-
-        addCollision(x, 8.5, 9.85, 1.72, 1.35);
-        addCollision(x, 13.95, 10, 0.4, 5);
+    // 두 매장은 왼쪽(-X) 긴 벽을 따라 나란히 설치한다. 중앙 통로는 비운다.
+    function wallCounter(zCenter, name, items, accent) {
+        const stand = new THREE.Group();
+        stand.name = `Left wall ${name}`;
+        stand.position.set(-21.45, 0, zCenter);
+        stand.rotation.y = -Math.PI / 2; // 정면이 통로(+X)를 향함
+        lobby.add(stand);
+        const countertop = makeMat('#e7ded5', .07, .26);
+        const body = makeMat('#352b2c', .12, .70);
+        const signage = makeMat('#1e2228', .24, .53);
+        function piece(name, w, h, d, x, y, z, material, roundedEdge = 0) {
+            const geo = roundedEdge ? new RoundedBoxGeometry(w,h,d,3,roundedEdge) : new THREE.BoxGeometry(w,h,d);
+            const obj = new THREE.Mesh(geo, material);
+            obj.name = `${name} ${stand.name}`;
+            obj.position.set(x,y,z);obj.castShadow=true;obj.receiveShadow=true;
+            stand.add(obj);return obj;
+        }
+        // 벽면의 진열·메뉴, 카운터는 하나의 실제 매장처럼 연결.
+        piece('Rear panel',8.80,4.65,.18,0,2.56,.60,signage);
+        piece('Counter front',8.52,.97,1.05,0,.57,-.81,body,.07);
+        piece('Stone worktop',8.72,.16,1.24,0,1.15,-.82,countertop,.05);
+        piece('Counter brass base',8.51,.055,.10,0,.23,-1.38,MAT.bronze);
+        // A single restrained under-counter light makes the service counter
+        // read as built-in architecture rather than another floating box.
+        const underLight = new THREE.Mesh(
+          new THREE.BoxGeometry(7.95,.027,.023),
+          new THREE.MeshBasicMaterial({color:'#ffe7ba',toneMapped:false}));
+        underLight.name=`Warm service strip ${name}`;
+        underLight.position.set(0,.99,-1.425);
+        underLight.castShadow=false;underLight.receiveShadow=false;
+        stand.add(underLight);
+        piece('Framed fascia',8.65,.81,.17,0,4.36,.48,MAT.bronze,.045);
+        const title = texture((ctx,w,h)=>{
+            ctx.fillStyle='#161b20';ctx.fillRect(0,0,w,h);
+            ctx.fillStyle='#f9eee0';ctx.textAlign='center';ctx.textBaseline='middle';
+            ctx.font='700 148px Arial';ctx.fillText(name,w/2,h*.47,w-110);
+            ctx.fillStyle=accent;ctx.fillRect(70,h-56,w-140,11);
+        },4096,306);
+        const titlePanel = new THREE.Mesh(new THREE.PlaneGeometry(8.33,.62),
+            new THREE.MeshBasicMaterial({map:title,toneMapped:false,side:THREE.DoubleSide}));
+        titlePanel.position.set(0,4.37,.378);titlePanel.rotation.y=Math.PI;stand.add(titlePanel);
+        const board = texture((ctx,w,h)=>{
+            ctx.fillStyle='#15191e';ctx.fillRect(0,0,w,h);
+            ctx.fillStyle='#f5e3c7';ctx.textAlign='left';ctx.font='700 82px Arial';
+            ctx.fillText(name==='BOX OFFICE'?'NOW SHOWING':'FRESH SNACKS',55,115,w-110);
+            ctx.fillStyle=accent;ctx.fillRect(55,142,w-110,9);
+            items.forEach((item,i)=>{
+              const y=245+i*125;
+              ctx.fillStyle=i%2?'#252b32':'#1f242a';ctx.fillRect(55,y-63,w-110,105);
+              ctx.fillStyle='#f5eee8';ctx.font='600 63px "Malgun Gothic",Arial';
+              ctx.textAlign='left';ctx.fillText(item[0],90,y,790);
+              ctx.textAlign='right';ctx.fillStyle='#edc998';ctx.fillText(item[1],w-85,y);
+            });
+        },2048,681);
+        const menu = new THREE.Mesh(new THREE.PlaneGeometry(7.9,2.63),
+            new THREE.MeshBasicMaterial({map:board,toneMapped:false,side:THREE.DoubleSide}));
+        menu.position.set(0,2.76,.492);menu.rotation.y=Math.PI;stand.add(menu);
+        // 작은 계산대/팝콘 기계는 왼쪽 벽에만 배치.
+        for (const localX of [-3.45,3.45]) {
+          piece('Register',.38,.22,.37,localX,1.36,-.55,MAT.dark,.03);
+        }
+        if(name==='POPCORN & SNACKS') {
+          // Machine sits *on* the 1.23 m counter. A visible metal tray under
+          // the corn removes the impression of kernels floating in mid-air.
+          piece('Popcorn machine base',1.20,.14,.68,-1.72,1.30,-.63,MAT.metal,.03);
+          piece('Popcorn glass case',1.16,1.00,.60,-1.72,1.79,-.63,glass,.04);
+          piece('Popcorn machine roof',1.28,.14,.70,-1.72,2.36,-.63,MAT.redLight,.04);
+          piece('Popcorn tray',1.05,.028,.48,-1.72,1.40,-.63,MAT.cream,.012);
+          const kernelMat=makeMat('#f5d994',.02,.86);
+          const kernelGeo=new THREE.IcosahedronGeometry(.066,0);
+          for(let i=0;i<20;i++){
+            const kernel=new THREE.Mesh(kernelGeo,kernelMat);
+            kernel.name='Popcorn inside machine';
+            kernel.position.set(-2.08+(i%5)*.18,1.46+Math.floor(i/5)*.10,-.72+(i%2)*.12);
+            kernel.castShadow=false;
+            stand.add(kernel);
+          }
+          for(const localX of [.70,1.37,2.04]) {
+             const cup=new THREE.Mesh(new THREE.CylinderGeometry(.16,.12,.36,16),MAT.redLight);
+             cup.position.set(localX,1.42,-.8);stand.add(cup);
+             piece('Drink lid',.32,.037,.32,localX,1.62,-.8,MAT.cream,.012);
+          }
+        } else {
+          for(let i=0;i<3;i++){
+            piece('Ticket stand',.68,.22,.025,-1.05+i*1.0,1.42,-.60,makeMat(['#e9ca94','#c7a9d5','#b6dce9'][i],0,.68),.012);
+          }
+        }
+        // x 방향 통로 진입 방지; 실제 시각적 매대 폭과 일치.
+        addCollision(-20.55,zCenter,2.32,8.72,1.32);
+        return stand;
     }
-
-    const showtimes = ['10:30','12:20','14:10','16:00','18:10'];
-    counter(-15.5, 'BOX OFFICE', CINEMA_PORTALS.map(({label},index) => [label,showtimes[index]]));
-
-    counter(15.5, 'CONCESSIONS', [
-        ['POPCORN', '5.0'],
-        ['NACHOS', '4.5'],
-        ['HOT DOG', '4.0'],
-        ['SODA', '3.0']
-    ]);
+    wallCounter(-12.2,'BOX OFFICE',[
+      ['해리 포터','10:30'],['슈퍼 마리오','13:00'],['겨울왕국','16:20']
+    ],'#cd797a');
+    wallCounter(1.65,'POPCORN & SNACKS',[
+      ['팝콘','5.0'],['나초','4.5'],['탄산음료','3.0']
+    ],'#e8af67');
 
     // ============================================================
     // 간단한 직원 모델
@@ -523,14 +605,15 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         cinemaStaff.push({ id, group, arm: gestureArm });
     }
 
-    staff(-17.3, 10.4, false, 'ticket');
-    staff(-13.7, 10.4, true, 'guide');
-    staff(15.4, 10.4, true, 'snack');
+    staff(-21.62, -12.2, false, 'ticket');
+    staff(-21.62, -8.9, true, 'guide');
+    staff(-21.62, 1.65, true, 'snack');
+    for (const employee of cinemaStaff) { employee.baseYaw = -Math.PI/2; employee.group.rotation.y = employee.baseYaw; }
 
     function screeningUsher(portal, side = 1, female = true) {
         const group = new THREE.Group();
         // Outside the door's interaction radius, so E speaks to the inspector.
-        group.position.set(portal.x + side * 2.90, 0, portal.z + 2.25);
+        group.position.set(portal.x + side * 4.15, 0, portal.z + 2.25);
         // Face the approaching audience, not the dark screening-room wall.
         group.rotation.y = Math.PI - side * 0.16;
         lobby.add(group);
@@ -575,57 +658,8 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
     lobby.userData.cinemaStaff = cinemaStaff;
 
     // ============================================================
-    // 팝콘과 음료
-    // ============================================================
-
-    function popcorn(x, z) {
-        cylinder('Popcorn Cup', 0.3, 0.22, 0.52,
-            x, 1.44, z, MAT.white);
-
-        for (let i = 0; i < 6; i++) {
-            const a = i * Math.PI * 2 / 6;
-            const stripe = box('Popcorn Stripe', 0.065, 0.34, 0.02,
-                x + Math.sin(a) * 0.27, 1.45,
-                z + Math.cos(a) * 0.27, MAT.redLight, false);
-            stripe.rotation.y = a;
-        }
-
-        const corn = makeMat('#f6dc9f');
-
-        for (let i = 0; i < 12; i++) {
-            const a = i * 2.4;
-            sphere('Popcorn Piece', 0.11,
-                x + Math.sin(a) * 0.17,
-                1.77 + (i % 3) * 0.06,
-                z + Math.cos(a) * 0.17, corn);
-        }
-    }
-
-    function drink(x, z) {
-        cylinder('Drink Cup', 0.2, 0.15, 0.5,
-            x, 1.45, z, MAT.redLight);
-        cylinder('Drink Lid', 0.22, 0.22, 0.04,
-            x, 1.73, z, MAT.white);
-        cylinder('Straw', 0.018, 0.018, 0.43,
-            x + 0.07, 1.94, z, MAT.white);
-    }
-
-    popcorn(12.0, 8.25);
-    popcorn(13.0, 8.25);
-    drink(18.2, 8.25);
-    drink(19.1, 8.25);
-
-    // ============================================================
     // 대기 의자와 영화 포스터
     // ============================================================
-
-    for (const x of [-20, 20]) {
-        rounded('Waiting Seat', 3, 0.52, 1.3,
-            x, 0.43, -0.5, MAT.red, 0.1);
-        rounded('Waiting Back', 3, 0.82, 0.25,
-            x, 0.97, -1.05, MAT.red, 0.07);
-        addCollision(x, -0.5, 3.3, 1.65, 1.5);
-    }
 
     // Keep the central route unobstructed: the portals and wall posters are the focal points.
 
@@ -663,46 +697,316 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         display('Lobby Lightbox Display', marqueePoster(title, subtitle, accent), x, 2.35, z + (rotationY === 0 ? 0.17 : -0.17), 1.9, 3.2, rotationY);
     }
 
-    function addCafeTable(x, z) {
-        cylinder('Lobby Cafe Leg', 0.07, 0.09, 0.78, x, 0.58, z, MAT.bronze);
-        cylinder('Lobby Cafe Top', 0.62, 0.62, 0.08, x, 0.98, z, MAT.cream);
-        sphere('Lobby Flower Pot', 0.08, x, 1.1, z, MAT.redLight);
-        sphere('Lobby Flower', 0.05, x, 1.22, z, MAT.gold);
+    function addKiosk(x, z, rotationY = Math.PI / 2) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+        group.rotation.y = rotationY;
+        lobby.add(group);
+        const body = new THREE.Mesh(new RoundedBoxGeometry(1.15, 2.15, 1.05, 4, 0.08), MAT.black);
+        body.position.set(0, 1.08, 0);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        const screen = new THREE.Mesh(new RoundedBoxGeometry(0.78, 0.94, 0.05, 4, 0.04), MAT.dark);
+        screen.position.set(0, 1.46, 0.53);
+        group.add(screen);
+        const kioskTex = texture((ctx, w, h) => {
+            const g = ctx.createLinearGradient(0, 0, 0, h);
+            g.addColorStop(0, '#0f1820');
+            g.addColorStop(1, '#203544');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = '#f5efe7';
+            ctx.font = '700 84px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('TICKET', w / 2, 110);
+            ctx.fillStyle = '#efca86';
+            ctx.fillRect(70, 150, w - 140, 10);
+            for (let i = 0; i < 3; i++) {
+                ctx.fillStyle = i % 2 ? '#233140' : '#1b2733';
+                ctx.fillRect(84, 205 + i * 120, w - 168, 84);
+            }
+        }, 768, 1024);
+        const ui = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.73, 0.88),
+            new THREE.MeshBasicMaterial({ map: kioskTex, side: THREE.DoubleSide, toneMapped: false })
+        );
+        ui.position.set(0, 1.46, 0.566);
+        group.add(ui);
+        const slot = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.05, 0.04, 3, 0.02), MAT.bronze);
+        slot.position.set(0, 0.72, 0.54);
+        group.add(slot);
+        addCollision(x, z, 1.25, 1.15, 2.25);
     }
 
-    function addCeilingMobile() {
-        const mobile = new THREE.Group();
-        mobile.position.set(0, 7.2, -4.8);
-        lobby.add(mobile);
-        for (let i = 0; i < 3; i++) {
-            const ring = new THREE.Mesh(
-                new THREE.TorusGeometry(2.6 - i * 0.55, 0.05, 10, 40),
-                i === 1 ? MAT.bronze : MAT.gold
-            );
-            ring.rotation.x = Math.PI / 2.3 + i * 0.12;
-            ring.rotation.z = i * 0.35;
-            ring.position.y = -i * 0.18;
-            mobile.add(ring);
+    function addClawMachine(x, z, rotationY = Math.PI / 2) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+        group.rotation.y = rotationY;
+        lobby.add(group);
+        const shell = new THREE.Mesh(new RoundedBoxGeometry(1.45, 2.35, 1.18, 4, 0.08), MAT.redLight);
+        shell.position.set(0, 1.18, 0);
+        shell.castShadow = true;
+        shell.receiveShadow = true;
+        group.add(shell);
+        const glassBox = new THREE.Mesh(new RoundedBoxGeometry(1.12, 1.12, 0.86, 3, 0.05), glass);
+        glassBox.position.set(0, 1.55, 0.18);
+        group.add(glassBox);
+        const prizeColors = ['#ffe8a2', '#c9efff', '#ffd0da', '#e6d3ff', '#f7e8bf'];
+        for (let i = 0; i < 5; i++) {
+            const toy = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), makeMat(prizeColors[i], 0.03, 0.62));
+            toy.position.set(-0.34 + i * 0.17, 1.08 + (i % 2) * 0.08, 0.12 - (i % 3) * 0.08);
+            group.add(toy);
         }
-        for (const [x, y, z, c] of [[0, -0.45, 0, '#fff0d3'], [1.3, -0.25, -0.5, '#ffd9c9'], [-1.2, -0.15, 0.4, '#f6efc6']]) {
-            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 10), glow(c));
-            orb.position.set(x, y, z);
-            mobile.add(orb);
+        const head = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.14, 0.18, 3, 0.03), MAT.metal);
+        head.position.set(0, 1.95, 0.18);
+        group.add(head);
+        for (const dx of [-0.06, 0, 0.06]) {
+            const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.22, 8), MAT.metal);
+            cable.position.set(dx, 1.82, 0.18);
+            group.add(cable);
         }
-        const light = new THREE.PointLight('#ffe8c8', 0.8, 10, 2);
-        light.position.set(0, -0.1, 0);
-        mobile.add(light);
+        const prizeDoor = new THREE.Mesh(new RoundedBoxGeometry(0.72, 0.40, 0.06, 3, 0.05), MAT.black);
+        prizeDoor.position.set(0, 0.52, 0.56);
+        group.add(prizeDoor);
+        addCollision(x, z, 1.55, 1.26, 2.45);
     }
 
-    for (const [x, z, rot, title, subtitle, accent] of [
-        [-22.55, -11.8, -Math.PI / 2, 'MAGICAL NIGHTS', 'Hogwarts highlights', '#a88ef7'],
-        [-22.55,  2.3, -Math.PI / 2, 'KINGDOM QUEST', 'Mushroom Kingdom showcase', '#ff8d7a'],
-        [ 22.55, -11.8,  Math.PI / 2, 'FROST GALA', 'Arendelle royal memories', '#8fcef0'],
-        [ 22.55,  2.3,  Math.PI / 2, 'CINEVERSE PICKS', "Today's favourite scenes", '#f3cb7b'],
-    ]) addWallLightbox(x, z, rot, title, subtitle, accent);
+    const loungeSeats = [];
 
-    for (const [x, z] of [[-14.0, -3.9], [14.0, -3.9]]) addCafeTable(x, z);
-    addCeilingMobile();
+    function placeOnSeat(seat, localX = 0, localZ = 0.08) {
+        const world = new THREE.Vector3(localX, 0, localZ)
+            .applyAxisAngle(new THREE.Vector3(0, 1, 0), seat.baseYaw);
+        return { x: seat.baseX + world.x, z: seat.baseZ + world.z };
+    }
+
+    const SUEDE_RED = new THREE.MeshPhysicalMaterial({
+        color: '#7d1c28', metalness: 0.0, roughness: 0.96,
+        sheen: 0.42, sheenColor: new THREE.Color('#e6b8bf'), clearcoat: 0.0
+    });
+    const SUEDE_RED_DARK = new THREE.MeshPhysicalMaterial({
+        color: '#64151f', metalness: 0.0, roughness: 0.98,
+        sheen: 0.32, sheenColor: new THREE.Color('#d9a4ac'), clearcoat: 0.0
+    });
+
+    function addLoungeSeat(x, z, rotationY = 0, width = 2.1, seatCount = 1) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+        group.rotation.y = rotationY;
+        lobby.add(group);
+        const depth = 1.06;
+        const body = new THREE.Mesh(new RoundedBoxGeometry(width, 0.56, depth, 5, 0.11), SUEDE_RED);
+        body.position.set(0, 0.30, 0);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        const back = new THREE.Mesh(new RoundedBoxGeometry(width, 0.84, 0.28, 5, 0.08), SUEDE_RED_DARK);
+        back.position.set(0, 0.82, -0.36);
+        back.castShadow = true;
+        back.receiveShadow = true;
+        group.add(back);
+        const armW = 0.19;
+        for (const s of [-1, 1]) {
+            const arm = new THREE.Mesh(new RoundedBoxGeometry(armW, 0.56, 0.86, 4, 0.06), SUEDE_RED_DARK);
+            arm.position.set(s * (width * 0.5 - armW * 0.5 + 0.01), 0.42, 0);
+            arm.castShadow = true;
+            arm.receiveShadow = true;
+            group.add(arm);
+        }
+        // Physical sofas: player locomotion cannot pass through the cushions.
+        // All current sofa rotations are cardinal (0, PI, ±PI/2), so their
+        // world-space AABBs match the visible footprint without blocking aisles.
+        const quarterTurn = Math.abs(Math.sin(rotationY)) > 0.5;
+        addCollision(x, z, quarterTurn ? depth : width,
+            quarterTurn ? width : depth, 1.22);
+        const base = new THREE.Mesh(new RoundedBoxGeometry(width * 0.92, 0.16, depth * 0.78, 4, 0.04), SUEDE_RED_DARK);
+        base.position.set(0, 0.08, 0.02);
+        base.castShadow = true;
+        base.receiveShadow = true;
+        group.add(base);
+        const offsets = seatCount === 3 ? [-0.86, 0, 0.86] : seatCount === 2 ? [-0.46, 0.46] : [0];
+        const created = [];
+        for (const sx of offsets) {
+            const world = new THREE.Vector3(sx, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotationY);
+            const seat = {
+                baseX: x, baseZ: z, baseYaw: rotationY, localX: sx,
+                x: x + world.x + Math.sin(rotationY) * 0.06, y: 0.38,
+                z: z + world.z + Math.cos(rotationY) * 0.06, yaw: rotationY,
+                label: 'E · 소파에 앉기',
+                occupiedBy: null, occupiedLabel: ''
+            };
+            loungeSeats.push(seat);
+            created.push(seat);
+        }
+        return created;
+    }
+
+    function addLoungeTable(x, z) {
+        // Wider marble top, slim gold pedestal; refreshments physically rest
+        // on the top instead of floating at the old snack-counter coordinates.
+        const topY = 0.63;
+        const radius = 0.76;
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.055, 40),
+            makeMat('#eee6e0', .09, .28));
+        top.name = 'Lounge marble table';
+        top.position.set(x, topY, z);
+        top.castShadow = true;
+        top.receiveShadow = true;
+        lobby.add(top);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(radius - .018, .017, 7, 40), MAT.gold);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(x, topY + .026, z);
+        lobby.add(rim);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.58, 18), MAT.bronze);
+        stem.position.set(x, .34, z);
+        lobby.add(stem);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(.27, .30, .06, 20), MAT.bronze);
+        base.position.set(x, .046, z);
+        lobby.add(base);
+        addCollision(x, z, radius * 1.78, radius * 1.78, 0.78);
+
+        const bucket = new THREE.Mesh(new THREE.CylinderGeometry(.185, .135, .32, 20), MAT.red);
+        bucket.name = 'Lounge popcorn bucket';
+        bucket.position.set(x - .29, topY + .19, z + .075);
+        bucket.castShadow = true;
+        lobby.add(bucket);
+        const bucketRim = new THREE.Mesh(new THREE.TorusGeometry(.185, .017, 7, 20), MAT.gold);
+        bucketRim.rotation.x = Math.PI / 2;
+        bucketRim.position.set(x - .29, topY + .354, z + .075);
+        lobby.add(bucketRim);
+        for (let i = 0; i < 9; i++) {
+            const a = i * Math.PI * 2 / 9, r = i % 3 === 0 ? .09 : .125;
+            const kernel = new THREE.Mesh(new THREE.DodecahedronGeometry(.052, 0),
+                makeMat(i % 3 ? '#fff2cc' : '#f5d58c', 0, .90));
+            kernel.position.set(x - .29 + Math.cos(a) * r, topY + .37 + .026 * (i % 2),
+                z + .075 + Math.sin(a) * r);
+            kernel.castShadow = false;
+            lobby.add(kernel);
+        }
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(.135, .10, .30, 20),
+            makeMat('#f4eee4', .03, .51));
+        cup.name = 'Lounge drink cup';
+        cup.position.set(x + .32, topY + .18, z - .045);
+        cup.castShadow = true;
+        lobby.add(cup);
+        const cupBand = new THREE.Mesh(new THREE.CylinderGeometry(.137, .131, .085, 20), MAT.red);
+        cupBand.position.set(x + .32, topY + .18, z - .045);
+        lobby.add(cupBand);
+        const lid = new THREE.Mesh(new THREE.CylinderGeometry(.141, .141, .022, 20), MAT.white);
+        lid.position.set(x + .32, topY + .341, z - .045);
+        lobby.add(lid);
+        const straw = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .22, 8),
+            makeMat('#f7cfdd', 0, .28));
+        straw.position.set(x + .355, topY + .449, z - .052);
+        straw.rotation.z = -.15;
+        lobby.add(straw);
+    }
+
+    const loungeGuests = [];
+    function addLoungeGuest(seat, female = false) {
+        const group = new THREE.Group();
+        // The pelvis rests at the top of the seat (y=.58). Both thighs extend
+        // forward and the shins bend DOWN to the floor: no floating, kneeling
+        // or standing mannequins on the backrest.
+        const placement = placeOnSeat(seat, 0, .035);
+        group.position.set(placement.x, 0, placement.z);
+        group.rotation.y = seat.yaw;
+        lobby.add(group);
+        seat.occupiedBy = 'npc';
+        seat.occupiedLabel = '이미 다른 손님이 앉아 있어요';
+        const suit = makeMat(female ? '#79253a' : '#242330', .03, .89);
+        const pants = makeMat(female ? '#4d2633' : '#1b1d26', .03, .87);
+        const skin = makeMat(female ? '#ecc7b2' : '#ddb69b', 0, .72);
+        const hairMat = makeMat(female ? '#49342e' : '#2b282b', 0, .78);
+        const part = (geometry, material, name, x, y, z, rotX=0, rotY=0, rotZ=0) => {
+            const object = new THREE.Mesh(geometry, material);
+            object.name = name;
+            object.position.set(x, y, z);
+            object.rotation.set(rotX, rotY, rotZ);
+            object.castShadow = true;
+            object.receiveShadow = true;
+            group.add(object);
+            return object;
+        };
+        // Cushion top .58: the hips are *inside* the cushion instead of 
+        // hovering over it. Torso upright, with a small natural recline.
+        part(new THREE.SphereGeometry(.29, 16, 12), suit, 'Seated guest hips',
+            0, .65, -.04).scale.set(1, .44, .97);
+        const torso = part(new THREE.CylinderGeometry(.21, .285, .80, 18), suit,
+            'Seated guest torso', 0, 1.02, -.16, -.055);
+        part(new THREE.SphereGeometry(.30, 18, 14), skin, 'Seated guest face', 0, 1.69, -.13);
+        part(new THREE.SphereGeometry(.302, 18, 12, 0, Math.PI * 2, 0, Math.PI * .54),
+            hairMat, 'Seated guest hairstyle', 0, 1.80, -.13);
+        if (female) {
+            for (const side of [-1, 1]) {
+                part(new THREE.SphereGeometry(.14, 12, 10), hairMat,
+                    'Soft cheek-length hair', side * .24, 1.52, -.15).scale.y = 1.42;
+            }
+        }
+        const eyes = makeMat('#332630', 0, .44);
+        for (const side of [-1, 1]) {
+            part(new THREE.SphereGeometry(.025, 10, 8), eyes, 'Guest eye',
+                side * .105, 1.73, .135);
+            // Horizontal thighs with bent shins: knee rests in front of the seat.
+            part(new THREE.CylinderGeometry(.108, .123, .50, 14), pants,
+                'Seated horizontal thigh', side * .15, .52, .27, Math.PI / 2);
+            part(new THREE.SphereGeometry(.114, 12, 10), pants, 'Guest knee',
+                side * .15, .50, .53);
+            part(new THREE.CylinderGeometry(.094, .105, .43, 14), pants,
+                'Seated vertical shin', side * .15, .28, .55);
+            const shoe = part(new RoundedBoxGeometry(.23, .15, .31, 3, .04), MAT.black,
+                'Guest shoe flat on floor', side * .15, .085, .65);
+            shoe.rotation.y = side * .07;
+            // Arms relax along the side with hands naturally on the knees.
+            part(new THREE.CylinderGeometry(.086, .090, .43, 12), suit,
+                'Relaxed seated sleeve', side * .31, 1.02, .03, -.36, 0, side * .18);
+            part(new THREE.SphereGeometry(.077, 10, 8), skin, 'Hand on knee',
+                side * .30, .75, .26);
+        }
+        loungeGuests.push({ group, torso, seed: Math.random() * Math.PI * 2, seat });
+    }
+
+    function addLoungeCluster(side) {
+        // The longest sofa is against the side wall. Both shorter sofas look
+        // into the same central coffee table; the aisle-facing fourth side
+        // stays entirely OPEN (a true three-sided U, not a blocked square).
+        const z = 12.0;
+        const wallX = side * 21.05;
+        const frontX = side * 18.45;
+        const towardRoom = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+        const back = addLoungeSeat(wallX, z, towardRoom, 3.38, 3);
+        const left = addLoungeSeat(frontX, z - 1.88, 0, 2.08, 2);
+        const right = addLoungeSeat(frontX, z + 1.88, Math.PI, 2.08, 2);
+        addLoungeTable(side * 19.40, z);
+        return { back, left, right };
+    }
+
+    // Three sofas face inward, with the longest one against the wall; the
+    // main aisle remains free. No extra sculptural furniture or box clutter.
+    const leftCluster = addLoungeCluster(-1);
+    const rightCluster = addLoungeCluster(1);
+    addLoungeRingLight(-19.40, 12.0);
+    addLoungeRingLight(19.40, 12.0);
+    addLoungeGuest(leftCluster.back[0], true);
+    addLoungeGuest(leftCluster.left[0], false);
+    addLoungeGuest(rightCluster.back[0], false);
+    addLoungeGuest(rightCluster.right[0], true);
+    lobby.userData.loungeSeats = loungeSeats;
+    lobby.userData.loungeGuests = loungeGuests;
+
+    // The making-of gallery now lives on the auditorium's LEFT wall.
+    // Keep the concession and lounge wall clear in the lobby.
+
+    // Soft, frame-width picture lights above the THREE actual posters on the
+    // right wall. No extra billboard, oversized arch or wall-sized box.
+    const pictureLightMat=new THREE.MeshBasicMaterial({color:'#ead3a7',toneMapped:false});
+    for(const zPoster of [-13.2,-4.9,3.4]){
+      const bar=new THREE.Mesh(new THREE.CylinderGeometry(.038,.038,2.82,12),MAT.bronze);
+      bar.name='Right wall museum poster light';bar.rotation.x=Math.PI/2;
+      bar.position.set(23.03,7.02,zPoster);bar.castShadow=false;lobby.add(bar);
+      const diffuser=new THREE.Mesh(new THREE.CylinderGeometry(.019,.019,2.65,10),pictureLightMat);
+      diffuser.rotation.x=Math.PI/2;diffuser.position.set(22.99,6.995,zPoster);
+      diffuser.castShadow=false;lobby.add(diffuser);
+    }
 
     // Original illustrated, clickable movie posters are installed by
     // cinema-exhibits.js after the lobby and its staff are constructed.
@@ -799,140 +1103,114 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         });
     }
 
-    function screeningMiniPoster(portal) {
-        return texture((ctx, w, h) => {
-            const accent = portal.color;
-            const grad = ctx.createLinearGradient(0, 0, 0, h);
-            grad.addColorStop(0, '#1d1720');
-            grad.addColorStop(1, '#34242b');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, w, h);
-            ctx.fillStyle = accent;
-            ctx.fillRect(20, 20, w - 40, 18);
-            ctx.fillRect(20, h - 34, w - 40, 10);
-            ctx.strokeStyle = '#f0e4d4';
-            ctx.lineWidth = 6;
-            ctx.strokeRect(16, 16, w - 32, h - 32);
-            ctx.fillStyle = '#fff2e3';
-            ctx.font = 'bold 42px Arial';
-            ctx.textAlign = 'center';
-            ctx.fillText(`SCREEN ${CINEMA_PORTALS.findIndex(item => item.id === portal.id) + 1}`, w / 2, 72);
-            ctx.font = 'bold 34px "Malgun Gothic", Arial, sans-serif';
-            ctx.fillText(portal.label, w / 2, 132, w - 60);
-            ctx.font = '18px Arial';
-            ctx.fillStyle = '#f7deba';
-            ctx.fillText('NOW SHOWING', w / 2, 176);
-        }, 300, 220);
+    // SINGLE CINEMA ENTRANCE: the selection of three playable films happens
+    // after taking a seat, on the real cinema screen, never at lobby doors.
+    const portal = CINEMA_SCREENING_ENTRANCE;
+    const { x, z } = portal;
+    box('Single Cinema Hall Alcove', 9.4, 6.35, .23, x, 3.15, z-.23, MAT.dark, false);
+    // Retain one hidden anchor for legacy portal effects / inspectors without
+    // rendering a black-and-white rectangle over any wall posters.
+    const shader = fallbackPortalMaterial(portal.color);
+    const surface = new THREE.Mesh(portalGeometry, shader);
+    surface.name='Portal-cinema';surface.position.set(x,0,z);surface.visible = false;
+    lobby.add(surface);portalShaders.push(shader);
+
+    const brass = MAT.gold;
+    const velvetDoor = makeMat('#522331',.06,.78);
+    const screeningPanels = [];
+    let screeningDoorOpen = 0, screeningDoorWanted = false;
+    for (const side of [-1,1]) {
+        const panelGroup = new THREE.Group();
+        panelGroup.name = side < 0 ? 'Screening automatic door left' : 'Screening automatic door right';
+        lobby.add(panelGroup);
+        const panelParts = [];
+        panelParts.push(rounded('Screening Room Velvet Door', 2.43, 4.35, .23,
+            x+side*1.23,2.17,z+.16,velvetDoor,.08));
+        panelParts.push(rounded('Screening Room Door Inset', 2.18, 3.62, .025,
+            x+side*1.23,2.18,z+.285,velvetDoor,.06));
+        panelParts.push(box('Theatre Door Vertical Brass',.055,4.0,.045,
+            x+side*2.43,2.15,z+.40,brass,false));
+        panelParts.push(cylinder('Theatre Door Brass Handle',.048,.048,.50,
+            x+side*.31,1.80,z+.43,brass));
+        // Fine ornamentation maintains the lobby's black / wine / brass style.
+        for (const part of panelParts) panelGroup.attach(part);
+        screeningPanels.push({ side, group: panelGroup });
     }
-
-    for (let i = 0; i < CINEMA_PORTALS.length; i++) {
-        const portal = CINEMA_PORTALS[i];
-        const { x, z } = portal;
-
-        box('Portal Wall Recess', 5, 6.2, 0.15,
-            x, 3.1, z - 0.2, MAT.dark, false);
-
-        const shader = fallbackPortalMaterial(portal.color);
-        const surface = new THREE.Mesh(portalGeometry, shader);
-        surface.name = `Portal-${portal.id}`;
-        surface.position.set(x, 0, z);
-        lobby.add(surface);
-        // The old realtime portal surface is kept as a named compatibility
-        // anchor, but is no longer visible. Entry now opens an actual room.
-        surface.visible = false;
-        portalShaders.push(shader);
-
-        // Physical cinema double doors. The centre seam, inset panels and
-        // brass pull handles read as a screening-room entrance, not a portal.
-        const doorAccent = makeMat(new THREE.Color(portal.color).lerp(new THREE.Color('#5b1d2b'), 0.18).getStyle(), 0.06, 0.76);
-        const labelAccent = makeMat(new THREE.Color(portal.color).lerp(new THREE.Color('#f2ece5'), 0.35).getStyle(), 0.08, 0.48);
-        for (const side of [-1, 1]) {
-            rounded('Screening Room Velvet Door', 1.69, 3.70, .24,
-                x + side * .87, 1.85, z + .11, MAT.velvet, .06);
-            rounded('Screening Room Door Raised Panel', 1.36, 2.62, .07,
-                x + side * .87, 1.79, z + .265, doorAccent, .04);
-            box('Screening Room Door Brass Strip', .045, 3.5, .04,
-                x + side * 1.69, 1.85, z + .31, MAT.gold, false);
-            cylinder('Screening Door Handle', .045, .045, .38,
-                x + side * .28, 1.64, z + .34, MAT.gold);
-        }
-
-        for (const side of [-1, 1]) {
-            rounded('Screening Room Side Poster Body', 1.26, 1.82, 0.14,
-                x + side * 2.88, 2.12, z + 0.22, MAT.black, 0.05);
-            display('Screening Room Side Poster', screeningMiniPoster(portal),
-                x + side * 2.88, 2.12, z + 0.31, 1.02, 1.52, 0);
-        }
-
-        for (const dx of [-1.96, 1.96]) {
-            rounded('Portal Column', 0.29, 3.7, 0.38,
-                x + dx, 1.85, z + 0.2, MAT.metal, 0.05);
-        }
-
-        const arch = new THREE.Mesh(
-            new THREE.TorusGeometry(1.96, 0.15, 12, 60, Math.PI),
-            MAT.metal
-        );
-        arch.position.set(x, 3.6, z + 0.2);
-        lobby.add(arch);
-
-        sign(`SCREEN ${i + 1} · 상영관`, x, 5.85, z + 0.23, 4.4, 0.48);
-
-        rounded('Portal Sign Back', 5.5, 0.76, 0.14,
-            x, 6.52, z + 0.14, labelAccent);
-
-        sign(portal.label, x, 6.52, z + 0.24, 5.1, 0.61);
-
-        const light = new THREE.PointLight(portal.color, 1.3, 6);
-        light.position.set(x, 3, z + 1.7);
-        lobby.add(light);
-
-        rounded('Screening Hall Accent Carpet', 4.55, 0.07, 2.6,
-            x, 0.045, z + 1.58, doorAccent, 0.03);
-
-        const count = 12;
-        const positions = new Float32Array(count * 3);
-        const base = [];
-
-        for (let j = 0; j < count; j++) {
-            const px = (Math.random() - 0.5) * 3.1;
-            const py = Math.random() * 5.1;
-
-            positions[j * 3] = px;
-            positions[j * 3 + 1] = py;
-
-            base.push({
-                x: px, y: py,
-                speed: 0.2 + Math.random() * 0.3,
-                phase: Math.random() * Math.PI * 2
-            });
-        }
-
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute(
-            'position',
-            new THREE.BufferAttribute(positions, 3)
-        );
-
-        const sparkle = new THREE.Points(
-            geometry,
-            new THREE.PointsMaterial({
-                color: portal.color,
-                size: 0.07,
-                transparent: true,
-                opacity: 0.42,
-                depthWrite: false
-            })
-        );
-
-        sparkle.position.set(x, 0, z + 0.45);
-        lobby.add(sparkle);
-        particleSystems.push({ geometry, base });
+    for(const dx of [-2.83,2.83]) {
+        rounded('Grand Cinema Entry Column',.38,4.50,.46,
+            x+dx,2.25,z+.23,MAT.metal,.07);
+        sphere('Grand Cinema Column Lamp',.18,x+dx,4.7,z+.52,glow('#fff1ce'));
     }
+    rounded('Cinema Main Sign Back',8.45,1.12,.13,x,6.38,z+.20,MAT.black,.08);
+    sign('CINEVERSE GRAND CINEMA',x,6.38,z+.30,8.10,.85,0,{accent:'#d06f78'});
+    rounded('Cinema Sub Sign Back',5.0,.62,.10,x,5.37,z+.23,MAT.dark,.06);
+    sign('MAIN SCREENING ROOM',x,5.37,z+.31,4.72,.42,0,{accent:'#c58c5b',color:'#f9eed8'});
+    rounded('Single Hall Carpet Approach',6.2,.065,3.2,x,.050,z+1.87,MAT.red,.035);
+    // Warm runway dots lead the eye to the sole entrance, without putting
+    // new furniture between the viewer and the film posters.
+    const runway=new THREE.InstancedMesh(
+      new THREE.BoxGeometry(.09,.018,.17),
+      new THREE.MeshBasicMaterial({color:'#f6ce91',toneMapped:false}),16);
+    runway.name='Grand cinema illuminated carpet runway';
+    const step=new THREE.Object3D();
+    for(let i=0;i<16;i++){
+      const s=i%2?-1:1;
+      step.position.set(x+s*2.66,.109,z+.66+Math.floor(i/2)*.35);
+      step.updateMatrix();runway.setMatrixAt(i,step.matrix);
+    }
+    runway.instanceMatrix.needsUpdate=true;runway.computeBoundingSphere();lobby.add(runway);
+    for(const edgeX of [-3.03,3.03])
+        box('Single Hall Carpet Brass Border',.065,.022,3.1,edgeX,.090,z+1.88,brass,false);
+    const light=new THREE.PointLight('#e8b68b',1.6,8);
+    light.position.set(x,3.5,z+2.9);lobby.add(light);
 
-    screeningUsher(CINEMA_PORTALS[0], 1, false);
-    screeningUsher(CINEMA_PORTALS[1], -1, true);
-    screeningUsher(CINEMA_PORTALS[2], 1, true);
+    // Exactly ONE attendant for the shared auditorium. She stands outside
+    // the E-door interaction radius, so the player can talk to her separately.
+    screeningUsher(CINEMA_SCREENING_ENTRANCE, 1, true);
+
+    // 제작 갤러리 안내판: 상영관 문 왼쪽 벽면
+    const galleryWall = new THREE.Group();
+    galleryWall.name = 'Lobby screening-door left-wall gallery';
+    galleryWall.position.set(x - 8.2, 4.05, z + .24);
+    galleryWall.rotation.y = 0;
+    lobby.add(galleryWall);
+    const galleryBack = new THREE.Mesh(new THREE.BoxGeometry(4.15, 2.72, .10), MAT.black);
+    galleryWall.add(galleryBack);
+    const galleryTrim = new THREE.Mesh(new THREE.BoxGeometry(3.96, 2.52, .026), MAT.gold);
+    galleryTrim.position.z = .066; galleryWall.add(galleryTrim);
+    const galleryCanvas = document.createElement('canvas');
+    galleryCanvas.width = 1024; galleryCanvas.height = 640;
+    const gctx = galleryCanvas.getContext('2d');
+    if (gctx) {
+        const gradient = gctx.createLinearGradient(0,0,1024,640);
+        gradient.addColorStop(0,'#151b29'); gradient.addColorStop(1,'#241a2c');
+        gctx.fillStyle = gradient; gctx.fillRect(0,0,1024,640);
+        gctx.fillStyle = '#cfae74'; gctx.fillRect(64,68,894,3);
+        gctx.font = '700 38px Arial'; gctx.fillStyle = '#ead0a6';
+        gctx.fillText('CINEVERSE / MAKING OF',64,136);
+        gctx.font = '800 77px Arial'; gctx.fillStyle = '#fff4e5';
+        gctx.fillText('3D GRAPHICS',64,250);
+        gctx.font = '500 31px Arial'; gctx.fillStyle = '#ede3d8';
+        gctx.fillText('MODELING  /  LIGHTING  /  MATERIALS',64,351);
+        gctx.fillText('CAMERA  /  ANIMATION  /  INTERACTION',64,409);
+        gctx.fillStyle = '#d0b486'; gctx.fillRect(64,469,894,2);
+        gctx.font = '700 32px Arial'; gctx.fillStyle = '#f5dcac';
+        gctx.fillText('E  |  CINEVERSE 제작 갤러리',64,544);
+    }
+    const galleryTex = new THREE.CanvasTexture(galleryCanvas);
+    galleryTex.colorSpace = THREE.SRGBColorSpace;
+    const galleryFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.82, 2.36),
+        new THREE.MeshBasicMaterial({ map: galleryTex, toneMapped: false, side: THREE.DoubleSide })
+    );
+    galleryFace.name = 'Lobby making-of project gallery display';
+    galleryFace.position.z = .084;
+    galleryWall.add(galleryFace);
+    const galleryLamp = new THREE.SpotLight('#ffe9c5', 5.1, 7.5, Math.PI / 5, .66, 2);
+    galleryLamp.position.set(x - 8.25, 6.35, z + 2.7);
+    galleryLamp.target.position.set(x - 8.2, 4.05, z + .24);
+    lobby.add(galleryLamp, galleryLamp.target);
+    lobby.userData.projectGallerySpot = { x: x - 8.2, z: z + 2.2, label: 'E · CINEVERSE 제작 갤러리' };
 
     // 영화관 경계
     addCollision(0, -20.5, 48.6, 0.6, 10);
@@ -943,7 +1221,12 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
     // 실시간 업데이트
     // ============================================================
 
+    // The public lobby controller must expose the rendered group's shared
+    // metadata. main.js reads these collections when developer settings toggle
+    // lobby guests and staff; returning only update() caused startup to crash.
     return {
+        group: lobby,
+        userData: lobby.userData,
         update(time) {
             if (!lobby.visible) {
                 previousTime = time;
@@ -976,6 +1259,18 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
                 doorWanted = false;
             }
 
+            // The rear screening entrance opens automatically as the player approaches.
+            // Hysteresis avoids flickering when the player stands near the trigger edge.
+            const screeningDistance = player ? Math.hypot(
+                player.pos.x - CINEMA_SCREENING_ENTRANCE.x,
+                player.pos.z - CINEMA_SCREENING_ENTRANCE.z) : Infinity;
+            if (screeningDistance < 5.4) screeningDoorWanted = true;
+            else if (screeningDistance > 6.6) screeningDoorWanted = false;
+            screeningDoorOpen = THREE.MathUtils.damp(screeningDoorOpen,
+                screeningDoorWanted ? 1 : 0, 5.2, dt);
+            const slide = THREE.MathUtils.smoothstep(screeningDoorOpen, 0, 1) * 2.55;
+            for (const panel of screeningPanels) panel.group.position.x = panel.side * slide;
+
             const target = doorWanted ? 1 : 0;
             const smoothing = 1 - Math.exp(-7 * dt);
 
@@ -998,6 +1293,13 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
 
             for (const shader of portalShaders) {
                 shader.uniforms.uTime.value = time;
+            }
+
+            for (const guest of loungeGuests) {
+                guest.group.rotation.y = guest.seat.yaw;
+                if (guest.torso) {
+                    guest.torso.rotation.z = Math.sin(time * .67 + guest.seed) * .012;
+                }
             }
 
             for (const system of particleSystems) {

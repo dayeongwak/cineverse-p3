@@ -8,11 +8,11 @@ export const SURFACE_PRESETS = Object.freeze({
   brick:   { roughness: .95, metalness: 0,   bumpScale: .031, normalStrength: .64 },
   wood:    { roughness: .84, metalness: 0,   bumpScale: .017, normalStrength: .40 },
   metal:   { roughness: .43, metalness: .90, bumpScale: .012, normalStrength: .28 },
-  paint:   { roughness: .49, metalness: .21, bumpScale: .010, normalStrength: .25, clearcoat: .36 },
-  glass:   { roughness: .15, metalness: .02, bumpScale: 0,    normalStrength: 0, clearcoat: 1 },
+  paint:   { roughness: .49, metalness: .03, bumpScale: .010, normalStrength: .25, clearcoat: .36 },
+  glass:   { roughness: .105, metalness: 0, bumpScale: 0, normalStrength: 0, clearcoat: .7 },
   fabric:  { roughness: .99, metalness: 0,   bumpScale: .006, normalStrength: .26 },
   leather: { roughness: .86, metalness: 0,   bumpScale: .021, normalStrength: .34 },
-  ice:     { roughness: .25, metalness: .05, bumpScale: .008, normalStrength: .22, clearcoat: .82 },
+  ice:     { roughness: .18, metalness: 0, bumpScale: .006, normalStrength: .25, clearcoat: .82 },
   snow:    { roughness: .99, metalness: 0,   bumpScale: .020, normalStrength: .28 },
   earth:   { roughness: .99, metalness: 0,   bumpScale: .049, normalStrength: .81 },
   foliage: { roughness: .90, metalness: 0,   bumpScale: .020, normalStrength: .39 },
@@ -56,7 +56,7 @@ export function inferSurfaceKind(color, palette = null) {
 
 const textures = new Map();
 const materials = new Map();
-const SIZE = 192;
+const SIZE = 256; // Shared 256² PBR tile maps: higher detail without per-room texture duplication.
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 function noise(x, y, seed = 0) {
   let n = (Math.imul(x + 1743, 374761393) + Math.imul(y + 691, 668265263) + seed) | 0;
@@ -82,12 +82,12 @@ function grain(kind, x, y) {
     const block = noise(Math.floor((x + (row & 1) * 24) / 48), row, 41);
     h = joint ? .20 : .63 + n * .20 - (chip ? .09 * fine : 0);
     shade = joint ? .71 : .88 + block * .12 + (n - .5) * .09;
-    microRough = joint ? 1 : .90 + n * .10;
+    microRough = joint ? 1 : .77 + .21 * n + .06*Math.abs(Math.sin((x+y)*.18));
   } else if (kind === 'stone') {
     const seam = x % 64 < 2 || y % 48 < 2;
     h = seam ? .27 : .51 + n * .39;
     shade = seam ? .79 : .91 + n * .13;
-    microRough = .88 + n * .12;
+    microRough = .75 + n * .23 + .08*medium;
   } else if (kind === 'wood') {
     const board = x % 64;
     const wave = Math.sin(x * .28 + Math.sin(y * .037) * 1.9 + Math.sin(y * .1) * .5);
@@ -96,19 +96,19 @@ function grain(kind, x, y) {
     const seam = board < 2;
     h = seam ? .22 : .53 + .15 * wave + .12 * n - .10 * knot;
     shade = seam ? .67 : .91 + wave * .06 + (n - .5) * .07 - knot * .11;
-    microRough = .90 + n * .10;
+    microRough = .73 + n * .23 + Math.abs(wave)*.035;
   } else if (kind === 'metal') {
     const brush = Math.sin(y * 1.4) * .018 + Math.sin(y * 5.1) * .008;
     const rust = noise(Math.floor(x / 11), Math.floor(y / 11), 987) > .92;
     h = .62 + brush + fine * .025 - (rust ? .17 : 0);
     shade = .94 + brush * .45 - (rust ? .15 : 0);
-    microRough = rust ? 1 : .68 + n * .30;
+    microRough = rust ? 1 : .53 + n * .35 + .06*Math.abs(Math.sin(y*.36));
     metalness = rust ? .25 : 1;
   } else if (kind === 'paint') {
     const fleck = noise(Math.floor(x / 9), Math.floor(y / 9), 297) > .965;
     h = .68 + fine * .035 - (fleck ? .12 : 0);
     shade = fleck ? .86 : .97 + (n - .5) * .045;
-    microRough = fleck ? .96 : .83 + fine * .14;
+    microRough = fleck ? .96 : .75 + fine * .19;
   } else if (kind === 'fabric') {
     const weave = ((x % 5 < 2) ? .075 : -.02) + ((y % 5 < 2) ? .075 : -.02);
     h = .48 + weave + n * .10;
@@ -117,7 +117,7 @@ function grain(kind, x, y) {
   } else if (kind === 'leather') {
     h = .50 + fine * .26 + medium * .12;
     shade = .95 + (n - .5) * .08;
-    microRough = .88 + n * .12;
+    microRough = .75 + n * .23 + .08*medium;
   } else if (kind === 'ice') {
     const crystal = Math.abs(Math.sin((x + y * 1.31) * .086));
     const fracture = crystal > .985;
@@ -220,7 +220,7 @@ export function worldMaterial(color, kind = 'common', glow = false) {
   const key = `${color}/${surface}/${glow ? 1 : 0}`;
   if (materials.has(key)) return materials.get(key);
   const preset = SURFACE_PRESETS[surface];
-  const physical = ['glass', 'ice', 'paint', 'ceramic'].includes(surface);
+  const physical = ['glass', 'ice', 'paint', 'ceramic', 'fabric', 'leather'].includes(surface);
   const options = {
     color, roughness: preset.roughness, metalness: preset.metalness,
     envMapIntensity: surface === 'metal' ? 1.65 : surface === 'glass' ? 1.45 : 1,
@@ -235,18 +235,35 @@ export function worldMaterial(color, kind = 'common', glow = false) {
     options.roughnessMap = maps.roughnessMap;
     // Keep the height information for legacy tools; the normal map is the
     // visible shading mechanism, so no extra costly parallax is introduced.
-    options.bumpMap = maps.heightMap;
-    options.bumpScale = preset.bumpScale;
+    // Normal-map relief is used on the visible surface; stacking a bump map doubles and distorts small-scale highlights.
     if (surface === 'metal') options.metalnessMap = maps.metalnessMap;
   }
   if (physical) {
-    options.clearcoat = preset.clearcoat;
+    options.clearcoat = preset.clearcoat??0;
+    if(surface==='fabric'){
+      options.sheen=.31;
+      options.sheenRoughness=.83;
+      options.sheenColor=new THREE.Color(color).lerp(new THREE.Color('#ffffff'),.09);
+    }
+    if(surface==='leather'){
+      options.clearcoat=.12;
+      options.clearcoatRoughness=.65;
+    }
     options.clearcoatRoughness = surface === 'ice' ? .18 : .25;
     if (surface === 'glass') {
       options.transparent = true;
-      options.opacity = .76;
+      options.opacity = .85;
       options.depthWrite = false;
       options.ior = 1.48;
+      options.transmission = .16;
+      options.thickness = .18;
+    }
+    if (surface === 'ice') {
+      options.ior = 1.31;
+      options.thickness = .22;
+      // Restrained transmission on crystal details, not a costly glass blanket.
+      options.transmission = .08;
+      options.iridescence = .035;
     }
   }
   const result = physical ? new THREE.MeshPhysicalMaterial(options)

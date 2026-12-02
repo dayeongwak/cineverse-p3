@@ -32,7 +32,8 @@ test('wearing 3D glasses transitions from hand to face then raises 3D scene and 
   assert.equal(popping.phase,'pop-out');
   assert.ok(popping.reveal>0&&popping.reveal<1);
   assert.equal(popping.ready,false);
-  assert.equal(glassesBeat(start+4,start).ready,true);
+  assert.equal(glassesBeat(start+4,start).ready,false,'3D movie stays on screen before entering');
+  assert.equal(glassesBeat(start+GLASSES_SEQUENCE.puttingOnSeconds+GLASSES_SEQUENCE.popOutSeconds+GLASSES_SEQUENCE.admireSeconds+.1,start).ready,true);
 });
 
 test('the seated character uses the saved personal look and wears actual red/cyan 3D lenses',()=>{
@@ -104,13 +105,13 @@ test('live screening: seated player watches flat film, wears glasses, then 3D po
     assert.equal(room.screeningPhase,'flat-film');
     assert.equal(film.visible,false);
     assert.equal(flat.visible,true);
-    for(let i=0;i<55;i++)room.update(.02);
+    for(let i=0;i<210;i++)room.update(.02); // Four seconds of actual 2D film before glasses
     assert.equal(room.screeningPhase,'wearing-glasses');
     assert.equal(film.visible,false);
     for(let i=0;i<70;i++)room.update(.02);
     assert.equal(film.visible,true,'3D scene must emerge after glasses are worn');
     let destination=null;
-    for(let i=0;i<220;i++)destination=room.update(.02)??destination;
+    for(let i=0;i<530;i++)destination=room.update(.02)??destination;
     assert.equal(destination,'frozen');
     assert.equal(room.openNow,false);
     assert.equal(room.seatedPlayer,null,'temporary actor does not remain in the world scene');
@@ -127,7 +128,7 @@ test('manual Enter cannot bypass 3D glasses or pop-out sequence', async()=>{
     assert.equal(room.update(.2),null);
     assert.equal(room.scene.getObjectByName('Living Film / mario (actual 3D geometry)').visible,false);
     let dest=null;
-    for(let i=0;i<240;i++)dest=room.update(.02)??dest;
+    for(let i=0;i<380;i++)dest=room.update(.02)??dest;
     assert.equal(dest,'mario');
   });
 });

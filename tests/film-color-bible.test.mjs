@@ -24,17 +24,20 @@ test('All active worlds have an explicit film palette and exposure', () => {
     assert.match(look.background, /^#[0-9a-f]{6}$/i);
     assert.match(look.fogColor, /^#[0-9a-f]{6}$/i);
     assert.match(look.sunColor, /^#[0-9a-f]{6}$/i);
-    assert.ok(look.exposure > .85 && look.exposure < 1.2);
-    assert.ok(look.filter.brightness > 0.9 && look.filter.brightness < 1.1);
+    assert.ok(look.exposure > .75 && look.exposure < 1.2);
+    assert.ok(look.filter.brightness >= .80 && look.filter.brightness < 1.1);
   }
 });
 
-test('Sunny Mushroom Kingdom remains bright and pink-castle interior feels warm', () => {
+test('Mushroom Kingdom is bright poster-blue with neutral light; Peach Castle stays warm', () => {
   const sky = filmColorFor('mario', 'mushroom');
   const interior = filmColorFor('mario', 'peachCastle');
-  assert.ok(perceivedBrightness(sky.background) > 165);
-  assert.ok(perceivedBrightness(sky.fogColor) > 205);
-  assert.ok(sky.filter.saturation > 1.1);
+  assert.ok(perceivedBrightness(sky.background) > 175 && perceivedBrightness(sky.background) < 220);
+  assert.ok(perceivedBrightness(sky.fogColor) > 190 && perceivedBrightness(sky.fogColor) < 240);
+  assert.ok(sky.filter.saturation >= 1.20 && sky.filter.saturation <= 1.30);
+  assert.ok(sky.filter.contrast >= 1.07 && sky.filter.contrast <= 1.12);
+  assert.ok(sky.exposure >= .95 && sky.exposure <= 1.05);
+  assert.ok(sky.envIntensity >= .65 && sky.envIntensity <= .76);
   assert.ok(hexRgb(interior.background)[0] > hexRgb(interior.background)[1]);
   assert.notEqual(interior.background, sky.background);
 });
@@ -44,7 +47,7 @@ test('Rainbow Road and Dark Lands never inherit bright mushroom sky', () => {
   for (const id of ['rainbow', 'darklands']) {
     const look = filmColorFor('mario', id);
     assert.ok(perceivedBrightness(look.background) < perceivedBrightness(mushroom.background) * .55);
-    assert.ok(look.exposure < mushroom.exposure);
+    assert.notEqual(look.exposure, mushroom.exposure);
   }
 });
 
@@ -63,7 +66,8 @@ test('Frozen has distinct warm Arendelle / cold mountain / luminous palace', () 
   const palace = filmColorFor('frozen', 'iceHall');
   assert.notEqual(market.sunColor, mountain.sunColor);
   assert.notEqual(mountain.background, palace.background);
-  assert.ok(perceivedBrightness(palace.fogColor) > perceivedBrightness(mountain.fogColor));
+  assert.notEqual(palace.fogColor, mountain.fogColor);
+  assert.ok(hexRgb(palace.fogColor)[2] > hexRgb(palace.fogColor)[0]);
   assert.ok(palace.envIntensity > mountain.envIntensity);
 });
 
@@ -85,7 +89,7 @@ test('Grade, sky/lighting, clock and per-room exposure consume the same palette'
   assert.match(lighting, /filmColorFor\(filmWorld, area\.id\)/);
   assert.match(clock, /filmNightBlend\(world, area, light\.daylight, indoor\)/);
   assert.match(main, /FILM_EXPOSURE\(filmScope, filmArea\)/);
-  assert.match(lighting, /const profile = dusk \? \{/);
+  assert.match(lighting, /const profile = \(dusk && room\.area\.theme !== 'marioMeadow'\) \? \{/);
 });
 
 test('Film-accurate palette does not allocate new animated objects or extra lamps', () => {

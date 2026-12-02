@@ -7,7 +7,7 @@ import { setDialoguePerformance, finishDialoguePerformance } from './dialogue-pe
 // Walking into a room never completes a chapter; existing side quests are free.
 // The Frozen cinematic delegates to its existing Elsa/Anna/Hans scene engine.
 
-const WORLD_LABEL = {wizard:'마법학교',spirit:'센과 치히로',emotion:'인사이드 아웃',mario:'슈퍼 마리오',frozen:'겨울왕국'};
+const WORLD_LABEL = {wizard:'해리 포터',mario:'슈퍼 마리오',frozen:'겨울왕국'};
 function el(tag, className, parent, label) {
   const node = document.createElement(tag);
   if (className) node.className = className;

@@ -2,22 +2,23 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { pushOut } from '../physics.js';
+import { rainbowWalkingHeight } from './rainbow-walk-contact.js';
 import { PET_WORLD_HINTS, choosePetHint, passivePetDiscovery } from './pet-abilities.js';
+import { hasGear, petSkillLevel } from './world-economy.js';
+import { detourWaypoint } from './adventure-spatial.js';
 
 // The original starter-pack dog keeps its existing fetch and greeting AI.
 // The visible companion is independent so the pet can accompany world travel.
 export const PET_TYPES = Object.freeze({
-  dog: { name: '강아지', file: 'animal-dog.glb', defaultName: '몽이', skill: '소품 찾기' },
-  cat: { name: '고양이', file: 'animal-cat.glb', defaultName: '나비', skill: '숨은 장소 찾기' },
-  bunny: { name: '토끼', file: 'animal-bunny.glb', defaultName: '보리', skill: '소품 찾기' },
-  fox: { name: '여우', file: 'animal-fox.glb', defaultName: '루루', skill: 'NPC 찾기' },
-  penguin: { name: '펭귄', file: 'animal-penguin.glb', defaultName: '포포', skill: '특별 장소 찾기' },
+  dog: { name: '강아지', file: 'animal-dog.glb', defaultName: '몽이', skill: '' },
+  cat: { name: '고양이', file: 'animal-cat.glb', defaultName: '나비', skill: '' },
+  bunny: { name: '토끼', file: 'animal-bunny.glb', defaultName: '보리', skill: '' },
+  fox: { name: '여우', file: 'animal-fox.glb', defaultName: '루루', skill: '' },
+  penguin: { name: '펭귄', file: 'animal-penguin.glb', defaultName: '포포', skill: '' },
 });
 export const PET_COSTUMES = Object.freeze({
   lobby: { name: '영화관 안내 리본', base: '#b53e55', trim: '#f7dba7' },
   wizard: { name: '마법학교 망토·모자', base: '#3c3755', trim: '#bba36a' },
-  spirit: { name: '목욕탕 직원 앞치마', base: '#b65f52', trim: '#f4d5b6' },
-  emotion: { name: '기억 구슬 하네스', base: '#8877ca', trim: '#f5d989' },
   mario: { name: '버섯 왕국 탐험 모자', base: '#d64a49', trim: '#f2d475' },
   frozen: { name: '아렌델 겨울 망토', base: '#70b2d1', trim: '#ebfaff' },
 });
@@ -59,6 +60,7 @@ export function makePetCostume(scope, width = .66, height = .9) {
   const cfg = PET_COSTUMES[scope] ?? PET_COSTUMES.lobby;
   const root = new THREE.Group();
   root.name = `Pet outfit: ${cfg.name}`;
+  if (scope === 'lobby') return root; // No pet accessories in the cinema lobby.
   const cloth = physical(cfg.base, 0, .74);
   const trim = physical(cfg.trim, .20, .36);
   const neck = height * .59;
@@ -88,24 +90,6 @@ export function makePetCostume(scope, width = .66, height = .9) {
     addMesh(root, new THREE.CylinderGeometry(size * .305, size * .305, .05, 24), trim,
       [0, height * .93, -.09]);
     ornament(root, '#f4db88', .13, height + .22, .035, .055);
-  } else if (scope === 'spirit') {
-    const apron = addMesh(root, new THREE.PlaneGeometry(size * .61, height * .39), trim,
-      [0, height * .36, size * .30]);
-    apron.material.side = THREE.DoubleSide;
-    addMesh(root, new THREE.BoxGeometry(size * .74, .055, size * .10), cloth,
-      [0, height * .54, size * .29]);
-    const headband = addMesh(root, new THREE.TorusGeometry(size * .26, .034, 8, 24), cloth,
-      [0, height * .87, 0], [Math.PI / 2, 0, 0]);
-    headband.scale.y = .84;
-  } else if (scope === 'emotion') {
-    const colors = ['#f6ce76', '#7ed0ef', '#e5a1c5', '#9ed6a8', '#bc9ded'];
-    for (let i = 0; i < colors.length; i++) {
-      const a = (i / colors.length) * Math.PI * 2;
-      const gem = ornament(root, colors[i], Math.sin(a) * size * .36,
-        neck - .05, Math.cos(a) * size * .34, .052);
-      gem.material.emissive = new THREE.Color(colors[i]);
-      gem.material.emissiveIntensity = .36;
-    }
   } else if (scope === 'mario') {
     const cap = addMesh(root, new THREE.SphereGeometry(1, 24, 16), cloth,
       [0, height * .94, -.05]);
@@ -147,7 +131,7 @@ function makeHud() {
   title.style.cssText = 'font-size:19px;margin:0 0 5px';
   const help = document.createElement('p');
   help.style.cssText = 'opacity:.8;font-size:12px;margin:0 0 12px';
-  help.textContent = '다섯 영화에 함께 가며, 장소에 맞는 옷을 자동으로 입어요.';
+  help.textContent = '세 영화 세계에 함께 가고, 소품·NPC·숨은 장소를 찾아줘요.';
   const choices = document.createElement('div');
   choices.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px';
   const nameLabel = document.createElement('label');
@@ -184,9 +168,39 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
   aura.frustumCulled = false;
   aura.visible = false;
   root.add(aura);
+  // Search result is a real in-world marker tied to an existing NPC/object/place.
+  const petLight = new THREE.PointLight('#ffe2b3', 0, 4.8, 2);
+  petLight.position.set(0,.70,.05);
+  petLight.castShadow = false;
+  root.add(petLight);
+  const marker = new THREE.Group();
+  marker.name = 'Pet discovery target marker';
+  const markerMat = new THREE.MeshBasicMaterial({color:'#ffe3a3',transparent:true,opacity:.86,
+    depthWrite:false,depthTest:false,side:THREE.DoubleSide});
+  const markerRing = new THREE.Mesh(new THREE.TorusGeometry(.38,.045,7,24),markerMat);
+  markerRing.rotation.x = -Math.PI/2;
+  markerRing.renderOrder=991;
+  marker.add(markerRing);
+  const markerDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(.17,0),markerMat);
+  markerDiamond.position.y=.62;
+  markerDiamond.renderOrder=991;
+  marker.add(markerDiamond);
+  marker.visible=false;
+  scene.add(marker);
   const saved = readPetChoice(globalThis.localStorage);
   const ui = makeHud();
   const info = { ...saved };
+  let economy = {};
+  const refreshEconomy = () => {
+    try { economy = JSON.parse(globalThis.localStorage?.getItem('movie-worlds-progress-v1') || '{}') || {}; }
+    catch { economy = {}; }
+  };
+  refreshEconomy();
+  globalThis.addEventListener?.('movie-worlds-progress-changed', refreshEconomy);
+  const petLevel = () => Math.max(0,Math.min(4,Number(economy.petUpgradeLevel) || 0));
+  const scanRange = () => (15+petLevel()*11)
+    * (hasGear(economy,'explorerCompass') ? 1.35 : 1)
+    * ((economy.petBoostUses || 0) > 0 ? 1.6 : 1);
   const cache = new Map();
   let activeModel = null;
   let activeMixer = null;
@@ -199,10 +213,28 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
   let petHeight = .8;
   let target = null;
   let guide = false;
+  let scanHighlightUntil = 0;
   let guideReached = false;
   let lastGuideMessage = '';
   let currentContext = null;
   let celebrate = 0;
+  // A real companion retrieval action: run to the target, pick up a visible
+  // artifact, run back, THEN credit discovery and place the item in the bag.
+  let fetchPhase = null; // seek | return
+  let fetchTarget = null;
+  let fetchStart = 0;
+  let sniffUntil = 0;
+  let detour = null;
+  let detourAt = -10;
+  const carried = new THREE.Group();
+  const carriedMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(.15,1),
+    new THREE.MeshPhysicalMaterial({color:'#ffe6a1',metalness:.28,roughness:.16,
+      emissive:'#ffcb66',emissiveIntensity:.42,clearcoat:1}));
+  carriedMesh.castShadow = true;
+  carried.add(carriedMesh);
+  carried.position.set(0,.45,.35);
+  carried.visible = false;
+  root.add(carried);
   let loadingId = 0;
   let frame = 0;
   let ambientCooldown = 4;
@@ -282,7 +314,7 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
     ui.choices.replaceChildren(...Object.entries(PET_TYPES).map(([type, entry]) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = `${type === info.type ? '✓ ' : ''}${entry.name} · ${entry.skill}`;
+      button.textContent = `${type === info.type ? '✓ ' : ''}${entry.name}${entry.skill ? ' · ' + entry.skill : ''}`;
       button.style.cssText = `padding:9px 4px;font-size:11px;border:1px solid #bda7a3;border-radius:9px;cursor:pointer;color:#fff;background:${type === info.type ? '#936979' : '#44404a'}`;
       button.addEventListener('click', () => { select(type); });
       return button;
@@ -313,9 +345,15 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
 
   function currentTargets() { return currentContext?.targets ?? []; }
   function findHint() {
-    return choosePetHint(info.type, scope, currentTargets(), player.pos);
+    return choosePetHint(info.type, scope, currentTargets(), player.pos, scanRange());
   }
 
+  function findUncollectedHint(){
+    const completed=new Set(economy.adventureClaims||[]);
+    const remaining=currentTargets().filter(t=>
+      !completed.has(`loot:${scope}:${area}:${t.kind||'place'}:${t.name||''}`));
+    return choosePetHint(info.type,scope,remaining,player.pos,scanRange());
+  }
   function updateDiscoveryAura(time) {
     const strength = guide ? 1 : celebrate > 0 ? .9 : ambientUntil > time ? .55 : 0;
     aura.visible = strength > 0;
@@ -332,14 +370,64 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
   }
 
   function toggleGuide() {
+    if (fetchPhase){lastGuideMessage='펫이 수집을 완료한 뒤 길안내할 수 있어';return;}
     if (guide) {
       guide = false; target = null; guideReached = false;
+      scanHighlightUntil = 0;
+      marker.visible = false;
       return;
     }
     target = findHint();
     guide = Boolean(target);
     guideReached = false;
+    scanHighlightUntil = frame + 10;
     lastGuideMessage = guide ? `${target.name} 찾는 중` : '근처에 탐색할 대상이 없어';
+  }
+
+  function scanNearby() {
+    if(fetchPhase){lastGuideMessage='펫이 물건을 가져오는 중이야';scanHighlightUntil=frame+4;return;}
+    const result = findUncollectedHint();
+    if (!result) {
+      lastGuideMessage='여기서 찾을 새 수집품이 없어. 다른 장소를 탐험해 봐.';
+      scanHighlightUntil=frame+3.5;
+      return;
+    }
+    fetchPhase = 'seek';
+    detour = null; detourAt = -10;
+    fetchTarget = {...result};
+    fetchStart = frame;
+    target=fetchTarget;
+    guide=false;
+    guideReached=false;
+    carried.visible=false;
+    scanHighlightUntil=frame+22;
+    lastGuideMessage=`🐾 ${result.name}에서 물건 찾는 중...`;
+  }
+  function finishFetch() {
+    const result=fetchTarget;
+    if(!result)return;
+    // Only a physically completed return counts as discovering a pickup.
+    if ((economy.petBoostUses || 0) > 0)
+      globalThis.dispatchEvent?.(new Event('movie-worlds-pet-scan-charge'));
+    globalThis.dispatchEvent?.(new CustomEvent('movie-worlds-pet-discovery', {
+      detail:{world:scope,area,name:result.name,kind:result.kind || 'place',
+        x:result.x,z:result.z,floorY:currentContext?.floorY??0},
+    }));
+    lastGuideMessage=`🎒 ${result.name} 탐색 완료! 발견품을 가방에 넣었어`;
+    scanHighlightUntil=frame+6;
+    celebrate=1.6;
+    fetchPhase=null;fetchTarget=null;carried.visible=false;
+    target=null;marker.visible=false;
+  }
+
+  function compassTo(target) {
+    if (!target) return '';
+    const dx=target.x-player.pos.x, dz=target.z-player.pos.z;
+    const distance=Math.hypot(dx,dz);
+    const angle=Math.atan2(dx,dz)-player.obj.rotation.y;
+    const normalized=((angle/(Math.PI/4))%8+8)%8;
+    const arrow=['↑','↗','→','↘','↓','↙','←','↖'][Math.round(normalized)%8];
+    return `${arrow} 약 ${Math.round(distance)}m`;
   }
 
   function key(event) {
@@ -351,10 +439,16 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
     if (ui.panel.hidden && event.code === 'KeyH' && !event.repeat) {
       toggleGuide(); return true;
     }
+    if (ui.panel.hidden && event.code === 'KeyN' && !event.repeat) {
+      scanNearby(); return true;
+    }
     // Leave text editing alone while preventing movement in the game.
     return !ui.panel.hidden && event.target !== ui.nameInput;
   }
 
+  const petRoadRay = new THREE.Raycaster();
+  const petRoadDown = new THREE.Vector3(0, -1, 0);
+  const petRoadOrigin = new THREE.Vector3();
   function update(dt, context) {
     frame += dt;
     celebrate = Math.max(0, celebrate - dt);
@@ -364,13 +458,17 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
     const previous = scope;
     currentContext = context;
     if (movedArea) {
+      detour=null;detourAt=-10;sniffUntil=0;
       scope = world;
       area = nextArea;
       if (previous !== scope) updateCostume();
       // Room coordinates are local; never run across unrelated rooms.
       root.position.copy(player.pos).add(new THREE.Vector3(.8, 0, 1));
       guide = false;
+      fetchPhase = null;fetchTarget = null;carried.visible = false;
       target = null;
+      marker.visible = false;
+      scanHighlightUntil = 0;
       guideReached = false;
       ambientText = '';
       ambientUntil = 0;
@@ -392,6 +490,13 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
       // Retain the original starter dog's fetch and greeting state machine.
       destination.copy(dog.pos);
       destination.y = Math.max(0, dog.hop);
+    } else if (fetchPhase === 'seek' && fetchTarget) {
+      destination.set(fetchTarget.x, playerGround, fetchTarget.z);
+    } else if (fetchPhase === 'sniff' && fetchTarget) {
+      destination.set(fetchTarget.x, playerGround, fetchTarget.z);
+    } else if (fetchPhase === 'return') {
+      destination.copy(player.pos);
+      destination.y=playerGround;
     } else if (guide && target) {
       destination.set(target.x, playerGround, target.z);
     } else {
@@ -402,8 +507,24 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
       destination.x += Math.cos(yaw) * .85;
       destination.z -= Math.sin(yaw) * .85;
       destination.y = playerGround;
+      if (world === 'mario' && nextArea === 'rainbow') {
+        // Narrow sky road: follow close to the player's actual track lane.
+        destination.x = player.pos.x - Math.sin(yaw) * .72 + Math.cos(yaw) * .20;
+        destination.z = player.pos.z - Math.cos(yaw) * .72 - Math.sin(yaw) * .20;
+      }
     }
 
+    // When the direct XZ segment is blocked, take a navigable corner rather
+    // than walking into the wall until the 25-second retrieval timeout.
+    // Sky road uses its sampled road height and close player lane instead.
+    if (walking && !(world==='mario'&&nextArea==='rainbow') &&
+        (fetchPhase || guide) && player.colliders?.length) {
+      if (frame-detourAt>.48 || (detour && Math.hypot(root.position.x-detour.x,root.position.z-detour.z)<.65)) {
+        detour=detourWaypoint(root.position,destination,player.colliders,context?.bounds,.25);
+        detourAt=frame;
+      }
+      if (detour) destination.set(detour.x,playerGround,detour.z);
+    } else detour=null;
     worldPos.copy(root.position);
     heading.subVectors(destination, worldPos).setY(0);
     const dist = heading.length();
@@ -411,8 +532,9 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
       root.position.copy(destination);
       heading.set(0, 0, 0);
     } else {
-      const stop = inLobby ? .06 : guide ? 1.08 : .36;
-      const speed = dist > 4 ? 7.0 : dist > 1.4 ? 3.8 : 2.0;
+      const stop = inLobby ? .06 : (guide||fetchPhase==='seek') ? 1.08 : fetchPhase==='return' ? .7 : .36;
+      const step = 1 + petLevel()*.12 + petSkillLevel(economy,'speed')*.18;
+      const speed = (dist > 4 ? 7.0 : dist > 1.4 ? 3.8 : 2.0)*step;
       if (dist > stop + .03) {
         heading.divideScalar(Math.max(.0001, dist));
         const move = Math.min(dist - stop, speed * Math.max(0, dt));
@@ -427,20 +549,67 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
       root.position.z = clamp(root.position.z, -context.bounds[1] / 2 + .42, context.bounds[1] / 2 - .42);
     }
     const petBounce = walking ? (dist > 1 ? Math.abs(Math.sin(frame * 8.4)) * .036 : 0) : dog.hop;
-    root.position.y = playerGround + petBounce;
+    if (world === 'mario' && nextArea === 'rainbow' && context?.rainbowSurface) {
+      const surface = context.rainbowSurface;
+      surface.updateWorldMatrix(true, false);
+      petRoadOrigin.set(root.position.x, Math.max(playerGround, root.position.y) + 6, root.position.z);
+      petRoadRay.set(petRoadOrigin, petRoadDown);
+      petRoadRay.far = 30;
+      const hits = petRoadRay.intersectObject(surface, false);
+      const y = rainbowWalkingHeight(hits, playerGround,
+        Number.isFinite(context.floorY) ? Math.min(0, context.floorY) : 0, 4.5);
+      if (y === null) {
+        // The companion cannot hover through a bridge or fall under it.
+        root.position.x = player.pos.x;
+        root.position.z = player.pos.z;
+        root.position.y = playerGround + petBounce;
+      } else {
+        root.position.y = y + petBounce;
+      }
+    } else {
+      root.position.y = playerGround + petBounce;
+    }
     if (inLobby) root.rotation.y = dog.obj.rotation.y;
     const dance = inLobby && ['GREET', 'DROP'].includes(dog.state);
-    play(dance || celebrate > 0 ? 'dance' : dist > 3 ? 'run' : dist > .48 ? 'walk' : 'idle');
+    play(fetchPhase==='sniff' ? 'idle' : dance || celebrate > 0 ? 'dance' : dist > 3 ? 'run' : dist > .48 ? 'walk' : 'idle');
     activeMixer?.update(dt);
-    if (guide && !guideReached && dist <= 1.42) {
+    if(fetchPhase && frame-fetchStart > 25){
+      fetchPhase=null;fetchTarget=null;carried.visible=false;
+      lastGuideMessage='이곳은 장애물이 많아. 가까이 이동해 다시 탐색해 봐.';
+      scanHighlightUntil=frame+4;target=null;marker.visible=false;
+    }
+    const realFetchDistance=fetchTarget?Math.hypot(root.position.x-fetchTarget.x,root.position.z-fetchTarget.z):Infinity;
+    const realReturnDistance=Math.hypot(root.position.x-player.pos.x,root.position.z-player.pos.z);
+    if(fetchPhase==='seek' && realFetchDistance<=1.42){
+      fetchPhase='sniff';sniffUntil=frame+.85;
+      lastGuideMessage='찾았어! 냄새를 확인하고 물건을 집는 중...';
+    } else if(fetchPhase==='sniff' && frame>=sniffUntil){
+      fetchPhase='return';detour=null;carried.visible=true;
+      carriedMesh.material.color.set(PET_WORLD_HINTS[scope]?.color||'#ffe6a1');
+      lastGuideMessage='물건을 찾았어! 펫이 돌아오는 중...';
+      scanHighlightUntil=frame+18;
+    } else if(fetchPhase==='return' && realReturnDistance<=1.45){
+      finishFetch();
+    }
+    carriedMesh.rotation.y += dt*1.8;
+    if (guide && target && !guideReached && Math.hypot(root.position.x-target.x,root.position.z-target.z) <= 1.42) {
       guideReached = true;
       celebrate = 1.25;
       lastGuideMessage = `${target.name} 근처에 도착했어!`;
     }
     if (guide && !target) guide = false;
+    marker.visible = world !== 'lobby' && Boolean(target) &&
+      (guide || fetchPhase==='seek' || (!fetchPhase && scanHighlightUntil > frame)) && !context?.hidden;
+    if (marker.visible) {
+      marker.position.set(target.x, (context?.floorY ?? 0)+1.05+Math.sin(frame*2)*.13, target.z);
+      markerDiamond.rotation.y = frame*1.2;
+      markerRing.scale.setScalar(.96 + .12*Math.sin(frame*4));
+      markerMat.color.set(PET_WORLD_HINTS[scope]?.color ?? '#ffe3a3');
+    }
+    if(!guide && !fetchPhase && scanHighlightUntil <= frame) target = null;
     // Passive detection uses existing map entries only.  It never awards items
     // or changes the world state, and runs at most once every several seconds.
-    if (!guide && !inLobby) {
+    if (!guide && !fetchPhase && !inLobby) {
       ambientCooldown -= dt;
       if (ambientCooldown <= 0) {
         ambientCooldown = 8;
@@ -451,24 +620,30 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
         }
       }
     }
+    petLight.intensity = hasGear(economy,'petLantern') && !inLobby ? 1.65 : 0;
     updateDiscoveryAura(frame);
     ui.row.textContent = `${info.name || PET_TYPES[info.type].defaultName} · ${PET_TYPES[info.type].name} · ${PET_COSTUMES[scope].name}`;
-    ui.caption.textContent = guide
-      ? `🐾 ${lastGuideMessage} · H 동행으로 돌아가기`
-      : ambientUntil > frame && ambientText
-        ? `✨ ${PET_WORLD_HINTS[scope]?.label ?? '탐색'} · ${ambientText}`
-        : `P 펫 변경 · H 탐색 · ${PET_WORLD_HINTS[scope]?.label ?? '길잡이'}`;
+    ui.caption.textContent = fetchPhase
+      ? `🐾 ${lastGuideMessage} · ${fetchPhase==='seek'?compassTo(fetchTarget):fetchPhase==='sniff'?'채집 중':'돌아오는 중'}`
+      : guide
+      ? `🐾 ${lastGuideMessage} · ${compassTo(target)} · H 취소`
+      : scanHighlightUntil > frame
+        ? `${lastGuideMessage} · ${compassTo(target)}`
+        : ambientUntil > frame && ambientText
+          ? `✨ ${PET_WORLD_HINTS[scope]?.label ?? '탐색'} · ${ambientText}`
+          : `🐾 Lv.${petLevel()} · N 주변 탐색(${Math.round(scanRange())}m) · H 길안내 · P 선택`;
   }
 
   await select(info.type);
   root.position.copy(dog.pos);
   ui.row.textContent = `${info.name} · ${PET_TYPES[info.type].name}`;
-  ui.caption.textContent = 'P 펫 변경 · H 가까운 장소/NPC 찾아가기';
+  ui.caption.textContent = 'N 물건 탐색/가져오기 · H 장소 안내 · P 펫 선택';
   return {
     update, key, showEditor, hideEditor, select,
     get openNow() { return !ui.panel.hidden; },
     get scope() { return scope; },
     get selected() { return { ...info }; },
+    get visualModel() { return activeModel; },
     get guideTarget() { return target; },
     root,
   };

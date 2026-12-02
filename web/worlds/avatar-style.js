@@ -12,9 +12,9 @@ export const STYLES = {
   lobby: {
     name: '기본 모습',
     height: 1.77,
-    colors: ['#bd91a2', '#efc4a5', '#795247'],
-    clothes: ['나들이 의상', '가디건'],
-    hair: 'bob',
+    colors: ['#8ea8d4', '#f0c9ad', '#6b4c42'],
+    clothes: ['하늘빛 롱 원피스', '데일리 로맨틱'],
+    hair: 'long',
   },
   wizard: {
     name: '해리 포터',
@@ -434,10 +434,10 @@ export function defaultLook(scope) {
 
   return {
     face: 'soft',
-    eyes: 'almond',
+    eyes: 'soft',
     eyebrows: 'soft',
     hair: style.hair ?? 'short',
-    outfit: 'classic',
+    outfit: scope === 'lobby' ? 'casual' : 'classic',
     accessory: 'none',
     appearanceMode: 'character',
     character: CHARACTER_OPTIONS[scope]?.[0]?.id ?? null,
@@ -445,7 +445,7 @@ export function defaultLook(scope) {
     hairColor,
     eyeColor: '#614e42',
     outfitColor,
-    shoeColor: '#493c54',
+    shoeColor: scope === 'lobby' ? '#f2e8dc' : '#493c54',
   };
 }
 

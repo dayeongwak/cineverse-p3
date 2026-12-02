@@ -1,4 +1,4 @@
-// original, interactive story scenes inspired by the five film settings.
+// original, interactive story scenes for the three active film settings.
 // Each chapter refers to an EXISTING room and an EXISTING, playable activity.
 // No dialogue from the original film scripts is reproduced.
 export const FILM_STORIES = Object.freeze({
@@ -60,92 +60,6 @@ export const FILM_STORIES = Object.freeze({
       },
     ],
   },
-  spirit: {
-    title: '목욕탕에서 길을 찾다', color: '#efb57c',
-    chapters: [
-      { id: 'tunnel', area: 'tunnel', title: '1장 · 붉은 터널 너머', goal: '음식 거리를 지나 붉은 다리로 가기',
-        lines: [
-          ['내레이션', '터널을 지나니 낯선 거리와 저녁 안개가 펼쳐진다. 어디선가 음식 냄새가 풍겨온다.'],
-          ['치히로', '이곳을 무작정 돌아다니면 길을 잃기 쉬워. 먼저 목욕탕의 불빛을 찾아보자.'],
-        ],
-        choice: { key: 'spirit', options: [
-          { id: 'help', label: '주변 사람을 돕고 길을 알아본다', reply: '작은 일부터 도우며 이 세계의 규칙을 배워 보기로 했다.' },
-          { id: 'observe', label: '소리와 등불을 따라 조심히 움직인다', reply: '너무 서두르지 않고 낯선 세계를 관찰하기로 했다.' },
-        ] },
-      },
-      { id: 'bridge', area: 'bridge', title: '2장 · 다리 위의 약속', goal: '목욕탕 지하 보일러실로 내려가기',
-        lines: [
-          ['하쿠', '붉은 다리를 건넜다면 이제 안으로 들어갈 차례야. 이곳의 생활에 익숙해져야 해.'],
-          ['내레이션', '다리 위에는 붉은 등불이 흔들린다. 아래층 기계가 움직이는 소리가 들려온다.'],
-        ],
-      },
-      { id: 'boiler', area: 'boiler', title: '3장 · 보일러실의 열기', goal: '2층 약탕으로 이동해 치히로와 수건 정리 미션을 완료하기',
-        lines: [
-          ['가마지', '큰 기계도 작은 일들이 모여 움직이는 거야. 맡은 일을 차근차근 해 보렴.'],
-          ['내레이션', '수증기와 기어가 쉼 없이 움직인다. 목욕탕에서 맡을 첫 일을 찾아보자.'],
-        ],
-      },
-      { id: 'chores', area: 'baths', require: 'chores', title: '4장 · 치히로와 함께 일한 날', goal: '물이 차오른 기차역을 찾아가기',
-        lines: [
-          ['치히로', '함께 수건을 정리하니 일이 훨씬 빨리 끝났어. 이제 멀리 있는 친구를 찾아가야 해.'],
-          ['내레이션', '작은 도움들이 모여 문이 열린다. 이번에는 물 위를 달리는 열차로 향하자.'],
-        ],
-      },
-      { id: 'station', area: 'station', title: '5장 · 물 위를 달리는 열차', goal: '제니바의 오두막까지 이동하기',
-        lines: [
-          ['내레이션', '조용한 역, 물 위로 이어지는 철길. 기차 창밖에는 작은 불빛이 천천히 멀어진다.'],
-          ['하쿠', '서두르지 않아도 돼. 중요한 건 네가 어디로 가고 싶은지 기억하는 거야.'],
-        ],
-      },
-      { id: 'cottage', area: 'cottage', title: '마지막 장 · 되찾은 마음', goal: '이야기 완료 · 목욕탕 등불 미션과 자유 탐험 계속하기',
-        lines: [
-          ['제니바', '여기까지 스스로 찾아왔구나. 네가 도운 일들은 사라지지 않는단다.'],
-          ['내레이션', '오두막의 따뜻한 불빛 아래에서 낯선 세계의 여행이 하나의 기억으로 남는다. {choiceEcho}이(가) 오래도록 마음에 남을 것이다.'],
-        ],
-      },
-    ],
-  },
-  emotion: {
-    title: '흩어진 기억을 찾아서', color: '#e7a5ee',
-    chapters: [
-      { id: 'control', area: 'headquarters', title: '1장 · 감정 통제실의 이상 신호', goal: '장기 기억 저장소로 이동하기',
-        lines: [
-          ['기쁨이', '기억 구슬들이 제자리를 벗어나고 있어! 나랑 함께 정리해 줄래?'],
-          ['내레이션', '커다란 조종판 위로 여러 색의 빛이 번진다. 중요한 기억들을 다시 연결해야 한다.'],
-        ],
-        choice: { key: 'emotion', options: [
-          { id: 'joy', label: '즐거웠던 기억부터 살펴본다', reply: '따뜻한 노란빛 기억이 가장 먼저 눈에 들어온다.' },
-          { id: 'sadness', label: '속상했던 기억도 소중히 살펴본다', reply: '슬픈 기억도 우리에게 의미가 있다는 생각이 든다.' },
-        ] },
-      },
-      { id: 'archive', area: 'longterm', title: '2장 · 장기 기억 저장소', goal: '감정 통제실로 돌아가 기억 구슬 3개 이상 활성화하기',
-        lines: [
-          ['슬픔이', '모든 기억이 밝기만 한 건 아니야. 하지만 그 기억도 우리를 설명해 줘.'],
-          ['내레이션', '빛나는 구슬들이 끝없는 선반을 따라 이어진다. 잃어버린 구슬의 흔적을 기억하자.'],
-        ],
-      },
-      { id: 'memories', area: 'headquarters', require: 'memories3', title: '3장 · 기억의 색깔', goal: '상상의 나라로 이동해 새로운 단서를 찾아보기',
-        lines: [
-          ['기쁨이', '구슬들이 다시 빛나기 시작했어! 이제 상상의 나라에서 연결 고리를 찾아보자.'],
-          ['내레이션', '다른 색의 감정이 만나자 통제실도 조금씩 안정된다.'],
-        ],
-      },
-      { id: 'imagination', area: 'imagination', title: '4장 · 상상의 나라', goal: '감정 통제실로 돌아가 기쁨이와 기억 구슬 3개 정렬하기',
-        lines: [
-          ['내레이션', '불가능할 것 같던 풍경들이 눈앞에서 생겨나고 사라진다.'],
-          ['기쁨이', '정답이 하나인 건 아니야. 지금까지 모은 기억을 가지고 함께 다시 해 보자!'],
-        ],
-      },
-      { id: 'together', area: 'headquarters', require: 'emotionTogether', title: '마지막 장 · 모든 감정의 자리', goal: '이야기 완료 · 나머지 감정 구슬도 활성화해 보기',
-        lines: [
-          ['슬픔이', '힘들었던 순간을 잊지 않아도 괜찮아. 그 안에도 소중한 사람이 있으니까.'],
-          ['기쁨이', '우리가 함께해서 기억을 되찾았어. 서로 다른 감정이 모여 하나의 이야기가 됐네! {choiceEcho}를 기억해 줘.'],
-        ],
-      },
-    ],
-  },
-  // Archived cinematic journal data. The active storyline lives in
-  // guided-story-data.js and the real boss / kart controllers.
   mario: {
     title: '버섯 왕국과 쿠파의 위협', color: '#f4c866',
     chapters: [
@@ -245,9 +159,7 @@ export function storyRequirementMet(require, state) {
     case undefined: return true;
     case 'house': return !!state.hogwartsHouse;
     case 'quidditch': return (state.quidditchWins ?? 0) > 0;
-    case 'chores': return state.spiritChores === true;
     case 'memories3': return (state.memories?.length ?? 0) >= 3;
-    case 'emotionTogether': return state.emotionTogether === true;
     case 'kongAlly': return state.marioKongAlly === true;
     case 'kart': return (state.heroKartWins ?? 0) > 0;
     case 'ice': return state.frozenTogether === true;

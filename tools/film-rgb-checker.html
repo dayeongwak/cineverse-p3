@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CINEVERSE | Film RGB Comparison Lab</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,'Malgun Gothic',sans-serif;background:#11151f;color:#f8f0ed}
+*{box-sizing:border-box}body{max-width:1200px;margin:0 auto;padding:24px 18px 52px}
+h1{font-size:clamp(24px,4vw,38px);margin:0 0 8px;color:#f4d7a3;letter-spacing:.01em}
+p{color:#b9c1ce;line-height:1.65}h2{margin:0 0 8px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:18px;margin-top:18px}
+.card{background:#1b2130;border:1px solid #364050;border-radius:18px;padding:20px;min-width:0}
+input[type=file]{display:block;width:100%;background:#273146;padding:13px;border-radius:9px;color:#d7e8f6}
+canvas{width:100%;height:auto;border-radius:12px;margin-top:16px;background:#10141c;border:1px solid #444d5b;image-rendering:auto;cursor:crosshair}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.stat{background:#141a25;border-radius:10px;padding:11px;color:#bdc8d7;font-size:13px}
+.stat strong{display:block;font:600 18px/1.4 ui-monospace,Consolas,monospace;color:#fff;margin-top:3px}
+.swatches{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+.swatch{width:66px;text-align:center;font-size:11px;color:#d8e1ed}
+.tile{height:38px;border-radius:9px;border:1px solid #ffffff3c;margin-bottom:5px}
+.caption{font-size:12px;color:#9faabd;margin-top:8px}
+.bar{display:flex;gap:6px;align-items:center;margin-top:18px;flex-wrap:wrap}
+button{border:1px solid #99825d;background:#3c3440;color:#fff0d8;padding:10px 14px;border-radius:9px;font-weight:600;cursor:pointer}
+#compare{background:#1d2732;border-radius:10px;padding:12px 15px;margin-top:18px;min-height:60px;color:#e0e6f0;font-size:14px}
+small{color:#c2cbd7}
+</style></head>
+<body>
+<h1>CINEVERSE / Film RGB Lab</h1>
+<p>영화 스틸과 실제 게임 캡처를 각각 직접 선택해 RGB를 비교해 봐. 이미지를 클릭하면 해당 픽셀의 RGB/HEX를 읽고, 아래에는 평균 RGB와 대표 색상 6개가 표시돼. 파일은 브라우저 안에서만 분석되며 서버로 전송되지 않아.</p>
+<div class="grid">
+  <section class="card" id="reference"><h2>01. 영화 참고 이미지</h2><input type="file" accept="image/*" aria-label="영화 이미지"><canvas width="480" height="270" title="픽셀을 클릭해 RGB 확인"></canvas><div class="stats"><div class="stat">클릭한 픽셀<strong class="picked">선택 전</strong></div><div class="stat">전체 평균<strong class="mean">선택 전</strong></div></div><div class="swatches"></div><div class="caption">영화마다 시간대, 샷, 조명에 따라 값이 달라져. 원본 장면과 가깝게 캡처해 줘.</div></section>
+  <section class="card" id="game"><h2>02. CINEVERSE 게임 캡처</h2><input type="file" accept="image/*" aria-label="게임 캡처 이미지"><canvas width="480" height="270" title="픽셀을 클릭해 RGB 확인"></canvas><div class="stats"><div class="stat">클릭한 픽셀<strong class="picked">선택 전</strong></div><div class="stat">전체 평균<strong class="mean">선택 전</strong></div></div><div class="swatches"></div><div class="caption">같은 위치·각도·시간대에 가까운 화면을 선택해야 비교가 의미 있어.</div></section>
+</div>
+<div class="bar"><button id="copy">현재 비교 결과 복사</button><small>HEX는 sRGB로 표시됨 · 평균 RGB는 이미지 전체 픽셀 기준</small></div>
+<div id="compare" role="status">각 이미지 파일을 업로드하면 두 이미지의 평균 RGB 차이가 나타나.</div>
+<script>
+(() => {
+  const states = {};
+  const hex = ([r,g,b]) => '#'+[r,g,b].map(x=>Math.round(x).toString(16).padStart(2,'0')).join('').toUpperCase();
+  const rgb = color => `RGB(${color.map(v=>Math.round(v)).join(', ')})`;
+  function analyze(canvas) {
+    const {data}=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,canvas.width,canvas.height);
+    const bins = new Map(), sums = [0,0,0]; let count=0;
+    for(let i=0;i<data.length;i+=4){
+      if(data[i+3]<100)continue;
+      const c=[data[i],data[i+1],data[i+2]];
+      c.forEach((v,j)=>sums[j]+=v); count++;
+      // Quantize only to find representative colour families; click to see exact RGB.
+      const key=c.map(v=>Math.min(7,Math.floor(v/32))).join(',');
+      bins.set(key,(bins.get(key)||0)+1);
+    }
+    return { mean:sums.map(v=>v/Math.max(1,count)),
+      top:[...bins].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([key,n])=>({
+        color:key.split(',').map(v=>Number(v)*32+16),fraction:n/Math.max(1,count),
+      })) };
+  }
+  function updateCompare(){
+    const a=states.reference?.analysis,b=states.game?.analysis;
+    const box=document.getElementById('compare');
+    if(!a||!b){box.textContent='영화 이미지와 게임 캡처를 각각 선택해 줘.';return;}
+    const delta=b.mean.map((v,i)=>Math.round(v-a.mean[i]));
+    const avg=Math.sqrt(delta.reduce((s,v)=>s+v*v,0));
+    box.textContent=`영화 평균 ${rgb(a.mean)} ${hex(a.mean)}  /  게임 평균 ${rgb(b.mean)} ${hex(b.mean)}  /  채널 차이 ΔRGB = (${delta.join(', ')})  /  단순 RGB 거리 ≈ ${avg.toFixed(1)}.  이 값은 비슷한 구도의 이미지에서만 참고해 줘.`;
+  }
+  for(const id of ['reference','game']){
+    const card=document.getElementById(id);
+    const input=card.querySelector('input');
+    const canvas=card.querySelector('canvas');
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    states[id]={analysis:null};
+    input.addEventListener('change',()=>{
+      const file=input.files?.[0];if(!file)return;
+      const url=URL.createObjectURL(file);
+      const img=new Image();
+      img.onload=()=>{
+        const ratio=img.width/img.height;
+        canvas.width=480;canvas.height=Math.round(480/ratio);
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        const analysis=analyze(canvas);states[id].analysis=analysis;
+        card.querySelector('.mean').textContent=`${rgb(analysis.mean)} ${hex(analysis.mean)}`;
+        card.querySelector('.picked').textContent='이미지 클릭';
+        card.querySelector('.swatches').replaceChildren(...analysis.top.map(item=>{
+          const el=document.createElement('div');el.className='swatch';
+          const tile=document.createElement('div');tile.className='tile';tile.style.background=hex(item.color);
+          const label=document.createElement('span');label.textContent=hex(item.color);
+          const percent=document.createElement('div');percent.textContent=(item.fraction*100).toFixed(1)+'%';
+          el.append(tile,label,percent);return el;
+        }));
+        URL.revokeObjectURL(url);updateCompare();
+      };
+      img.onerror=()=>{URL.revokeObjectURL(url);alert('이미지를 읽지 못했어.');};
+      img.src=url;
+    });
+    canvas.addEventListener('click',e=>{
+      if(!states[id].analysis)return;
+      const rect=canvas.getBoundingClientRect();
+      const x=Math.min(canvas.width-1,Math.max(0,Math.floor((e.clientX-rect.left)/rect.width*canvas.width)));
+      const y=Math.min(canvas.height-1,Math.max(0,Math.floor((e.clientY-rect.top)/rect.height*canvas.height)));
+      const values=[...ctx.getImageData(x,y,1,1).data].slice(0,3);
+      card.querySelector('.picked').textContent=`${rgb(values)} ${hex(values)}`;
+    });
+  }
+  document.getElementById('copy').addEventListener('click',()=>{
+    const text=document.getElementById('compare').textContent;
+    if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text);
+    else window.prompt('복사할 비교 결과',text);
+  });
+})();
+</script>
+</body></html>

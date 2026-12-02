@@ -1,3 +1,4 @@
+import { nearbySelfieGuests, createNpcSelfieSet, drawSelfieDecoration, MAX_SELFIE_GUESTS, SELFIE_POSES, SELFIE_POSE_LABELS } from './npc-selfie.js';
 /**
  * In-game cinematic photography.
  * The player, NPCs, and pets use the existing game scene. No external assets,
@@ -89,6 +90,21 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
       padding:17px;border:1px solid #e9cfaa90;border-radius:17px;background:#171923ed;color:#fff4e6;font:13px/1.5 system-ui;box-shadow:0 16px 50px #060812aa;}
     .movie-photo-active .movie-photo-panel {display:block;}
     .movie-photo-panel h2 {margin:0 0 5px;font-size:17px;}
+    .movie-photo-panel-header {display:flex;align-items:center;justify-content:space-between;
+      gap:10px;padding:0 0 12px;margin-bottom:8px;border-bottom:1px solid #ffffff22;
+      cursor:grab;user-select:none;touch-action:none;}
+    .movie-photo-panel-header:active{cursor:grabbing;}
+    .movie-photo-panel-header .drag-hint {display:block;color:#c6b6c4;font-size:10px;margin-top:3px;}
+    .movie-photo-panel .movie-photo-panel-close {flex-shrink:0;width:37px;height:37px;
+      display:grid;place-items:center;border-radius:11px;background:#4e344c;
+      color:#fff4f8;border:1px solid #e8b2cdad;font:800 20px/1 system-ui;
+      cursor:pointer;}
+    .movie-photo-panel .movie-photo-panel-close:hover {background:#79516d;}
+    .movie-photo-pose-state {display:none;margin:9px 0 7px;padding:10px 11px;
+      border-radius:11px;background:#5e3d5773;border:1px solid #f6c6d856;
+      color:#fff2f7;font:750 12px/1.5 system-ui;}
+    .movie-photo-selfie .movie-photo-pose-state {display:block;}
+    .movie-photo-panel button:focus-visible {outline:2px solid #fff3ca;outline-offset:2px;}
     .movie-photo-panel p {margin:0 0 13px;color:#ebd7bb;font-size:12px;}
     .movie-photo-panel label {display:block;margin:9px 0 4px;color:#ffe5c0;font-size:12px;}
     .movie-photo-panel select {color:#26212b;background:#fff6e9;border:0;width:100%;border-radius:9px;padding:9px;}
@@ -96,6 +112,30 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
     .movie-photo-panel button {padding:9px 7px;color:#2f2831;background:#e9c8a7;border:0;border-radius:9px;cursor:pointer;font:600 12px system-ui;}
     .movie-photo-panel button.primary {background:#fcdd8d;grid-column:span 2;font-size:14px;}
     .movie-photo-panel .photo-hint {margin:12px 0 0;color:#e6d6d5;font-size:11px;line-height:1.7;}
+    .movie-photo-active.movie-photo-selfie .movie-photo-frame::before,
+    .movie-photo-active.movie-photo-selfie .movie-photo-frame::after {background:#45303dca;height:3.8%;}
+    .movie-photo-selfie .movie-photo-caption {color:#ffdef1!important;}
+    .movie-photo-grid[hidden] {display:none!important;}
+    .movie-photo-selfie .movie-photo-grid {opacity:.65;}
+    .movie-photo-grid {pointer-events:none;}
+    .movie-photo-grid::after {content:'+';position:absolute;left:50%;top:50%;
+      transform:translate(-50%,-50%);font:700 30px/1 system-ui;
+      color:#fff9f0;text-shadow:0 1px 7px #000b;}
+    .movie-photo-hearts {display:none;position:absolute;inset:0;overflow:hidden;}
+    .movie-photo-selfie .movie-photo-hearts {display:block;}
+    .movie-photo-hearts span {position:absolute;color:#ffe1f2;text-shadow:0 4px 12px #631a4970;font-size:clamp(20px,3vw,45px);}
+    .movie-photo-hearts span:nth-child(1){left:6%;top:12%;transform:rotate(-16deg);}
+    .movie-photo-hearts span:nth-child(2){right:7%;top:22%;transform:rotate(12deg);}
+    .movie-photo-hearts span:nth-child(3){left:11%;bottom:14%;transform:rotate(14deg);}
+    .movie-photo-selfie-list {display:none;margin:9px 0 14px;padding:12px;border-radius:12px;background:#fbdbe814;border:1px solid #f0b9d349;}
+    .movie-photo-selfie-list strong {display:block;margin-bottom:6px;color:#ffe8f0;font-size:13px;}
+    .movie-photo-selfie-list p {margin:3px 0 8px;color:#eacbd9;}
+    .movie-photo-selfie-list button {margin:4px 4px 4px 0;padding:7px 10px;font-size:12px;border:1px solid #a9859c;background:#3f3542;color:#f3d9e6;border-radius:20px;}
+    .movie-photo-selfie-list button[aria-pressed="true"] {background:#ffd1e4;color:#473044;border-color:#ffc8da;}
+    .movie-photo-selfie .movie-photo-panel {border-color:#ffcae7;background:#2c2535f0;}
+    .movie-photo-selfie .movie-photo-panel .primary {background:#ffd1e6;}
+    .movie-photo-selfie .movie-photo-panel .actions button {min-height:36px;}
+
     @media(max-width:600px){.movie-photo-panel{top:auto;bottom:8%;max-height:47vh;}.movie-photo-frame::before,.movie-photo-frame::after{height:3.5%;}}
   `;
   document.head.append(styles);
@@ -104,11 +144,27 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
   frame.setAttribute('aria-hidden', 'true');
   const grid = makeElement('div', 'movie-photo-grid');
   const title = makeElement('span', 'movie-photo-caption', 'CINEVERSE');
-  frame.append(grid, title);
+  const hearts = makeElement('div', 'movie-photo-hearts');
+  hearts.setAttribute('aria-hidden', 'true');
+  for (const text of ['♡','✧','♥']) hearts.append(makeElement('span', '', text));
+  frame.append(grid, hearts, title);
   const panel = makeElement('section', 'movie-photo-panel');
   panel.setAttribute('role', 'region');
   panel.setAttribute('aria-label', '영화 장면 촬영 모드');
-  panel.append(makeElement('h2', '', '🎬 장면 촬영'), makeElement('p', '', '주변 인물과 공간을 영화처럼 담아 봐.'));
+  const modeTitle = makeElement('h2', '', '🎬 장면 촬영');
+  const modeDescription = makeElement('p', '', '주변 인물과 공간을 영화처럼 담아 봐.');
+  const panelHeader = makeElement('div', 'movie-photo-panel-header');
+  panelHeader.setAttribute('aria-label', '드래그하여 셀카 창 이동');
+  const closeX = makeElement('button', 'movie-photo-panel-close', '×');
+  closeX.type = 'button';
+  closeX.setAttribute('aria-label', '촬영 창 닫기');
+  closeX.title = '셀카 창 닫기';
+  const panelTitleGroup = makeElement('div');
+  panelTitleGroup.append(modeTitle, makeElement('span','drag-hint','⠿ 제목 부분을 드래그해서 이동'));
+  panelHeader.append(panelTitleGroup,closeX);
+  const poseStatus = makeElement('div', 'movie-photo-pose-state', '💕 두 손으로 하트');
+  poseStatus.setAttribute('aria-live','polite');
+  panel.append(panelHeader, modeDescription, poseStatus);
 
   const subjectLabel = makeElement('label', '', '촬영할 대상');
   const subjectSelect = makeElement('select');
@@ -129,7 +185,8 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
     shapeSelect.append(option);
   }
   shapeLabel.append(shapeSelect);
-  panel.append(subjectLabel, lookLabel, shapeLabel);
+  const selfieList = makeElement('div', 'movie-photo-selfie-list');
+  panel.append(subjectLabel, selfieList, lookLabel, shapeLabel);
   const buttons = makeElement('div', 'actions');
   function button(text, fn, primary = false) {
     const b = makeElement('button', primary ? 'primary' : '', text);
@@ -140,6 +197,12 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
   }
 
   let open = false;
+  let selfie = false;
+  let selfieSet = null;
+  let selfiePoseIndex = 0;
+  let poseButton = null;
+  let selfieGuests = [];
+  let chosenGuests = new Set();
   let yaw = 0;
   let pitch = .25;
   let distance = 7;
@@ -171,6 +234,93 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
     title.textContent = PHOTO_WORLD_LABELS[lastWorld] ?? 'CINEVERSE';
   }
 
+  function showSelfieGuestPicker() {
+    selfieList.replaceChildren();
+    selfieList.style.display = selfie ? 'block' : 'none';
+    subjectLabel.style.display = selfie ? 'none' : 'block';
+    selfieList.append(makeElement('strong', '', '💗 함께 찍을 NPC (최대 3명)'));
+    if (!selfieGuests.length) {
+      selfieList.append(makeElement('p', '', '지금은 가까운 NPC가 없어. 촬영 종료 후 NPC 옆으로 이동해 Shift+O로 다시 열어줘. 혼자서도 찍을 수 있어!'));
+      return;
+    }
+    for (const guest of selfieGuests) {
+      const chosen = chosenGuests.has(guest.id);
+      const button = makeElement('button', '', `${chosen ? '✓ ' : '+ '}${guest.name}`);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(chosen));
+      button.addEventListener('click', () => {
+        if (chosenGuests.has(guest.id)) chosenGuests.delete(guest.id);
+        else if (chosenGuests.size < MAX_SELFIE_GUESTS) chosenGuests.add(guest.id);
+        else return;
+        rebuildSelfieSet();
+        showSelfieGuestPicker();
+      });
+      selfieList.append(button);
+    }
+    selfieList.append(makeElement('p', '', '사진에 함께 나올 인물을 선택하고 아래 포즈 버튼을 눌러 팔과 얼굴 동작을 바꿔 봐.'));
+  }
+
+  function rebuildSelfieSet() {
+    selfieSet?.dispose();
+    selfieSet = null;
+    if (!selfie || !scene) return;
+    const picked = selfieGuests.filter(guest => chosenGuests.has(guest.id));
+    try { selfieSet = createNpcSelfieSet({scene, player, guests:picked, yaw, pose: SELFIE_POSES[selfiePoseIndex]}); }
+    catch(error) { console.error('[CINEVERSE Selfie] 인물 셀카 준비 실패:', error); }
+    const poseName = SELFIE_POSE_LABELS[SELFIE_POSES[selfiePoseIndex]];
+    if (poseButton) poseButton.textContent = `포즈 바꾸기 · 현재 ${poseName}`;
+    poseStatus.textContent = `현재 포즈: ${poseName} · 팔과 고개 동작이 바뀌어 보여요`;
+    const count = selfieSet?.count ?? 1;
+    distance = count >= 4 ? 5.6 : count === 3 ? 4.6 : count === 2 ? 3.6 : 3.0;
+    fov = count >= 3 ? 55 : 50;
+  }
+
+  function beginSelfie() {
+    if (!open || selfie) return false;
+    const list = portalTravel.selfieGuests ?? [];
+    selfieGuests = nearbySelfieGuests(list, player.pos);
+    chosenGuests = new Set(selfieGuests.slice(0, 2).map(guest => guest.id));
+    selfie = true;
+    modeTitle.textContent = '🤳 NPC와 함께 셀카';
+    modeDescription.textContent = '가까운 인물을 초대해 함께 포즈를 취해 봐. 사진은 PNG와 앨범에 남아!';
+    selfiePoseIndex = 0;
+    shape = 'portrait';
+    shapeSelect.value = shape;
+    look = 'dream';
+    lookSelect.value = look;
+    renderer.domElement.style.filter = PHOTO_LOOKS[look].filter;
+    pitch = .065;
+    grid.hidden = false;
+    if (gridButton) gridButton.textContent = '격자 숨기기 · G';
+    document.body.classList.add('movie-photo-selfie');
+    title.textContent = '♡  CINEVERSE SELFIE  ✦';
+    focus.copy(player.pos).add({ x:0, y:1.4, z:0 });
+    showSelfieGuestPicker();
+    rebuildSelfieSet();
+    return true;
+  }
+
+  function endSelfie() {
+    if (!selfie) return;
+    selfieSet?.dispose();
+    selfieSet = null;
+    selfie = false;
+    selfieGuests = [];
+    chosenGuests.clear();
+    document.body.classList.remove('movie-photo-selfie');
+    modeTitle.textContent = '🎬 장면 촬영';
+    modeDescription.textContent = '주변 인물과 공간을 영화처럼 담아 봐.';
+    if (poseButton) poseButton.textContent = '💕 포즈 변경';
+    showSelfieGuestPicker();
+    title.textContent = PHOTO_WORLD_LABELS[lastWorld] ?? 'CINEVERSE';
+  }
+
+  function openSelfie(orbit) {
+    if (open) return !selfie && beginSelfie();
+    if (!openMode(orbit)) return false;
+    return beginSelfie();
+  }
+
   function openMode(orbit) {
     if (open) return true;
     if (portalTravel.controlsLocked || companion.openNow) return false;
@@ -189,11 +339,13 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
     open = true;
     document.body.classList.add('movie-photo-active');
     grid.hidden = false;
+    if (gridButton) gridButton.textContent = '격자 숨기기 · G';
     return true;
   }
 
   function closeMode() {
     if (!open) return;
+    endSelfie();
     open = false;
     camera.fov = beforeFov;
     camera.updateProjectionMatrix();
@@ -221,7 +373,12 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
       return;
     }
     const target = subjects.find(item => item.id === selected) ?? subjects[0];
-    if (target?.kind === 'player') destination.copy(player.pos).add({ x: 0, y: player.cameraHeight * .82, z: 0 });
+    if (selfie && selfieSet) {
+      // The posed photo actors stay in the same world without affecting AI.
+      selfieSet.setYaw(yaw);
+      destination.copy(selfieSet.root.position).add({x:0,y:1.40,z:0});
+    }
+    else if (target?.kind === 'player') destination.copy(player.pos).add({ x: 0, y: player.cameraHeight * .82, z: 0 });
     else if (target?.kind === 'pet') destination.copy(companion.root.position).add({ x: 0, y: .50, z: 0 });
     else {
       // NPCs may continue their daily routines during the photo. Follow the
@@ -277,6 +434,7 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
     ctx.filter = PHOTO_LOOKS[look]?.filter ?? 'none';
     ctx.drawImage(source, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, output.width, output.height);
     ctx.filter = 'none';
+    if (selfie) drawSelfieDecoration(ctx, output.width, output.height, selfieSet?.guestNames ?? [], SELFIE_POSES[selfiePoseIndex]);
     const fontSize = Math.max(12, Math.round(output.width / 85));
     const margin = Math.round(fontSize * 1.3);
     ctx.fillStyle = '#161522d0';
@@ -290,7 +448,7 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
     try {
       const anchor = document.createElement('a');
       anchor.href = output.toDataURL('image/png');
-      anchor.download = `MovieWorlds_${lastWorld}_${lastArea}_${Date.now()}.png`.replace(/[^a-zA-Z0-9_.-]/g, '_');
+      anchor.download = `${selfie ? 'CINEVERSE_Selfie' : 'MovieWorlds'}_${lastWorld}_${lastArea}_${Date.now()}.png`.replace(/[^a-zA-Z0-9_.-]/g, '_');
       document.body.append(anchor);
       anchor.click();
       anchor.remove();
@@ -308,7 +466,7 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
         } catch { /* The saved PNG is still valid even if preview is unavailable. */ }
         globalThis.dispatchEvent(new CustomEvent('cineverse-photo-saved', {
           detail: { world: lastWorld, area: lastArea,
-            subject: subjects.find(item => item.id === selected)?.name ?? '나의 영화 장면',
+            subject: selfie ? `나 & ${selfieSet?.guestNames.join(', ') || '나만의 셀카'}` : (subjects.find(item => item.id === selected)?.name ?? '나의 영화 장면'),
             thumbnail },
         }));
       }
@@ -323,10 +481,11 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
     if (!open) return false;
     if (event.repeat && ['KeyO', 'Space', 'KeyG'].includes(event.code)) return true;
     switch (event.code) {
-      case 'Escape': case 'KeyO': closeMode(); break;
-      case 'KeyQ': changeSubject(-1); break;
-      case 'KeyE': changeSubject(1); break;
-      case 'KeyG': grid.hidden = !grid.hidden; break;
+      case 'Escape': closeMode(); break;
+      case 'KeyO': if (event.shiftKey) { if (selfie) endSelfie(); else beginSelfie(); } else closeMode(); break;
+      case 'KeyQ': if (!selfie) changeSubject(-1); break;
+      case 'KeyE': if (!selfie) changeSubject(1); break;
+      case 'KeyG': gridButton.click(); break;
       case 'ArrowLeft': drag(35, 0); break;
       case 'ArrowRight': drag(-35, 0); break;
       case 'ArrowUp': drag(0, -35); break;
@@ -345,17 +504,55 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
     renderer.domElement.style.filter = PHOTO_LOOKS[look]?.filter ?? '';
   });
   shapeSelect.addEventListener('change', () => { shape = shapeSelect.value; });
-  button('◀ 이전 대상', () => changeSubject(-1));
-  button('다음 대상 ▶', () => changeSubject(1));
-  button('격자 표시 G', () => { grid.hidden = !grid.hidden; });
+  button('🤳 NPC와 셀카 · Shift+O', () => { if (selfie) endSelfie(); else beginSelfie(); });
+  poseButton = button('💕 포즈 변경', () => { if (selfie) {selfiePoseIndex=(selfiePoseIndex+1)%SELFIE_POSES.length;rebuildSelfieSet();} });
+  button('◀ 이전 대상', () => { if (!selfie) changeSubject(-1); });
+  button('다음 대상 ▶', () => { if (!selfie) changeSubject(1); });
+  const gridButton = button('격자 숨기기 · G', () => {
+    grid.hidden = !grid.hidden;
+    gridButton.textContent = grid.hidden ? '격자 표시 · G' : '격자 숨기기 · G';
+  });
   button('시야 넓히기 −', () => { fov = clamp(fov + 4, 24, 72); });
   button('시야 좁히기 +', () => { fov = clamp(fov - 4, 24, 72); });
   button('대상 새로고침', refreshSubjects);
   button('PNG 사진 저장 · Space', saveShot, true);
   button('촬영 종료 · O / Esc', closeMode, true);
-  panel.append(buttons, makeElement('p', 'photo-hint', '마우스 드래그: 카메라 회전 · 휠: 거리 조절 · Q/E: 대상 변경 · G: 격자 · Space: 촬영 · O/Esc: 종료'));
+  panel.append(buttons, makeElement('p', 'photo-hint', '🤳 Shift+O: NPC 셀카/일반 촬영 · 마우스 드래그: 회전 · 휠: 거리 · G: 격자 · Space: PNG 저장 · O/Esc: 종료'));
+  // The title bar is the drag handle; controls inside the panel still work.
+  let windowDrag = null;
+  panelHeader.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.target.closest('button')) return;
+    const r = panel.getBoundingClientRect();
+    windowDrag = { id:event.pointerId, ox:event.clientX-r.left, oy:event.clientY-r.top };
+    panelHeader.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  });
+  panelHeader.addEventListener('pointermove', event => {
+    if (!windowDrag || windowDrag.id !== event.pointerId) return;
+    const x = clamp(event.clientX-windowDrag.ox, 6,
+      Math.max(6,window.innerWidth-panel.offsetWidth-6));
+    const y = clamp(event.clientY-windowDrag.oy, 6,
+      Math.max(6,window.innerHeight-panel.offsetHeight-6));
+    panel.style.left = `${x}px`;
+    panel.style.top = `${y}px`;
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+  });
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+    panelHeader.addEventListener(type, () => { windowDrag = null; });
+  }
+  window.addEventListener('resize', () => {
+    if (!panel.style.left) return;
+    panel.style.left = `${clamp(parseFloat(panel.style.left)||0,6,
+      Math.max(6, window.innerWidth-panel.offsetWidth-6))}px`;
+    panel.style.top = `${clamp(parseFloat(panel.style.top)||0,6,
+      Math.max(6, window.innerHeight-panel.offsetHeight-6))}px`;
+  });
+  closeX.addEventListener('click', closeMode);
   document.body.append(frame, panel);
 
-  return { openMode, closeMode, toggle, update, drag, zoom, handleKey, saveShot,
+  return { openMode, openSelfie, closeMode, toggle, update, drag, zoom, handleKey, saveShot,
+    get selfieActive() { return selfie; },
+    get selfieGuests() { return selfieGuests.map(guest => ({id:guest.id,name:guest.name,selected:chosenGuests.has(guest.id)})); },
     get active() { return open; }, get subjects() { return [...subjects]; }, get selectedSubject() { return selected; } };
 }

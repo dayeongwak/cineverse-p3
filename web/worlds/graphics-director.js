@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { filmColorFor } from './film-color-bible.js';
 import { shouldApplyScreenGrade } from './visual-performance-policy.js';
+import { featureOn } from '../developer-features.js';
 
 const PROFILES = {
   lobby: {
@@ -42,17 +43,17 @@ const PROFILES = {
   },
   mario: {
     // Movie-facing palette: clearer pastel skies but less overexposed than before.
-    filter: { saturation: 1.07, contrast: 1.05, brightness: 0.98, sepia: 0, hue: -1 },
-    fogColor: '#d4eefc', fogDensity: 0.0065,
-    background: '#80c4ec', envIntensity: 0.67,
-    sunColor: '#ffe0ad', sunBoost: 0.98,
-    vignette: 0.08,
-    tint: 'linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,0) 60%)',
-    grain: 0.009,
+    filter: { saturation: 1.20, contrast: 1.08, brightness: 1.015, sepia: 0, hue: 0 },
+    fogColor: '#9bd6f3', fogDensity: 0.0021,
+    background: '#75c8f2', envIntensity: 0.68,
+    sunColor: '#fff3e6', sunBoost: 1.01,
+    vignette: 0.03,
+    tint: 'linear-gradient(180deg, rgba(129,210,255,.014), rgba(255,255,255,0) 65%)',
+    grain: 0.010,
   },
   frozen: {
-    filter: { saturation: 0.93, contrast: 1.13, brightness: 0.99, sepia: 0.01, hue: 6 },
-    fogColor: '#c7dfee', fogDensity: 0.017,
+    filter: { saturation: 1.015, contrast: 1.09, brightness: 1.03, sepia: 0, hue: 3 },
+    fogColor: '#d0e7f2', fogDensity: 0.012,
     background: '#a9c8df', envIntensity: 0.69,
     sunColor: '#e8f6ff', sunBoost: 1.01,
     vignette: 0.16,
@@ -89,14 +90,14 @@ const AREA_OVERRIDES = {
   mario: {
     // layout-mario.js의 실제 area.id 기준
     mushroom: {
-      filter: { brightness: 0.99, saturation: 1.10, contrast: 1.05 },
-      background: '#7ec8ef',
-      fogColor: '#d6effc',
-      fogDensity: 0.0055,
-      envIntensity: 0.68,
+      filter: { brightness: 1.015, saturation: 1.23, contrast: 1.085 },
+      background: '#76c9f2',
+      fogColor: '#9edaf3',
+      fogDensity: 0.0019,
+      envIntensity: 0.69,
     },
     peachCastle: {
-      filter: { brightness: 0.95, saturation: 1.04, contrast: 1.10 },
+      filter: { brightness: 0.92, saturation: 1.08, contrast: 1.12 },
       background: '#cbbccc',
       fogColor: '#dcd0db',
       envIntensity: 0.52,
@@ -160,6 +161,21 @@ export function filmLookFor(world, area) {
       ...(reference.filter ?? {}),
     },
   };
+  if (world === 'mario') {
+    if (['mushroom','peachTraining'].includes(area)) {
+      profile.filter = { ...profile.filter, saturation: Math.max(profile.filter?.saturation ?? 1, 1.20),
+        brightness: Math.max(profile.filter?.brightness ?? 1, 1.0),
+        contrast: Math.max(profile.filter?.contrast ?? 1, 1.07), sepia: 0 };
+      profile.exposure = Math.max(profile.exposure ?? 1, .97);
+      profile.envIntensity = Math.max(profile.envIntensity ?? .5, .65);
+    }
+    // Keep Rainbow Road dark and preserve Peach Castle's indoor pink balance.
+    // Never force another global exposure minimum onto the vivid outdoor looks.
+  } else if (world === 'frozen') {
+    profile.filter = { ...profile.filter, saturation: 1.12, brightness: 1.055, sepia: 0 };
+    profile.exposure = Math.max(profile.exposure ?? 1, 1.055);
+    profile.envIntensity = Math.max(profile.envIntensity ?? .6, .68);
+  }
   cachedFilmLooks.set(key, profile);
   return profile;
 }
@@ -214,7 +230,7 @@ export function createGraphicsDirector({ renderer, scene, sun }) {
   let density = scene.fog?.density ?? 0.012;
   let activeWorld = 'lobby';
   let activeArea = 'cinema';
-  let marioExposureBlend = 0;
+  // Exposure is owned by FILM_EXPOSURE in main.js; no competing clamp here.
   let filterTick = Infinity;
   let lastFilterCss = '';
   let lastOverlayProfile = null;
@@ -264,7 +280,12 @@ export function createGraphicsDirector({ renderer, scene, sun }) {
         targetBackgroundColor.set(profile.background);
         targetSunColor.set(profile.sunColor);
         lastOverlayProfile = profile;
-        // New scenes should apply their visual grade immediately.
+        // New scenes and returns must not carry over the previous world's grade.
+        for (const key of Object.keys(filterState)) filterState[key] = profile.filter[key];
+        fogColor.copy(targetFogColor); bgColor.copy(targetBackgroundColor);
+        sunColor.copy(targetSunColor);
+        density = profile.fogDensity ?? density;
+        envState.value = profile.envIntensity ?? envState.value;
         filterTick = Infinity;
       }
 
@@ -274,7 +295,11 @@ export function createGraphicsDirector({ renderer, scene, sun }) {
       }
       // The performance preset keeps the physically lit 3D scene but skips
       // browser-side full-screen filters, vignette and grain composition.
-      const shouldGrade = shouldApplyScreenGrade(document.body?.dataset.graphicsMode);
+      // Every film scene now retains its authored grade regardless of
+      // performance setting. Developer switches control features, not color.
+      const vividMushroom = activeWorld === 'mario' && ['mushroom','peachTraining'].includes(activeArea);
+      const shouldGrade = ['wizard','mario','frozen'].includes(activeWorld) ||
+        shouldApplyScreenGrade(document.body?.dataset.graphicsMode);
       if (screenGradeEnabled !== shouldGrade) {
         screenGradeEnabled = shouldGrade;
         overlay.wrap.style.display = shouldGrade ? '' : 'none';
@@ -288,24 +313,7 @@ export function createGraphicsDirector({ renderer, scene, sun }) {
         applyFilter();
       }
 
-      // Keep cinematic night contrast on Rainbow Road without crushing sunny Mushroom Kingdom.
-      marioExposureBlend = THREE.MathUtils.damp(
-        marioExposureBlend,
-        activeWorld === 'mario' && ['rainbow','darklands'].includes(activeArea) ? 1 : 0,
-        4,
-        dt
-      );
-
-      const maxExposure = THREE.MathUtils.lerp(
-        1.25,
-        0.97,
-        marioExposureBlend
-      );
-
-      renderer.toneMappingExposure = Math.min(
-        renderer.toneMappingExposure,
-        maxExposure
-      );
+      // No hidden, history-dependent exposure clamp across film re-entry.
 
       envState.value +=
         ((profile.envIntensity ?? envState.value) -

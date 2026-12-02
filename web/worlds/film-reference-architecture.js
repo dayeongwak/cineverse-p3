@@ -92,10 +92,10 @@ export function addPeachFilmArchitecture(palace) {
   palace.add(root);
 
   // Tall central tower emerges above the roof; does not cover the front door.
-  put(root,'cylinder','#fff0dc',[0,10.53,-.76],[1.36,3.25,1.36]);
-  put(root,'cylinder','#d65c81',[0,11.13,-.76],[1.48,.25,1.48]);
-  put(root,'cylinder','#fff8e8',[0,12.11,-.76],[1.51,.26,1.51]);
-  put(root,'cone','#dc4d74',[0,13.53,-.76],[1.81,2.70,1.81]);
+  put(root,'cylinder','#f9e3db',[0,10.53,-.76],[1.36,3.25,1.36]);
+  put(root,'cylinder','#d95679',[0,11.13,-.76],[1.48,.25,1.48]);
+  put(root,'cylinder','#fff1e7',[0,12.11,-.76],[1.51,.26,1.51]);
+  put(root,'cone','#df4c73',[0,13.53,-.76],[1.81,2.70,1.81]);
   put(root,'sphere','#f9d27c',[0,15.02,-.76],[.13,.16,.13]);
   // Tower windows and cornice, front and three secondary angles.
   for (const angle of [0,Math.PI*.5,Math.PI,Math.PI*1.5]) {
@@ -103,17 +103,17 @@ export function addPeachFilmArchitecture(palace) {
     const window=put(root,'box','#567dab',[x,10.73,z],[.36,.73,.055]);
     window.rotation.y=angle;
   }
-  torus(root,'#ffdbca',1.47,.07,[0,12.20,-.76]);
+  torus(root,'#f4cad0',1.47,.07,[0,12.20,-.76]);
   torus(root,'#eec99f',1.45,.07,[0,9.11,-.76]);
 
   // Peach-colored cornice and vertical pilasters break up flat cream walls.
   for (const side of [-1,1]) {
     for (const x of [4.56, 6.85]) {
-      put(root,'box','#d986a1',[side*x,4.44,4.46],[1.24,.15,.22]);
-      put(root,'box','#efc1ca',[side*x,1.08,4.48],[1.17,.13,.20]);
+      put(root,'box','#d982a2',[side*x,4.44,4.46],[1.24,.15,.22]);
+      put(root,'box','#ecc1c8',[side*x,1.08,4.48],[1.17,.13,.20]);
     }
     for (const x of [3.68,8.62]) {
-      put(root,'box','#f7d5d3',[side*x,2.56,4.42],[.20,3.54,.17]);
+      put(root,'box','#ecc3c9',[side*x,2.56,4.42],[.20,3.54,.17]);
     }
     flyingBanner(root,side*3.07,7.48,3.62,side<0?'#d8567c':'#e65d83',side);
     // Small round castle-side medallions (not hovering labels).
@@ -141,29 +141,29 @@ export function addHogwartsFilmArchitecture(castle) {
   const root=new THREE.Group();
   root.name='Hogwarts gothic film architectural pass';
   castle.add(root);
-  put(root,'box','#81756d',[0,7.95,-22.4],[7.5,15.9,6.0]);
-  put(root,'cone','#484651',[-.95,17.0,-22.4],[4.35,5.2,3.5]);
+  put(root,'box','#776a63',[0,7.95,-22.4],[7.5,15.9,6.0]);
+  put(root,'cone','#3f414a',[-.95,17.0,-22.4],[4.35,5.2,3.5]);
   // Tall off-center roofline and narrow clock-tower-like central spire.
   for (const [x,z,r,h] of [[-4.25,-22.25,1.25,18.0],[3.95,-23.8,1.03,14.7],[8.3,-24.9,1.05,15.3]]) {
-    put(root,'cylinder','#8b8076',[x,h/2,z],[r,h,r]);
-    put(root,'cylinder','#b7a68c',[x,h-.32,z],[r*1.16,.22,r*1.16]);
-    put(root,'cone','#464b55',[x,h+2.0,z],[r*1.25,4.4,r*1.25]);
+    put(root,'cylinder','#80756b',[x,h/2,z],[r,h,r]);
+    put(root,'cylinder','#a9957b',[x,h-.32,z],[r*1.16,.22,r*1.16]);
+    put(root,'cone','#373f4c',[x,h+2.0,z],[r*1.25,4.4,r*1.25]);
     put(root,'cone','#a89577',[x,h+4.4,z],[.12,.95,.12]);
   }
   for (const y of [4.15,7.4,10.65]) for (const x of [-2.70,-1.35,0,1.35,2.70])
     pointedWindow(root,x,y,-19.33,.45,1.58,
-      {frame:'#b7a28c',dark:'#4c5d68'});
+      {frame:'#b19a84',dark:'#4c5d68'});
   for (const side of [-1,1]) {
     // Flying buttress suggestions seen from the path, outside the walk lane.
     for(const z of [-18.8,-21.0,-23.1]) {
-      const piece=put(root,'box','#958779',[side*5.0,6.3,z],[.30,7.3,.35]);
+      const piece=put(root,'box','#847568',[side*5.0,6.3,z],[.30,7.3,.35]);
       piece.rotation.z=side*.20;
       put(root,'box','#b5a28a',[side*5.4,2.8,z],[.65,.30,.70]);
     }
   }
   // Stone battlements with small regular gaps read as real masonry from afar.
   for (let i=-6;i<=6;i++) {
-    put(root,'box','#b9a992',[i*.53,15.99,-19.22],[.39,.40,.47]);
+    put(root,'box','#9e8d7a',[i*.53,15.99,-19.22],[.39,.40,.47]);
   }
   root.userData.pureDecoration=true;
   batchStaticMeshes(root);
@@ -206,9 +206,9 @@ export function addArendelleFilmArchitecture(scene) {
   root.name='Arendelle Nordic palace film detail';
   scene.add(root);
   for(const [side,x,h,z] of [[-1,-15.7,11.8,-17.1],[1,15.7,10.7,-17.1]]){
-    put(root,'cylinder','#b1aca0',[x,h/2,z],[1.44,h,1.44]);
-    put(root,'cylinder','#e2d4b1',[x,h-.28,z],[1.6,.27,1.6]);
-    put(root,'cone','#4b978f',[x,h+1.75,z],[1.89,3.4,1.89]);
+    put(root,'cylinder','#b6aa9c',[x,h/2,z],[1.44,h,1.44]);
+    put(root,'cylinder','#dfceae',[x,h-.28,z],[1.6,.27,1.6]);
+    put(root,'cone','#438c88',[x,h+1.75,z],[1.89,3.4,1.89]);
     put(root,'cone','#eee0b5',[x,h+3.52,z],[.12,.69,.12]);
     for(const y of [4.0,6.4,8.8]){
       pointedWindow(root,x,y,z+1.46,.40,1.18,
@@ -220,8 +220,8 @@ export function addArendelleFilmArchitecture(scene) {
     }
   }
   // A pointed great gable behind the current gateway makes a roof focal point.
-  put(root,'box','#baad9c',[0,8.80,-17.6],[6.7,4.5,4.0]);
-  put(root,'cone','#497e80',[0,12.35,-17.6],[4.15,3.75,3.5]);
+  put(root,'box','#b8a99b',[0,8.80,-17.6],[6.7,4.5,4.0]);
+  put(root,'cone','#467c7e',[0,12.35,-17.6],[4.15,3.75,3.5]);
   put(root,'cone','#e7d6ab',[0,14.52,-17.6],[.13,.90,.13]);
   for (const x of [-2.0,0,2.0]) pointedWindow(root,x,9.2,-15.52,.47,1.63,
     {frame:'#d7c8b3',dark:'#547989'});

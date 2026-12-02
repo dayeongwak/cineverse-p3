@@ -8,8 +8,6 @@ import { SIGNATURE_HERO_IDS } from './worlds/hero-silhouettes.js';
 const WORLDS = {
   lobby:{name:'영화관 기본 모습',top:'#373441',floor:'#64545f',key:'#fff0dd',fill:'#d9c9ed'},
   wizard:{name:'해리 포터',top:'#2b3148',floor:'#5c4550',key:'#ffdfb2',fill:'#aab9d9'},
-  spirit:{name:'센과 치히로',top:'#4c343e',floor:'#744b49',key:'#ffcd9e',fill:'#b8c4d6'},
-  emotion:{name:'인사이드 아웃',top:'#5c4276',floor:'#625383',key:'#ffedcd',fill:'#b5c6ff'},
   mario:{name:'슈퍼 마리오',top:'#3767a0',floor:'#7ba5a9',key:'#fff0bd',fill:'#c9e7ff'},
   frozen:{name:'겨울왕국',top:'#36536b',floor:'#66849c',key:'#d8f1ff',fill:'#a0b4ff'},
 };

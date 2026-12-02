@@ -4,40 +4,11 @@
 //   { type: 'box', lo: [x, z], hi: [x, z], height }      from an AABB (houses, cars, fences)
 //   { type: 'circle', c: [x, z], r, height }            a trunk (trees)
 import * as THREE from 'three';
+import { pushOut, moveCircleSwept } from './collision-core.js';
+export { pushOut, moveCircleSwept };
 
 // Move a circle (pos.xz, radius) out of every collider. Sliding along walls comes
 // for free: only the component into the wall is removed.
-export function pushOut(pos, radius, colliders) {
-  let px = pos.x, pz = pos.z;
-  for (const c of colliders) {
-    if (c.type === 'box') {
-      const qx = Math.min(Math.max(px, c.lo[0]), c.hi[0]);   // closest point of the box
-      const qz = Math.min(Math.max(pz, c.lo[1]), c.hi[1]);
-      const dx = px - qx, dz = pz - qz;
-      const dist = Math.hypot(dx, dz);
-      if (dist >= radius) continue;
-      if (dist > 1e-9) {                        // outside the box, but too close
-        px = qx + (dx / dist) * radius; pz = qz + (dz / dist) * radius;
-      } else {                                  // centre inside: leave by the nearest side
-        const gaps = [px - c.lo[0], c.hi[0] - px, pz - c.lo[1], c.hi[1] - pz];
-        const k = gaps.indexOf(Math.min(...gaps));
-        if (k === 0) px = c.lo[0] - radius;
-        else if (k === 1) px = c.hi[0] + radius;
-        else if (k === 2) pz = c.lo[1] - radius;
-        else pz = c.hi[1] + radius;
-      }
-    } else {
-      const dx = px - c.c[0], dz = pz - c.c[1];
-      const dist = Math.hypot(dx, dz);
-      if (dist < c.r + radius) {
-        const nx = dist > 1e-9 ? dx / dist : 1, nz = dist > 1e-9 ? dz / dist : 0;
-        px = c.c[0] + nx * (c.r + radius); pz = c.c[1] + nz * (c.r + radius);
-      }
-    }
-  }
-  pos.x = px; pos.z = pz;
-  return pos;
-}
 
 export class Ball {
   static RADIUS = 0.18;      // m

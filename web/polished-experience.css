@@ -1,13 +1,13 @@
 /* Movie Worlds / visual hierarchy pass.
    Keeps the 3D scene visible and the same calm surfaces across all worlds. */
 :root {
-  --mw-surface: #242830ed;
-  --mw-surface-solid: #252931;
-  --mw-surface-raised: #323841;
-  --mw-outline: #bda77e66;
-  --mw-text: #f4f0e8;
-  --mw-secondary: #c7c4c2;
-  --mw-accent: #e6c58c;
+  --mw-surface: rgba(28,32,44,0.92);
+  --mw-surface-solid: #1e2432;
+  --mw-surface-raised: #2a3241;
+  --mw-outline: rgba(232, 208, 160, 0.42);
+  --mw-text: #f8f2e8;
+  --mw-secondary: #d0c8bb;
+  --mw-accent: #f2d18f;
 }
 
 /* Gameplay elements should be readable but not dominate the environment. */
@@ -137,4 +137,53 @@ body .cinema-info-card button {
 
 @media (prefers-reduced-motion: reduce) {
   body .world-dialogue-buttons button { transition: none; }
+}
+
+
+body {
+  accent-color: var(--mw-accent);
+}
+
+body :is(button, select, input) {
+  transition: box-shadow .18s ease, border-color .18s ease, background .18s ease, transform .18s ease;
+}
+
+body :is(button, .world-map-compact, .world-dialogue, .world-map-dialog, .journey-hud, .kart-hud, .mission-notice, .story-objective, #guided-story-tracker, .world-location-prompt) {
+  backdrop-filter: blur(10px);
+}
+
+body .story-objective,
+body #guided-story-tracker {
+  border-radius: 16px !important;
+  padding: 12px 14px !important;
+  box-shadow: 0 18px 42px rgba(5, 8, 14, 0.38) !important;
+}
+
+body .journey-hud,
+body .kart-hud {
+  border-radius: 16px;
+  border-color: rgba(241, 209, 146, 0.34);
+  background: linear-gradient(180deg, rgba(35, 27, 55, 0.94), rgba(20, 24, 35, 0.95));
+  box-shadow: 0 18px 38px rgba(7, 10, 16, 0.36);
+}
+
+body .world-map-pane canvas,
+body .world-map-compact canvas {
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
+}
+
+body .world-location-prompt strong,
+body .kart-hud strong,
+body .journey-title {
+  letter-spacing: .01em;
+}
+
+body .world-dialogue-buttons button:active,
+body .cinema-info-card button:active,
+body #help-close:active {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body :is(button, select, input) { transition: none; }
 }

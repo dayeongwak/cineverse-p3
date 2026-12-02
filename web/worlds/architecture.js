@@ -1,3 +1,5 @@
+import { addFilmLocationEnhancements } from './film-location-enhancements.js';
+import { addFilmSignatureDetails } from './film-signature-details.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createStage } from './stage.js';
@@ -12,6 +14,8 @@ import { createTrainBoards, collectTrainRoutes } from './train-boarding.js';
 import { placePipe } from './warp-pipe.js';
 import { addEdgeContinuity } from './edge-continuity.js';
 import { isAbstractPeachCastleGate } from './peach-castle-entry.js';
+import { addFilmSkyDetails } from './film-sky-details.js';
+import { shouldBuildAutomaticDoor } from './automatic-door-policy.js';
 
 const palette = (sky, ground, wall, trim, wood, lamp, fog, brightness, sheet) =>
   ({ sky, ground, wall, trim, wood, lamp, fog, brightness, sheet });
@@ -33,9 +37,9 @@ export const THEMES = {
   inside: palette('#a28cbe','#c8bcdd','#9986b6','#e2d1e9','#a584b0','#fdedce',.016,1.42,'smooth'),
   mind: palette('#947eb3','#b3a3d0','#8e7ca5','#e3c4e8','#9673a9','#fce0a5',.017,1.43,'smooth'),
   darkMind: palette('#655e7a','#8c7d9f','#655f80','#ada0c2','#766285','#d6a4d2',.027,1.08,'smooth'),
-  marioMeadow: palette('#91d5fd','#81c76b','#f7dbe4','#ffe5ca','#bd866c','#fff2ca',.005,1.50,'smooth'),
+  marioMeadow: palette('#75c8f4','#42b653','#f5bbcf','#ffe8bf','#b47356','#fff8ed',.003,1.26,'smooth'),
   marioCastle: palette('#edd7ec','#f8e4d7','#efb6c6','#fff2e0','#c28a78','#ffe0ac',.010,1.41,'stone'),
-  marioJungle: palette('#80d5cb','#958456','#879b66','#f5cf79','#8d5c36','#ffe999',.012,1.58,'wood'),
+  marioJungle: palette('#79c9dc','#64a46c','#689668','#e6d69c','#816246','#fff3d8',.010,1.40,'wood'),
   marioSpace: palette('#29265d','#514682','#685483','#d5c0fb','#7a61b0','#ffeab1',.005,1.36,'smooth'),
   marioVolcano: palette('#70354b','#4d3448','#564152','#d2876d','#594151','#ffc36e',.015,1.47,'stone'),
   arendelle: palette('#a5d2e7','#b5c8bb','#b9a393','#e1c8a3','#82695a','#ffe6bd',.013,1.48,'wood'),
@@ -146,9 +150,15 @@ export function gateFrame(ctx, gate) {
     if (gate.style==='lift' || gate.style==='rail' || gate.style==='boat') {
       for(const side of [-1,1]) s.box(theme.trim,side*(gate.width*.5+.15),1.54,0,.27,3.08,.34,center);
       s.box(theme.trim,0,3.1,0,gate.width+.45,.30,.34,center);
-      const door=s.box(gate.style==='lift'?'#77574b':theme.wood,0,1.46,-.025,gate.width-.15,2.87,.12,center);
-      for(let i=1;i<5;i++)s.box(theme.trim,-gate.width*.5+i*gate.width/5,1.46,.06,.048,2.87,.047,center);
+      const movingPanel=new THREE.Group();
+      movingPanel.name='Automatic sliding door';
+      center.add(movingPanel);
+      const door=s.box(gate.style==='lift'?'#77574b':theme.wood,0,1.46,-.025,gate.width-.15,2.87,.12,movingPanel);
+      for(let i=1;i<5;i++)s.box(theme.trim,-gate.width*.5+i*gate.width/5,1.46,.06,.048,2.87,.047,movingPanel);
       door.name=gate.label;
+      if (shouldBuildAutomaticDoor(gate,ctx.area)) {
+        (s.group.userData.autoDoors??=[]).push({gate,kind:'slide',panel:movingPanel,open:0});
+      }
     } else {
       const height = gate.h ?? Math.max(3.13,gate.width*.64+1.74);
       archFrame(ctx,center,gate.width,height,theme.trim);
@@ -162,6 +172,27 @@ export function gateFrame(ctx, gate) {
         const lid=s.box(theme.wood,0,.07,1.1,gate.width*.81,.17,2.14,center);
         lid.rotation.y=.06;
         s.box(theme.trim,0,.18,1.1,gate.width*.60,.053,.075,center);
+      }
+      if (shouldBuildAutomaticDoor(gate,ctx.area)) {
+        const width=Math.min(3.2,Math.max(1.25,gate.width-.32));
+        const doorHeight=Math.min(2.72,Math.max(2.45,height-.42));
+        const half=width*.5;
+        const hinges=[];
+        for(const side of [-1,1]) {
+          const hinge=new THREE.Group();
+          hinge.position.set(side*half,0,.045);
+          hinge.name='Automatic door hinge';
+          center.add(hinge);
+          const panel=s.box(theme.wood,-side*half*.5,doorHeight*.5,0,
+            half-.018,doorHeight,.10,hinge);
+          panel.name='Automatic door leaf';
+          panel.material=surfaceMaterial(ctx,theme.wood,[half,doorHeight],'wood');
+          const rail=s.box(theme.trim,-side*half*.5,.74,.073,
+            half*.76,.044,.015,hinge);
+          rail.castShadow=false;
+          hinges.push(hinge);
+        }
+        (s.group.userData.autoDoors??=[]).push({gate,kind:'hinge',hinges,open:0});
       }
     }
   } else {
@@ -438,9 +469,12 @@ export function createLocation(group, spec, world) {
   if (!spec.indoor) addEdgeContinuity(ctx,world);
   const trainBoards=createTrainBoards(ctx,world);
   decorateFilm(ctx,world);
+  addFilmSkyDetails(ctx,world);
   // Removed optional art-detail stack to stabilize FPS and visual clarity.
   decorateHeroLandmarks(ctx,world);
   decorateFilmSetpieces(ctx,world);
+  addFilmLocationEnhancements(ctx,world);
+  addFilmSignatureDetails(ctx,world);
   const trainRoutes=collectTrainRoutes(trainBoards,ctx.trainBodies);
   return { ...ctx, group, colliders, lighting, trainBoards, trainRoutes };
 }

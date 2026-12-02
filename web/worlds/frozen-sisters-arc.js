@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { dialogueCue } from './dialogue-performance.js';
-import { FROZEN_SCRIPT, FROZEN_CASTLE_PAUSES,
-  readFrozenStep, saveFrozenStep } from './frozen-sisters-story-data.js';
+import { FROZEN_SCRIPT, migrateFrozenAutoplayStep, saveFrozenStep } from './frozen-sisters-story-data.js';
 
 const after = (x, min, max) => Math.max(min, Math.min(max, x));
 const easing = t => { const x = after(t, 0, 1); return x*x*(3-2*x); };
@@ -46,7 +45,7 @@ function createStoryCard() {
   layer.hidden = true;
   layer.setAttribute('role','dialog');
   layer.setAttribute('aria-modal','true');
-  layer.setAttribute('aria-label','겨울왕국 인터랙티브 스토리');
+  layer.setAttribute('aria-label','겨울왕국 엘사의 연속 스토리');
   const card = document.createElement('section');
   card.className = 'frozen-story-dialog';
   const heading = document.createElement('div');
@@ -61,7 +60,7 @@ function createStoryCard() {
   actions.className = 'frozen-story-actions';
   const hint = document.createElement('div');
   hint.className = 'frozen-story-hint';
-  hint.textContent = '대사와 선택지는 원작의 문장을 그대로 옮기지 않고 새로 작성했어.';
+  hint.textContent = '엘사의 이야기가 버튼 없이 연속으로 재생됩니다.';
   card.append(heading, who, line, actions, hint);
   layer.append(card);
   document.body.append(layer);
@@ -127,13 +126,13 @@ function frostPulse(room) {
 
 /** Interactive playable-story controller. No eager loading of distant rooms. */
 export function createFrozenSistersArc({ context, travel, notify }) {
-  let step = readFrozenStep();
+  let step = migrateFrozenAutoplayStep();
   let scene = '';
   let index = 0;
   let slideSeconds = 0;
   let sceneTime = 0;
   let gloveTime = 0;
-  let promptForPause = -1;
+  let finaleSeconds = 0;
   let ballFrost = null;
   let glove = null;
   let choice = 'comfort';
@@ -186,31 +185,34 @@ export function createFrozenSistersArc({ context, travel, notify }) {
     if (!isFrozen()) return;
     prepareRoomProps(current().room);
     syncActorVisibility();
+    // The original story always opens with Elsa inside Arendelle Castle.
+    // Previously the mountain's autonomous NPC and stale map roster made her
+    // appear to start there before the coronation scene was played.
     if (area === 'market' && step === 'ballroom' && !firstGuideShown) {
       firstGuideShown = true;
-      message('대관식 이야기가 아렌델 성에서 시작돼! Tab 지도로 「대관식 연회장」에 가서 안나·엘사·한스와 대화해 봐.');
+      message('❄ 엘사는 지금 아렌델 성 대관식 연회장에 있어! Tab 지도에서 ❄ 엘사 표시를 눌러 대관식 장면을 만나 봐.');
+    }
+    if (area === 'ballroom' && step === 'ballroom' && scene !== 'ballroom') {
+      // Reaching the coronation room is enough: no dialogue buttons needed.
+      startBallroom();
     }
     if (area === 'iceHall' && step !== 'complete') {
-      message('얼음 궁전의 본격적인 건설 장면은 대관식 이야기 후 북쪽 산에서 시작할 수 있어. Tab 지도로 연회장을 방문해 봐.');
+      message('아직 얼음 궁전 건설 전이야. ❄ 지도에 표시된 아렌델 성에서 엘사의 대관식을 먼저 봐.');
     }
-    if (area === 'mountain') {
-      if (step === 'ballroom') message('엘사는 아직 아렌델 성에 있어. 먼저 Tab 지도로 대관식 연회장에 가서 이야기를 시작해 줘.');
-      // The old one-click show is replaced by this story, including for old saves.
-      if (step === 'ballroom' || step === 'mountain' || step === 'glove') castle()?.reset();
-      if (step === 'mountain') mountainIntro();
-      if (step === 'glove') gloveIntro();
-      if (step === 'magic') {
-        const ice = castle();
-        if (ice?.running) {
-          scene = 'castle';
-          if (ice.paused) { promptForPause = ice.seconds; pauseDialogue(ice.seconds); }
-          else message('엘사의 얼음 궁전이 계속 만들어지고 있어. 자유롭게 걸으며 관찰해 봐.');
-        } else if (!ice?.completed) {
-          show('엘사', '조금 전에 멈춘 마법을 다시 이어 갈까? 계단부터 차근차근 만들어 보자.', [
-            ['얼음 궁전 마법 이어가기', beginCastle], ['잠깐 둘러볼게', close],
-          ]);
-        } else { finished(); }
-      }
+    if (area !== 'mountain') return;
+    if (step === 'ballroom') {
+      castle()?.reset();
+      message('엘사는 아직 아렌델 성에 있어. Tab 지도에서 ❄ 엘사 아이콘이 있는 대관식 연회장을 찾아가 줘.');
+    } else if (step === 'mountain') {
+      castle()?.reset();
+      mountainIntro();
+    } else if (step === 'glove') {
+      castle()?.reset();
+      throwGlove();
+    } else if (step === 'magic') {
+      const ice = castle();
+      if (ice?.completed) finished();
+      else beginCastle(); // Recover interrupted construction without a click.
     }
   }
   function syncActorVisibility() {
@@ -220,7 +222,8 @@ export function createFrozenSistersArc({ context, travel, notify }) {
     if (!area) return;
     for(const actor of room?.cast?.actors ?? []) {
       if (actor.id === 'elsa' && area === 'ballroom') actor.model.visible = step === 'ballroom';
-      if (actor.id === 'elsa' && area === 'mountain') actor.model.visible = step !== 'ballroom';
+      if (actor.id === 'elsa' && area === 'court') actor.model.visible = false;
+      if (actor.id === 'elsa' && area === 'mountain') actor.model.visible = step !== 'ballroom' && step !== 'complete';
       if (actor.id === 'elsa-icehall' && area === 'iceHall') actor.model.visible = step === 'complete';
     }
   }
@@ -228,171 +231,141 @@ export function createFrozenSistersArc({ context, travel, notify }) {
   function startBallroom() {
     if (!isFrozen() || stage() !== 'ballroom') return;
     if (step === 'complete') save('ballroom');
-    scene='ballroom'; index=0; slideSeconds=0; sceneTime=0;
+    choice = 'elsa';
+    scene = 'ballroom';
+    index = 0;
+    slideSeconds = 0;
+    sceneTime = 0;
     prepareRoomProps(current().room);
     showBallroom();
   }
   function showBallroom() {
     const beat = FROZEN_SCRIPT[index];
-    if (!beat) return;
+    if (!beat) { leavePalace(); return; }
     slideSeconds = 0;
-    const next = () => {index++; if(index < FROZEN_SCRIPT.length)showBallroom(); else leavePalace();};
-    const back = () => {close();message('대관식 장면은 연회장에서 엘사나 안나에게 다시 말을 걸면 볼 수 있어.');};
-    if (beat.action === 'choose') {
-      show('플레이어',beat.line, [
-        ['안나의 마음을 들어 주기',()=>{choice='anna';next();}],
-        ['엘사에게 차분히 말 걸기',()=>{choice='elsa';next();}],
-      ]);
-    } else {
-      show(beat.who,beat.line, [
-        [beat.action === 'leave' ? '엘사를 따라 북쪽 산으로' : '이야기 계속',next],
-        ['잠시 장면 닫기',back],
-      ]);
-      if (beat.action === 'leave') ui.actions.querySelector('button').disabled = true;
-    }
+    // A subtitle-only, timed cutscene; no next/continue/choice buttons.
+    show(beat.who, beat.line, []);
   }
   function leavePalace() {
-    scene='';
     close();
     save('mountain');
-    message('엘사가 성을 떠났어. 눈보라가 향하는 북쪽 산으로 따라가자.');
+    message('엘사가 아렌델 성을 떠나 북쪽 산에 도착했어. 장갑을 벗고 성을 만드는 장면이 자동으로 이어져.');
     if (!travel('mountain')) {
-      message('자동 이동을 완료하지 못했어. Tab 지도에서 「북쪽 산과 얼음궁전」을 선택해 줘.');
+      message('자동 이동에 실패했어. Tab 지도에서 ❄ 엘사가 있는 「북쪽 산과 얼음궁전」을 눌러 이어서 봐.');
     }
   }
   function mountainIntro() {
     if (!isFrozen() || stage() !== 'mountain') return;
-    scene='mountain';
-    show('엘사',choice === 'anna'
-      ? '안나의 마음을 듣고 싶었는데… 내 힘이 또 누군가를 놀라게 했어. 이곳에서는 나 자신을 숨기지 않아도 될까?'
-      : '네가 차분히 말해 줘서 고마워. 그래도 무서웠어. 여기서 내 힘을 다시 마주해 보고 싶어.', [
-        ['엘사에게 괜찮다고 말하기', () => {save('glove');gloveIntro();}],
-        ['잠깐 주변의 눈을 살펴보기', close],
-      ]);
-  }
-  function gloveIntro() {
-    if (!isFrozen() || stage() !== 'mountain') return;
-    scene='mountain';
-    show('엘사','오랫동안 장갑 안에 마음을 가둬 두었어. 이번에는 두려움 대신 마법을 선택해 볼게.', [
-      ['장갑을 하늘로 던지는 장면 보기', throwGlove],
-      ['엘사와 조금 더 이야기하기', ()=>show('플레이어','괜찮아. 서두르지 않아도 돼. 우리가 여기서 함께 지켜볼게.', [
-        ['장갑을 벗어 보자',throwGlove], ['다음에 계속하기',close],
-      ])],
-    ]);
+    scene = 'mountain-intro';
+    sceneTime = 0;
+    show('엘사', choice === 'anna'
+      ? '안나의 마음을 알지만, 지금은 내 힘을 마주할 시간이 필요해. 이 산에서 자유롭게 얼음 마법을 펼쳐 볼래.'
+      : '이제 숨지 않을 거야. 장갑을 벗고 내 힘으로 얼음 성을 지어 볼게.', []);
   }
   function throwGlove() {
     close();
-    scene='glove-flight';
+    if (!isFrozen() || stage() !== 'mountain') return;
+    scene = 'glove-flight';
     save('glove');
-    gloveTime=0;
-    sceneTime=0;
-    gloveThrown=true;
+    gloveTime = 0;
+    sceneTime = 0;
+    gloveThrown = true;
     prepareRoomProps(current().room);
-    if (glove) { glove.root.visible=true;glove.fabric.opacity=1; }
-    message('엘사가 장갑을 벗어 하늘로 날려 보내고 있어!');
-  }
-  function afterThrow() {
-    scene='mountain';
-    show('엘사','찬 바람이 얼굴을 스쳐 가네. 이제 이 산에 얼음 계단을 만들어 볼까?', [
-      ['함께 얼음 계단 만들기',beginCastle],
-      ['눈꽃 마법을 한 번 더 구경하기',throwGlove],
-    ]);
+    if (glove) { glove.root.visible = true; glove.fabric.opacity = 1; }
+    message('엘사가 장갑을 벗어 하늘로 날리는 중 · 다음 얼음 성 건설 장면은 자동으로 시작돼.');
   }
   function beginCastle() {
     const ice = castle();
-    if (!ice) { message('이 장소에서 궁전 모델을 찾지 못했어. Tab 지도로 북쪽 산에 다시 들어가 줘.');return; }
-    close();
-    scene='castle';
-    save('magic');
-    promptForPause=-1;
-    if (ice.running) {if(ice.paused)ice.resume();}
-    else {ice.start({pauseAt:[...FROZEN_CASTLE_PAUSES]});}
-    ice.setVisible(true);
-    message('엘사의 손에서 얼음 마법이 뻗어 나와 계단, 성벽, 첨탑이 차례로 만들어져. 처음 몇 초는 엘사와 성이 함께 잘 보이도록 연출돼.');
-  }
-  function pauseDialogue(seconds) {
-    if (Math.abs(seconds - 7.7) < .08) {
-      show('엘사','눈꽃 무늬가 산 아래로 퍼지고 얼음 계단이 솟아났어. 이제 더 넓은 벽을 세워 볼래?', [
-        ['계단을 따라 성벽까지 확장해 줘',()=>continueMagic('blue')],
-        ['보랏빛 얼음으로 반짝이게 해 줘',()=>continueMagic('violet')],
-      ]);
-    } else if (Math.abs(seconds - 13.4) < .08) {
-      show('엘사','거대한 얼음벽과 기둥이 올라왔어. 다음은 하늘을 향한 탑이야.', [
-        ['높은 첨탑을 만들어 줘',()=>continueMagic()],
-        ['조금 더 섬세한 눈꽃을 부탁해',()=>continueMagic('violet')],
-      ]);
-    } else {
-      show('엘사','얼음 탑이 거의 완성됐어. 마지막 눈꽃을 하늘로 흩날리게 하자.', [
-        ['마지막 마법을 함께 완성하기',()=>continueMagic()],
-      ]);
+    if (!ice) {
+      close();
+      message('얼음 궁전 모델을 찾지 못했어. Tab 지도에서 북쪽 산을 다시 선택해 줘.');
+      return;
     }
-  }
-  function continueMagic(color) {
-    if (color) castle()?.setAccent(color);
     close();
-    scene='castle';
-    sceneTime=0;
-    castle()?.resume();
+    scene = 'castle';
+    sceneTime = 0;
+    save('magic');
+    if (ice.running) {
+      if (ice.paused) ice.resume();
+    } else if (!ice.completed) {
+      // Deliberately NO pauseAt: stairs, walls, spires and snowflakes complete
+      // in a continuous 23.5-second timeline without any extra input.
+      ice.start();
+    }
+    ice.setVisible(true);
+    message('❄ 엘사가 눈꽃 바닥 → 얼음 계단 → 성벽 → 첨탑을 멈추지 않고 한 번에 만들어!');
   }
   function finished() {
-    scene='finished';
+    if (step === 'complete') return;
     save('complete');
-    show('엘사','내가 상상했던 얼음 궁전이 눈앞에 있어! 여기까지 함께해 줘서 고마워. 안나에게도 언젠가 내 진심을 전하고 싶어.', [
-      ['엘사와 궁전 내부로 들어가기',()=>{close();if(!travel('iceHall'))message('Tab 지도에서 「얼음궁전 눈꽃 홀」로 이동해 줘.');}],
-      ['아렌델의 안나에게 소식 전하기',()=>{close();if(!travel('ballroom'))message('Tab 지도에서 대관식 연회장으로 가 줘.');}],
-      ['완성된 성을 조금 더 감상하기',close],
-    ]);
+    scene = 'epilogue';
+    sceneTime = 0;
+    finaleSeconds = 0;
+    show('엘사', '드디어 얼음 성이 완성됐어! 이제는 나 자신을 숨기지 않을 거야. 궁전 내부로 들어가 자유롭게 둘러봐.', []);
+    message('❄ 엘사의 얼음 궁전 완성! Tab 지도에서 「얼음궁전 눈꽃 홀」로 들어갈 수 있어.');
   }
   function restart() {
     close();
     save('ballroom');
-    gloveThrown=false;
+    gloveThrown = false;
     const c = current().worlds?.find(w => w.id === 'frozen')?.rooms?.get('mountain')?.elsaCastle;
     c?.reset();
-    if (stage() !== 'ballroom') {
-      if (!travel('ballroom'))message('Tab 지도에서 「대관식 연회장」으로 이동해 줘.');
+    if (stage() !== 'ballroom' && !travel('ballroom')) {
+      message('Tab 지도에서 ❄ 대관식 연회장을 선택해 다시 시작해 줘.');
+      return;
     }
-    if (stage() === 'ballroom') startBallroom();
-    else message('대관식 연회장에서 안나 또는 엘사에게 말을 걸어 첫 장면을 시작해 줘.');
+    if (stage() === 'ballroom' && scene !== 'ballroom') startBallroom();
   }
 
   function options(actor) {
     if (!isFrozen() || !actor) return [];
     const id = actor.id;
     if (stage() === 'ballroom') {
-      if ((id === 'anna' || id === 'elsa' || id === 'hans') && step === 'ballroom')
-        return [['🎬 안나·한스·엘사의 대관식 갈등 장면 시작',startBallroom]];
-      if (id === 'anna' && step !== 'ballroom') return [
-        ['엘사가 어떻게 지내는지 이야기하기',()=>show('안나',step === 'complete'
-          ? '정말 얼음 궁전을 만들었구나! 언니와 다시 이야기를 나눌 수 있으면 좋겠어.'
-          : '언니를 찾아 주고 있어? 나도 걱정이 돼. 북쪽 산으로 갔다고 들었어.',
-          [['대화 마치기',close]])],
-        ...(step==='complete'?[['🎞️ 대관식부터 다시 보기',restart]]:[]),
+      if (['anna','elsa','hans'].includes(id) && step === 'ballroom')
+        return [['🎬 엘사 대관식부터 얼음 성 건설까지 이어서 보기', startBallroom]];
+      if (id === 'anna' && step === 'complete') return [
+        ['엘사가 완성한 얼음 성 이야기', () => show('안나',
+          '언니가 혼자 멋진 성을 만들었다고? 나도 가서 직접 보고 싶어!', [['대화 마치기', close]])],
+        ['🎞️ 엘사의 이야기 처음부터 다시 보기', restart],
       ];
     }
-    if (stage() === 'mountain' && id === 'elsa') {
-      if (step === 'mountain') return [['❄ 엘사의 마음을 듣고 장갑 던지기',mountainIntro]];
-      if (step === 'glove') return [['🧤 장갑을 하늘로 던져 마법 시작',gloveIntro]];
-      if (step === 'magic') return [[castle()?.paused ? '✨ 멈춘 얼음 궁전 마법 이어가기' : '✨ 얼음 궁전 장면 다시 보기', beginCastle]];
-      if (step === 'complete') return [['✨ 완성된 궁전 이야기',finished], ['🎞️ 처음부터 다시 보기',restart]];
+    if (stage() === 'mountain' && id === 'elsa' && step !== 'ballroom') {
+      if (step === 'complete') return [
+        ['❄ 완성된 얼음 성 이야기', () => show('엘사',
+          '고마워! 내부도 둘러봐. Tab 지도의 얼음궁전 눈꽃 홀로 들어갈 수 있어.', [['알겠어', close]])],
+        ['🎞️ 대관식부터 한 번 더 보기', restart],
+      ];
+      return [['❄ 엘사의 얼음 성 연속 장면 재생', () => {
+        if (step === 'mountain') mountainIntro();
+        else if (step === 'glove') throwGlove();
+        else if (step === 'magic') beginCastle();
+      }]];
     }
     if (stage() === 'iceHall' && id === 'elsa-icehall' && step === 'complete')
-      return [['❄ 얼음 궁전이 완성된 소감 듣기',()=>show('엘사','이제 내 모습 그대로 살아갈 용기가 생겼어. 안나와도 다시 이야기할게.',[['정말 멋진 궁전이야',close]])], ['🎞️ 대관식 장면 다시 보기',restart]];
+      return [
+        ['❄ 완성된 얼음 궁전 이야기', () => show('엘사',
+          '자유롭게 지낸다는 게 이렇게 기분 좋은 일인 줄 몰랐어.', [['정말 멋진 궁전이야', close]])],
+        ['🎞️ 대관식부터 다시 보기', restart],
+      ];
     return [];
   }
 
   function update(dt, time) {
     if (!isFrozen()) return;
     syncActorVisibility();
-    if (scene === 'castle' || scene === 'glove-flight') sceneTime += Math.max(0, dt);
-    else sceneTime = 0;
+    if (['castle','glove-flight','mountain-intro','epilogue'].includes(scene)) sceneTime += Math.max(0, dt);
+    if (scene === 'epilogue' && sceneTime > 4.1) { close(); }
+    if (scene === 'mountain-intro' && sceneTime > 2.6) { throwGlove(); }
+
     const room = current().room;
     if (stage() === 'ballroom' && scene === 'ballroom') {
       const frame = FROZEN_SCRIPT[index];
-      slideSeconds += dt;
-      if (index === FROZEN_SCRIPT.length - 1 && slideSeconds > 1.8) {
-        const follow = ui.actions.querySelector('button');
-        if (follow) follow.disabled = false;
+      slideSeconds += Math.max(0, dt);
+      const beatDuration = index === FROZEN_SCRIPT.length - 1 ? 3.2 : 2.65;
+      if (slideSeconds >= beatDuration) {
+        index++;
+        if (index >= FROZEN_SCRIPT.length) { leavePalace(); return; }
+        showBallroom();
       }
       const positions = {
         elsa:[-2.6, index>=6 ? Math.min(4.6, -1.9 + slideSeconds*2.4) : -1.9],
@@ -443,32 +416,47 @@ export function createFrozenSistersArc({ context, travel, notify }) {
           p.rotation.set(t*4,t*7,t*3);
           glove.fabric.opacity = after((1-t)*2,0,1);
         }
-        if(gloveTime>=3.35){scene='';if(glove)glove.root.visible=false;afterThrow();}
+        if(gloveTime>=3.35){if(glove)glove.root.visible=false;beginCastle();}
       } else if(glove)glove.root.visible=false;
       const ice=castle();
       if(scene==='castle' && ice) {
-        if(ice.paused && promptForPause!==ice.seconds){
-          promptForPause=ice.seconds;
-          pauseDialogue(ice.seconds);
-        } else if(ice.completed && step!=='complete')finished();
+        // Migrate old interrupted scenes: resume any saved internal pause
+        // automatically, even if the user never clicks the story UI.
+        if(ice.paused) ice.resume();
+        if(ice.completed && step!=='complete') finished();
       }
     }
   }
   function poseCamera(camera, adjustCamera) {
-    // Give the player a short establishing shot so Elsa and the growing palace
-    // are readable together, then quickly return full control.
-    const castleIntro = scene === 'castle' && sceneTime < 2.8;
-    if(!isUiOpen() && scene!=='glove-flight' && !castleIntro)return false;
-    const inBallroom=stage()==='ballroom';
-    const focus=inBallroom ? stagedFocus.set(0,1.65,-1.4):
-      castleIntro ? stagedFocus.set(-.25,2.8,-4.8) :
-      stagedFocus.set(0,scene==='castle'?3.3:scene==='glove-flight' ? 2.4 + 4.2*Math.sin(Math.PI*after(gloveTime/3.3,0,1)) : 1.7,
-        scene==='castle'?-11:2.0);
-    const target=inBallroom?cameraPosition.set(1.3,3.6,8.5):
-      castleIntro ? cameraPosition.set(7.7,4.9,8.4) :
-      cameraPosition.set(scene==='castle'?9.8:4.9,scene==='castle'?7.2:3.5,scene==='castle'?11:11.0);
-    camera.position.lerp(target, castleIntro ? .10 : .12);
-    camera.lookAt(focus);
+    // Keep a continuous cinematic camera throughout the palace construction.
+    // At no point should the scene cut back to an unrelated player view,
+    // leaving the next part of the castle out of frame.
+    const building = scene === 'castle';
+    if (!isUiOpen() && scene !== 'glove-flight' && !building) return false;
+    const inBallroom = stage() === 'ballroom';
+    if (building) {
+      const seconds = castle()?.seconds ?? sceneTime;
+      const rise = easing((seconds - 4.5) / 9.2);
+      const spires = easing((seconds - 12.8) / 8.0);
+      cameraPosition.set(7.7 + 5.4 * spires,
+        4.9 + 3.8 * rise + 3.1 * spires,
+        8.4 + 2.3 * rise + 1.4 * spires);
+      stagedFocus.set(-.25 * (1 - rise),
+        2.8 + 3.5 * rise + 4.0 * spires,
+        -4.8 - 9.5 * rise - 3.3 * spires);
+    } else if (inBallroom) {
+      stagedFocus.set(0,1.65,-1.4);
+      cameraPosition.set(1.3,3.6,8.5);
+    } else if (scene === 'epilogue') {
+      stagedFocus.set(0,9,-17);
+      cameraPosition.set(12.3,9.1,12.4);
+    } else {
+      stagedFocus.set(0,scene==='glove-flight'
+        ? 2.4 + 4.2*Math.sin(Math.PI*after(gloveTime/3.3,0,1)) : 1.7,2.0);
+      cameraPosition.set(4.9,3.5,11.0);
+    }
+    camera.position.lerp(cameraPosition, .105);
+    camera.lookAt(stagedFocus);
     return true;
   }
   function handleKey(event) {
@@ -483,6 +471,6 @@ export function createFrozenSistersArc({ context, travel, notify }) {
   }
   function leaveWorld() { close(); scene=''; if(glove)glove.root.visible=false; }
   return {options,onEnter,update,poseCamera,handleKey,leaveWorld,restart,
-    get step(){return step;},get busy(){return isUiOpen()||scene==='glove-flight';},
+    get step(){return step;},get busy(){return isUiOpen()||scene==='glove-flight'||scene==='castle';},
   };
 }

@@ -32,8 +32,8 @@ test('guided quest tracker remains visible while the legacy duplicate objective 
   assert.match(css, /\.story-objective:not\(#guided-story-tracker\)/);
   assert.doesNotMatch(css, /body:has\(#guided-story-tracker:not\(\[hidden\]\)\) \.story-objective \{/);
 });
-test('help lists current three worlds and the actual magic/item keyboard keys', () => {
-  assert.match(html, /해리 포터·슈퍼 마리오·겨울왕국/);
+test('help keeps essential controls without duplicate assignment explanation', () => {
+  assert.doesNotMatch(html, /컴퓨터그래픽스 과제야|이 프로젝트의 목적/);
   assert.match(html, /호그와트 U \/ Q/);
   assert.match(html, /마리오 카트 Q \/ F/);
   assert.doesNotMatch(html, /목욕탕의 밤·황혼 전환/);

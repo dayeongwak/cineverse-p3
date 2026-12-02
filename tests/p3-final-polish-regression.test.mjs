@@ -15,7 +15,8 @@ test('Gallery is outside the screening room and includes report outline',()=>{
   assert.doesNotMatch(room,/projectShowcase\.position/);
   assert.doesNotMatch(room,/data-action="gallery"/);
   assert.match(core,/function lobbyProjectGalleryAction/);
-  for (const term of ['서론','본론','결론','문제 정의','디자인 과정','PBR','성능 개선','아쉬운 점','향후 계획','MoSCoW','Starter Pack'])
+  assert.doesNotMatch(gallery, /보고서에는|AI 사용 내역|cpg-footer/);
+  for (const term of ['서론','본론','결론','문제 정의','디자인 과정','PBR','성능 개선','아쉬운 점','향후 계획','Starter Pack'])
     assert.ok(gallery.includes(term),`${term} not found`);
 });
 

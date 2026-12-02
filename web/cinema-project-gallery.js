@@ -44,27 +44,27 @@ export function createCinemaProjectGallery() {
         <p class="cpg-eyebrow">CINEVERSE / MAKING OF</p>
         <h2 id="cpg-title">영화 세계를 만드는 그래픽스</h2>
       </div><button type="button" class="cpg-close" aria-label="제작 갤러리 닫기">닫기 ×</button></div>
-      <p class="cpg-intro">영화 속 공간을 직접 걸으며 탐험할 수 있다면? 영화관에서 출발해 세 영화 세계를 3D로 재구성한 프로젝트이다.</p>
+      <p class="cpg-intro">영화관에서 세 영화의 대표 장소로 이동하며 탐험하는 3D 프로그램이다.</p>
       <h3 class="cpg-chapter">서론 · 배경과 디자인</h3>
       <div class="cpg-cards">
-        <div class="cpg-card"><strong>배경 · 문제 정의</strong><p>영화 속 건물과 캐릭터를 화면으로만 보는 대신, 사용자가 직접 이동하고 상호작용할 수 있는 공간으로 만들고자 했다.</p></div>
-        <div class="cpg-card"><strong>아이디어 · 디자인 과정</strong><p>영화관 로비를 허브로 설정하고 해리 포터·슈퍼 마리오·겨울왕국 중 선택해 입장하는 흐름을 설계했다. 각 영화의 대표 장면을 우선 구현했다.</p></div>
-        <div class="cpg-card"><strong>선행 아이디어</strong><p>영화 속 공간 재현과 3D 탐험 게임의 구조를 참고했다. 시작점은 수업 Starter Pack의 카메라·충돌·미니맵 예제이다.</p></div>
-        <div class="cpg-card"><strong>사용자 · 목표 · MoSCoW</strong><p>PC 키보드·마우스를 사용하는 관람객이 설명 없이 3개 영화 중 하나를 고르고, 이동·대화·사진 촬영을 경험할 수 있도록 구성했다. 필수 이동·선택을 우선하고 펫·셀카는 추가 기능으로 분류했다.</p></div>
+        <div class="cpg-card"><strong>배경 · 문제 정의</strong><p>영화에 나오는 장소를 직접 걸어 다니고 주변 인물과 대화할 수 있도록 구성했다.</p></div>
+        <div class="cpg-card"><strong>아이디어 · 디자인 과정</strong><p>영화관에서 영화를 선택한 뒤 상영관을 거쳐 해당 영화 세계로 들어간다.</p></div>
+        <div class="cpg-card"><strong>선행 아이디어</strong><p>영화 속 공간을 재현한 게임과 테마파크를 참고했다. 이동과 충돌, 지도는 수업 Starter Pack에서 출발했다.</p></div>
+        <div class="cpg-card"><strong>사용자와 구현 범위</strong><p>키보드와 마우스로 이동하고 영화를 선택할 수 있다. 기본 탐험을 먼저 만들고 펫과 사진 기능을 추가했다.</p></div>
       </div>
       <h3 class="cpg-chapter">본론 · 구현과 그래픽스 기법</h3>
       <div class="cpg-cards">
-        <div class="cpg-card"><strong>모델링 · 공간 구성</strong><p>Three.js 메시와 좌표 변환으로 건축물·소품·NPC를 배치했다. 장소 간 문과 통로를 연결하고 충돌 영역을 적용했다.</p></div>
-        <div class="cpg-card"><strong>변환 · 카메라 · 투영</strong><p>이동·회전·행렬 변환, 원근 투영, 상영관 2D→3D 전환, 카메라 시점 이동으로 공간감과 장면 연결을 표현했다.</p></div>
-        <div class="cpg-card"><strong>빛 · 재질 · 색감</strong><p>물리 기반 재질(PBR), 환경광·직사광·그림자, 영화별 팔레트를 사용했다. 석재·금속·스웨이드·얼음의 표면 차이를 구현했다.</p></div>
-        <div class="cpg-card"><strong>애니메이션 · 상호작용</strong><p>NPC 동작, 엘사의 얼음성 건설, 카트 레이스, 펫 동행, 셀카 기능을 구현했다. 실시간 루프와 상태 전환으로 장면을 갱신한다.</p></div>
-        <div class="cpg-card"><strong>성능 개선</strong><p>화질 옵션, 그리기 영역 관리, 오프스크린 요소 제어, 충돌 공간 구조 등을 사용해 성능을 고려했다. 실제 FPS는 실행 환경에서 확인이 필요하다.</p></div>
-        <div class="cpg-card"><strong>반영 결과</strong><p>로비→상영관→영화 세계로 이어지는 탐험 흐름을 구현했다. 각 영화의 대표 장면을 걷고 NPC와 상호작용할 수 있다.</p></div>
+        <div class="cpg-card"><strong>모델링 · 공간 구성</strong><p>Three.js의 도형과 GLB 모델로 건물과 소품을 만들고, 좌표 변환으로 위치와 방향을 조정했다.</p></div>
+        <div class="cpg-card"><strong>변환 · 카메라 · 투영</strong><p>이동·회전·크기 변환과 원근 카메라를 사용했다. 상영관에서는 2D 픽셀을 입체 큐브로 바꾸었다.</p></div>
+        <div class="cpg-card"><strong>빛 · 재질 · 색감</strong><p>PBR 재질의 거칠기와 금속성, 광원과 그림자를 조절해 돌·금속·소파·얼음이 다르게 보이도록 했다.</p></div>
+        <div class="cpg-card"><strong>애니메이션 · 상호작용</strong><p>NPC 동작, 자동문, 카트 주행과 엘사의 얼음궁전 생성 장면에 시간에 따른 변화를 적용했다.</p></div>
+        <div class="cpg-card"><strong>성능 개선</strong><p>같은 큐브를 많이 그리는 장면에는 인스턴싱을 사용하고, 보이지 않는 장면과 그래픽스 품질도 조절했다.</p></div>
+        <div class="cpg-card"><strong>반영 결과</strong><p>세 영화의 대표 장소를 이동하고, NPC와 대화하거나 사진을 찍을 수 있다.</p></div>
       </div>
       <h3 class="cpg-chapter">결론 · 결과와 남은 과제</h3>
       <div class="cpg-cards">
-        <div class="cpg-card"><strong>완성 결과 · 강점</strong><p>서로 다른 영화 3개를 하나의 인터랙티브 3D 작품으로 묶었고, 상영관의 3D 안경과 영화별 환경·카메라 연출로 연결했다.</p></div>
-        <div class="cpg-card"><strong>아쉬운 점 · 향후 계획</strong><p>캐릭터 모델의 정교함, 일부 장면의 충돌·연출 품질, 기기별 성능은 더 다듬을 부분이다. 사용자 플레이 테스트를 통해 다듬을 계획이다.</p></div>
+        <div class="cpg-card"><strong>완성 결과 · 강점</strong><p>서로 다른 영화 세 편을 하나의 영화관으로 연결했다. 2D 화면이 3D로 바뀌는 장면이 가장 마음에 든다.</p></div>
+        <div class="cpg-card"><strong>아쉬운 점 · 향후 계획</strong><p>캐릭터의 얼굴과 동작, 일부 충돌 판정은 더 다듬고 싶다. 영화별 실내 공간도 자세하게 만들고 싶다.</p></div>
       </div>
     </section>`;
   document.body.append(overlay);

@@ -20,10 +20,10 @@ test('gallery is on the left wall OUTSIDE the screening-room door; E opens it fr
 
 test('gallery content uses report-style declarative Korean, without informal endings',()=>{
   const gallery=source('cinema-project-gallery.js');
-  for(const word of ['서론','본론','결론','문제 정의','PBR','성능 개선','MoSCoW']) {
+  for(const word of ['서론','본론','결론','문제 정의','PBR','성능 개선']) {
     assert.ok(gallery.includes(word), word);
   }
-  assert.doesNotMatch(gallery, /했어\.|예제야\.|있어\.|계획이야\.|요약본이야\.|갱신해\./);
+  assert.doesNotMatch(gallery, /했어\.|예제야\.|있어\.|계획이야\.|요약본이야\.|갱신해\.|보고서에는|AI 사용 내역/);
 });
 
 test('lobby pets wear no accessories; film-world costumes remain', () => {

@@ -334,21 +334,21 @@ export function createCinemaExhibits(lobby, { onGuide = () => {} } = {}) {
     wave={id:staff.id,until:performance.now()+1800};
     if(id==='usher-cinema'){
       button('상영작 3편 보기',showList);
-      button('상영관 이용 방법',()=>showGuide('중앙 빨간 문을 향해 걸어가거나 E로 입장한 뒤, 객석에 앉아 스크린에서 1~3번 영화나 랜덤 상영을 선택하세요. 움직이는 2D 영화를 보다가 3D 안경을 쓰면 입체 영화가 펼쳐지고 소용돌이 속으로 들어갑니다. O키는 선택사항인 디렉터 렌즈예요.'));
+      button('상영관 이용 방법',()=>showGuide('중앙 상영관에서 영화를 선택합니다. 1~3: 영화 선택 · R: 랜덤 상영'));
     }else if(id==='ticket'){
       button('상영 중인 영화 3편 보기',()=>showList());
       button('추천 영화 안내',()=>showFilm(CINEMA_FILMS[Math.floor(Date.now()/86400000)%CINEMA_FILMS.length].id));
     }else if(id==='guide'){
-      button('영화 세계 이동 방법',()=>showGuide('로비 중앙의 메인 상영관 문을 향해 걸어가거나 E키로 입장한 뒤, 스크린에서 영화 3개 중 하나 또는 랜덤 상영을 골라요. 2D 영화와 3D 안경, 입체 필름을 관람한 뒤 영화 세계로 들어갑니다. 직접 관찰하려면 옵션 또는 O키를 눌러 자동 입장을 잠시 멈추고 3D 디렉터 렌즈를 사용할 수 있어요. 주요 NPC에게 E로 말을 걸 수 있습니다.'));
-      button('펫과 카메라 사용법',()=>showGuide('P키로 펫을 선택하고, H키로 주변 NPC·장소·소품을 탐색해요. O키로 영화 장면 촬영, R키로 영화관 복귀가 가능합니다.'));
+      button('영화 세계 이동 방법',()=>showGuide('중앙 상영관 문으로 이동해 영화를 선택합니다. 다른 인물과 대화할 때는 E를 누릅니다.'));
+      button('펫과 카메라 사용법',()=>showGuide('P: 펫 · H: 탐색 · O: 촬영 · R: 복귀'));
     }else{
-      button('간식 위치 안내',()=>showGuide('팝콘과 음료는 로비 왼쪽 벽 스낵바의 매대 위에 있어요. 가까이 가면 E로 집고, F로 사용하며 I로 가방을 볼 수 있어요.'));
-      button('영화 입장 전 안내',()=>showGuide('입장하기 전에 펫을 선택하고 매표소에서 영화를 추천받아 보세요. 포스터를 누르면 제작 정보와 공식 영화 링크가 열려요.'));
+      button('간식 위치 안내',()=>showGuide('스낵바는 왼쪽 벽에 있습니다. E: 집기 · F: 사용 · I: 가방'));
+      button('영화 입장 전 안내',()=>showGuide('영화 포스터를 누르면 영화 정보를 볼 수 있습니다.'));
     }
     button('전체 영화 포스터 정보',showList,true);button('대화 마치기',close,true);buttons.querySelector('button')?.focus({preventScroll:true});return true;
   }
   function showGuide(message){open();clear();title.textContent='영화관 직원 안내';textBlock('안내',message);button('다른 영화 보기',showList);button('닫기',close,true);buttons.querySelector('button')?.focus({preventScroll:true});}
-  function showList(){open();clear();title.textContent='상영 중인 영화';textBlock('안내','원하는 영화 포스터 정보를 선택해 보세요.');for(const film of CINEMA_FILMS)button(`${film.title} (${film.year})`,()=>showFilm(film.id));button('닫기',close,true);buttons.querySelector('button')?.focus({preventScroll:true});}
+  function showList(){open();clear();title.textContent='상영 중인 영화';for(const film of CINEMA_FILMS)button(`${film.title} (${film.year})`,()=>showFilm(film.id));button('닫기',close,true);buttons.querySelector('button')?.focus({preventScroll:true});}
   function showMemoryGallery(){
     open();clear();gallery.refresh(true);title.textContent='CINEVERSE · 나의 영화 추억';
     const summary=gallery.summary();

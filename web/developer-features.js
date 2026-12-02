@@ -16,7 +16,7 @@ export const DEV_FEATURES = Object.freeze([
   { id:'npcDialogue', group:'영화·상호작용', label:'NPC 대화', detail:'E키 대화 및 대화 안내' },
   { id:'pets', group:'영화·상호작용', label:'펫 동행', detail:'펫 업데이트·메뉴' },
   { id:'miniGames', group:'영화·상호작용', label:'미니게임', detail:'체험 및 활동 단축키' },
-  { id:'optionalChallenges', group:'영화·상호작용', label:'추가 챌린지(선택)', detail:'기본 화면에서는 숨김 · 필요할 때만 켜기' },
+  { id:'optionalChallenges', group:'영화·상호작용', label:'추가 챌린지(선택)', detail:'선택 기능' },
   { id:'missions', group:'영화·상호작용', label:'미션 안내', detail:'미션 HUD·안내 표시' },
   { id:'map', group:'메뉴·도구', label:'지도', detail:'Tab 지도 / 메뉴 지도' },
   { id:'inventory', group:'메뉴·도구', label:'가방', detail:'I키 가방 / 메뉴 가방' },
@@ -107,12 +107,12 @@ export function mountDeveloperSettings(settingsSection, progress = null) {
   const details = document.createElement('details');
   details.id = 'mw-developer-settings';
   const summary = document.createElement('summary');
-  summary.textContent = '🧰 개발자 설정 · 기능별 ON / OFF';
+  summary.textContent = '개발자 설정';
   const body = document.createElement('div');
   body.className = 'dev-body';
   const note = document.createElement('p');
   note.className = 'dev-note';
-  note.textContent = '실시간으로 적용되며 이 브라우저에 저장돼. 이동·저장 등 핵심 기능은 오류 방지를 위해 계속 동작해. 전체 OFF 시에도 F2 메뉴와 이 설정은 유지돼.';
+  note.textContent = '변경 사항은 자동 저장됩니다.';
   const toolbar = document.createElement('div');
   toolbar.className = 'dev-toolbar';
   const buttons = [
@@ -161,7 +161,7 @@ export function mountDeveloperSettings(settingsSection, progress = null) {
     tools.className = 'dev-tools';
     tools.innerHTML = '<h3 class="dev-group">🧪 시연·테스트 도구</h3>';
     const desc = document.createElement('p');
-    desc.textContent = '현재 저장 기록에 반영돼. 모든 기능을 확인할 때만 사용해. 정상 진행으로 돌아가려면 게임 데이터 초기화를 선택할 수 있어.';
+    desc.textContent = '변경 사항은 저장 기록에 반영됩니다.';
     tools.append(desc);
     const actionRow = document.createElement('div');
     actionRow.className = 'dev-toolbar';
@@ -180,10 +180,10 @@ export function mountDeveloperSettings(settingsSection, progress = null) {
           mutate(progress.state,SHOP,COLLECTIBLES,ITEMS);
           progress.save();
           globalThis.dispatchEvent?.(new Event('cineverse-dev-inventory-updated'));
-          status.textContent = `${label} 완료 · 게임에 바로 적용됨`;
+          status.textContent = `${label} 완료`;
         } catch (error) {
           console.warn('[CINEVERSE] Developer tool unavailable:', error);
-          status.textContent = '기능 적용에 실패했어. 개발자 콘솔을 확인해 줘.';
+          status.textContent = '적용 실패. 개발자 콘솔을 확인하세요.';
         }
       });
       actionRow.append(btn);

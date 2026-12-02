@@ -62,7 +62,7 @@ function createCinemaProgramme() {
     }
     c.textAlign='center';c.fillStyle='#edcf9c';c.font='bold 29px Arial';
     c.fillText('C I N E V E R S E    /    NOW SHOWING',512,40);
-    c.font='18px Arial';c.fillStyle='#e7d5c8';c.fillText('CHOOSE A FILM · 또는 랜덤 상영',512,69);
+    c.font='18px Arial';c.fillStyle='#e7d5c8';c.fillText('영화 선택',512,69);
     themes.forEach((film,i)=>{
       const x=74+i*304, y=87, w=266, h=331;
       c.shadowColor=highlight===i?film.accent:'#000000';c.shadowBlur=highlight===i?29:14;
@@ -113,7 +113,7 @@ function createCinemaProgramme() {
 
     c.strokeStyle='#e1bd83';c.lineWidth=2;c.strokeRect(278,440,470,52);
     c.fillStyle='#fff4df';c.font='bold 22px "Malgun Gothic", Arial';
-    c.fillText(spinning?'🎲  어떤 영화가 나올까요?':'✦  SURPRISE ME · 랜덤 상영',512,474,445);
+    c.fillText(spinning?'랜덤 상영':'✦  랜덤 상영',512,474,445);
     texture.needsUpdate=true;
   };
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
@@ -151,7 +151,7 @@ function installUI() {
       #cv-screening-ui .screening-chooser{position:absolute;left:50%;bottom:9.5%;transform:translateX(-50%);width:min(94vw,870px);padding:15px 19px 13px;border:1px solid #bfa17e9c;border-radius:18px;box-shadow:0 18px 55px #000b;background:linear-gradient(145deg,#16121ddc,#261b29ed);backdrop-filter:blur(14px);pointer-events:auto;text-align:center}
       #cv-screening-ui .screening-chooser h2{margin:0;color:#ffe2ad;font-size:19px;font-weight:800}
       #cv-screening-ui .screening-chooser p{margin:4px 0 11px;color:#e5d8cd;font-size:12px}
-      #cv-screening-ui .screening-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+      #cv-screening-ui .screening-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:15px}
       #cv-screening-ui .screening-choices button{min-width:0;font-size:13px;display:flex;flex-direction:column;gap:3px;align-items:center;padding:11px 5px 10px;background:linear-gradient(145deg,#4a3248,#242130);border:1px solid #bda88073}
       #cv-screening-ui .screening-choices button[data-pick="wizard"]{border-top:3px solid #b7a3eb}
       #cv-screening-ui .screening-choices button[data-pick="mario"]{border-top:3px solid #f9ab83}
@@ -178,6 +178,7 @@ function installUI() {
       #cv-screening-ui .screening-bottom{display:none!important}
       #cv-screening-ui .screening-chooser p,#cv-screening-ui .screening-quick span{display:none!important}
       #cv-screening-ui .screening-state{font-size:11px;color:#bfc9cf;margin-top:9px}
+      #cv-screening-ui .screening-state:empty{display:none!important}
       #cv-screening-ui .screening-close{color:#ffe8dd;background:#4b2d35}
       #cv-screening-ui .screening-compare-labels{position:absolute;left:6%;right:6%;bottom:70px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
       #cv-screening-ui .screening-compare-labels[hidden]{display:none!important}
@@ -218,28 +219,28 @@ function installUI() {
     <button data-action="options" title="O">3D 옵션 · O</button>
     <button class="screening-close" data-action="close" title="Esc">상영관 나가기</button>
   </header>
-  <aside class="screening-panel" aria-label="3D 디렉터 렌즈" hidden>
-    <h3>◈ 3D 디렉터 렌즈</h3>
+  <aside class="screening-panel" aria-label="3D 보기" hidden>
+    <h3>◈ 3D 보기</h3>
     <p class="screening-note" data-note></p>
     <div class="screening-state" data-mesh-stats></div>
-    <div class="screening-label">렌더링 모드 · 실제 3D 메시 비교</div>
+    <div class="screening-label">렌더링</div>
     <div class="screening-grid">
       <button data-lens="final">최종 렌더링</button>
       <button data-lens="wire">와이어프레임</button>
       <button data-lens="normal">표면 법선</button>
       <button data-lens="depth">카메라 깊이</button>
     </div>
-    <div class="screening-label">감독의 카메라 샷 · 원근/시점 변환</div>
+    <div class="screening-label">카메라</div>
     <div class="screening-grid">
       <button data-shot="wide">와이드 샷</button>
       <button data-shot="hero">중간 샷</button>
       <button data-shot="detail">디테일 샷</button>
       <button data-action="tour">▶ 시네마틱 투어</button>
     </div>
-    <div class="screening-label">A/B 비교 · 같은 3D 장면을 두 번 렌더링</div>
+    <div class="screening-label">화면 비교</div>
     <button data-action="compare" style="width:100%">좌우 실시간 비교 켜기</button>
-    <p class="screening-note" style="margin:6px 0 0">왼쪽: 최종 PBR 장면 · 오른쪽: 선택한 렌즈 모드</p>
-    <div class="screening-label">실시간 장면 실험</div>
+    <p class="screening-note" style="margin:6px 0 0">왼쪽 PBR · 오른쪽 비교</p>
+    <div class="screening-label">효과</div>
     <div class="screening-toggle">
       <button data-toggle="lighting">광원 켜기</button>
       <button data-toggle="shadows">그림자 켜기</button>
@@ -248,12 +249,12 @@ function installUI() {
       <button data-toggle="night">밤 조명</button>
       <button data-toggle="rotate">자동 회전</button>
     </div>
-    <div class="screening-label">카메라 줌 · 거리와 투영 비교</div>
+    <div class="screening-label">카메라 거리</div>
     <input data-zoom type="range" min="9" max="29" step=".5" value="19" aria-label="카메라 줌 거리"/>
-    <div class="screening-grid"><button data-action="reset">시점 초기화</button><button data-action="replay">필름 다시 펼치기</button></div>
-    <button data-action="effect" style="width:100%;margin-top:8px">✨ 영화별 3D 특수효과 시연</button>
-    <button data-action="resume" style="width:100%;margin-top:8px">▶ 필름 관람 후 자동 입장</button>
-    <button class="screening-enter" data-action="enter">지금 영화 세계로 입장  ↗</button>
+    <div class="screening-grid"><button data-action="reset">시점 초기화</button><button data-action="replay">다시 보기</button></div>
+    <button data-action="effect" style="width:100%;margin-top:8px">3D 효과</button>
+    <button data-action="resume" style="width:100%;margin-top:8px">자동 입장</button>
+    <button class="screening-enter" data-action="enter">영화 세계 입장</button>
     <div class="screening-state" data-state>영화 장면을 준비 중입니다.</div>
   </aside>
   <section class="screening-chooser" data-film-choice hidden aria-label="영화 고르기">
@@ -263,7 +264,7 @@ function installUI() {
       <button data-pick="wizard">🏰 해리 포터</button>
       <button data-pick="mario">🍄 슈퍼 마리오</button>
       <button data-pick="frozen">❄️ 겨울왕국</button>
-      <button data-action="random">✦ 랜덤 상영 · SURPRISE ME</button>
+      <button data-action="random">✦ 랜덤 상영</button>
     </div>
   </section>
   <div class="screening-vision" data-vision data-on="false" aria-hidden="true"></div>
@@ -433,13 +434,13 @@ export function createCinemaScreeningRoom({canvas}) {
   function setShot(id){
     if(!SCREENING_SHOTS[id])return;
     tour=null;shot=id;updateShotPose(shotPose(id));decorateButtons();
-    status.textContent=`감독 카메라: ${SCREENING_SHOTS[id].title} · 실제 PerspectiveCamera 변환`;
+    status.textContent=`${SCREENING_SHOTS[id].title} 시점`;
   }
   function startTour(){
     // A programmed camera move can be cancelled immediately by user input.
     openOptions();
     rotate=false;tour={elapsed:0};shot='wide';updateShotPose(shotPose('wide'));
-    decorateButtons();status.textContent='와이드 → 중간 → 디테일 → 와이드 · 실시간 3D 카메라 투어';
+    decorateButtons();status.textContent='카메라 투어';
   }
   function setAdvancedOpen(open){
     advancedOpen=!!open;
@@ -452,7 +453,7 @@ export function createCinemaScreeningRoom({canvas}) {
     if(choosingFilm)return;
     setAdvancedOpen(true);
     wear3DGlasses();
-    status.textContent='부가 기능 모드 · 3D 디렉터 렌즈와 비교 렌더링을 직접 조작할 수 있어요';
+    status.textContent='3D 보기';
   }
   function resumeScreening(){
     if(!active||entry)return;
@@ -462,7 +463,7 @@ export function createCinemaScreeningRoom({canvas}) {
     autoEnterArmed=true;
     setAdvancedOpen(false);
     applyVisualToggles();
-    status.textContent='영화 속으로 들어갈 준비 중…';
+    status.textContent='';
   }
   function toggleOptions(){
     if(advancedOpen) resumeScreening();else openOptions();
@@ -473,8 +474,8 @@ export function createCinemaScreeningRoom({canvas}) {
     compareLabels.hidden=!comparison;
     decorateButtons();
     status.textContent=comparison
-      ?'A/B 비교: 동일한 카메라에서 재질과 메시 구조를 두 번 렌더링합니다'
-      :'일반 3D 렌더링으로 돌아왔습니다';
+      ?'화면 비교 켜짐'
+      :'화면 비교 꺼짐';
   }
   let requestedWorld=null;
   let progressReader=()=>({});
@@ -514,7 +515,7 @@ export function createCinemaScreeningRoom({canvas}) {
     // unrelated precomputed image or the movie's very first frame.
     pixelMorph.setFilm(current,films[current].short.canvas,films[current].short.texture);
     cinemaSpectacle.setFilm(current);
-    status.textContent='캐릭터가 3D 안경을 손으로 집어 얼굴에 직접 쓰는 중…';
+    status.textContent='';
     return true;
   }
   function rebuildSeatedPlayer(){
@@ -589,11 +590,11 @@ export function createCinemaScreeningRoom({canvas}) {
     art.material.opacity=1;art.visible=true;
     programme.draw();
     chooserUi.hidden=true;chooserUi.dataset.spinning='false';
-    if(choiceGuide)choiceGuide.textContent='스크린에서 영화를 고르거나 랜덤 상영을 선택해 주세요.';
+    if(choiceGuide)choiceGuide.textContent='';
     quickUi.hidden=true;setAdvancedOpen(false);quickUi.hidden=true;
     ui.dataset.mode='choosing';
     camera.position.set(-2.4,3.45,8.0);camera.lookAt(0,4.4,-18);
-    status.textContent='먼저 좌석에 앉아 영화를 선택합니다 · 1~3 직접 선택 / R 랜덤';
+    status.textContent='';
   }
   function moveChoiceCursor(direction){
     choiceCursor=(choiceCursor+direction+CINEMA_FILM_IDS.length)%CINEMA_FILM_IDS.length;
@@ -601,13 +602,13 @@ export function createCinemaScreeningRoom({canvas}) {
     ui.querySelectorAll('[data-pick]').forEach(button=>{
       button.dataset.reelActive=String(button.dataset.pick===CINEMA_FILM_IDS[choiceCursor]);
     });
-    if(choiceGuide)choiceGuide.textContent=`${filmById(CINEMA_FILM_IDS[choiceCursor]).title} 선택됨 · Enter로 관람 시작`; 
+    if(choiceGuide)choiceGuide.textContent=`${filmById(CINEMA_FILM_IDS[choiceCursor]).title}`; 
   }
   function randomFilm(){
     if(!active||!choosingFilm||randomReel||time<GLASSES_SEQUENCE.seatingSeconds)return false;
     randomReel={elapsed:0,winner:pickRandomCinemaFilm()};
     chooserUi.dataset.spinning='true';
-    if(choiceGuide)choiceGuide.textContent='영화가 빠르게 지나가는 중… 오늘의 랜덤 상영작은?';
+    if(choiceGuide)choiceGuide.textContent='랜덤 상영';
     return true;
   }
   function select(id){
@@ -627,7 +628,7 @@ export function createCinemaScreeningRoom({canvas}) {
     filmFill.color.set(filmById(id).accent);
     stageKey.color.set(id==='frozen'?'#e9fbff':id==='mario'?'#ffe0bb':'#f3c9ac');
     stageRim.color.set(id==='frozen'?'#6adfff':id==='mario'?'#ea8895':'#b7a0ff');
-    status.textContent='귀엽고 장난스러운 2D 픽셀 영화 상영 중 · 곧 캐릭터가 3D 안경을 직접 쓰고 영화가 입체로 펼쳐져요';
+    status.textContent='';
     if(advancedOpen)wear3DGlasses();
     refreshProgress();applyLens();decorateButtons();
   }
@@ -660,7 +661,7 @@ export function createCinemaScreeningRoom({canvas}) {
       camera.position.set(-5.3,3.0,8.0);camera.lookAt(0,3.7,-15.8);
     } else {
       beginFilmSelection();
-      if (fromWorld && choiceGuide) choiceGuide.textContent = 'R 또는 Esc: 로비로 나가기 · 원하는 영화를 다시 선택할 수 있어요.';
+      if (fromWorld && choiceGuide) choiceGuide.textContent = '';
     }
     applyVisualToggles();
   }
@@ -695,7 +696,7 @@ export function createCinemaScreeningRoom({canvas}) {
     if(!beat.glassesOn||beat.reveal<1||beat.immersiveSeconds<GLASSES_SEQUENCE.minimum3DSeconds){
       fastEntryRequested=true;
       wear3DGlasses();
-      status.textContent='먼저 캐릭터가 3D 안경을 직접 쓰는 모습을 본 뒤 입체 영화를 잠깐 관람해요…';
+      status.textContent='';
       return;
     }
     autoEnterArmed=false;fastEntryRequested=false;
@@ -704,7 +705,7 @@ export function createCinemaScreeningRoom({canvas}) {
     if(seatedAvatar)entryAvatarFrom.copy(seatedAvatar.root.position);
     filmVortex.start(filmById(current).accent);
     setAdvancedOpen(false);
-    status.textContent='영화 스크린 안에서 3D 소용돌이가 열려요! 빨려 들어갑니다…';
+    status.textContent='';
   }
   function toggle(key){
     openOptions();
@@ -719,7 +720,7 @@ export function createCinemaScreeningRoom({canvas}) {
   function setLens(mode){if(!['final','wire','normal','depth'].includes(mode))return;
     openOptions();
     lens=mode;applyVisualToggles();decorateButtons();
-    status.textContent=({final:'PBR 재질과 광원이 적용된 최종 렌더링',wire:'실제 삼각형 메시의 와이어프레임',normal:'실제 표면 법선 방향의 RGB 시각화',depth:'카메라 공간 거리의 깊이 시각화'})[mode];
+    status.textContent=({final:'PBR',wire:'와이어프레임',normal:'법선',depth:'깊이'})[mode];
   }
   ui.addEventListener('click',e=>{
     const button=e.target.closest('button');if(!button)return;
@@ -831,7 +832,7 @@ export function createCinemaScreeningRoom({canvas}) {
         if(randomReel.elapsed>=1.90){
           const winner=randomReel.winner;
           select(winner);
-          status.textContent=`랜덤 상영 결정! ${filmById(winner).title} · 2D 영화가 시작됩니다`;
+          status.textContent=`${filmById(winner).title}`;
         }
       }
       // Do not play the 2D/3D sequence before the viewer picks a film.
@@ -845,12 +846,7 @@ export function createCinemaScreeningRoom({canvas}) {
     reveal=beat.reveal;
     seatedAvatar?.update(dt,time,beat.glasses);
     // The animation tells the story without an explanatory caption.
-    if(guide)guide.textContent=beat.phase==='seating'?'캐릭터가 좌석에 앉는 중…':
-      beat.phase==='flat-film'?'귀여운 2D 픽셀 영화 재생 중 · 진짜 픽셀 스프라이트가 움직여요':
-      beat.phase==='wearing-glasses'?'캐릭터가 손으로 3D 안경을 쓰는 전체 동작을 볼 수 있어요':
-      beat.phase==='pop-out'?'픽셀이 산산이 분리되어 진짜 입체 큐브와 3D 영화로 변하고 있어요!':
-      beat.phase==='three-dimensional'?'시네마틱 3D 영화 관람 중 · 조명·그림자·입체 카메라가 살아나요':
-      '곧 영화 세계로 이동합니다';
+    if(guide)guide.textContent='';
     if(glassButton)glassButton.hidden=glassesAt!==null;
     const cinematicPhase=beat.reveal>.94?'cinema':beat.reveal>.005?'voxel':'pixel';
     ui.dataset.cinematicPhase=cinematicPhase;
@@ -882,9 +878,7 @@ export function createCinemaScreeningRoom({canvas}) {
     if(beat.reveal<.90)currentModel.short.update(time);
     art.material.opacity=glassesAt===null?1:1-THREE.MathUtils.smoothstep(reveal,.08,.72);
     art.visible=art.material.opacity>.003;
-    if(beat.phase==='three-dimensional'&&!entry&&!tour)status.textContent=autoEnterArmed
-      ? filmById(current).title+' · 3D 영화가 실제로 움직이는 중 · 곧 영화 속으로 이동합니다'
-      : filmById(current).title+' · 움직이는 3D 영화 · 디렉터 렌즈에서 관찰할 수 있어요';
+    if(beat.phase==='three-dimensional'&&!entry&&!tour)status.textContent='';
     setCinematicCamera(dt,beat);
     if(effectAge<1.15){
       effectAge+=dt;

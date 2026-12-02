@@ -269,7 +269,7 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
     catch(error) { console.error('[CINEVERSE Selfie] 인물 셀카 준비 실패:', error); }
     const poseName = SELFIE_POSE_LABELS[SELFIE_POSES[selfiePoseIndex]];
     if (poseButton) poseButton.textContent = `포즈 바꾸기 · 현재 ${poseName}`;
-    poseStatus.textContent = `현재 포즈: ${poseName} · 팔과 고개 동작이 바뀌어 보여요`;
+    poseStatus.textContent = `포즈: ${poseName}`;
     const count = selfieSet?.count ?? 1;
     distance = count >= 4 ? 5.6 : count === 3 ? 4.6 : count === 2 ? 3.6 : 3.0;
     fov = count >= 3 ? 55 : 50;
@@ -282,7 +282,7 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
     chosenGuests = new Set(selfieGuests.slice(0, 2).map(guest => guest.id));
     selfie = true;
     modeTitle.textContent = '🤳 NPC와 함께 셀카';
-    modeDescription.textContent = '가까운 인물을 초대해 함께 포즈를 취해 봐. 사진은 PNG와 앨범에 남아!';
+    modeDescription.textContent = '주변 NPC와 함께 촬영';
     selfiePoseIndex = 0;
     shape = 'portrait';
     shapeSelect.value = shape;
@@ -309,7 +309,7 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
     chosenGuests.clear();
     document.body.classList.remove('movie-photo-selfie');
     modeTitle.textContent = '🎬 장면 촬영';
-    modeDescription.textContent = '주변 인물과 공간을 영화처럼 담아 봐.';
+    modeDescription.textContent = '장면 촬영';
     if (poseButton) poseButton.textContent = '💕 포즈 변경';
     showSelfieGuestPicker();
     title.textContent = PHOTO_WORLD_LABELS[lastWorld] ?? 'CINEVERSE';

@@ -153,7 +153,7 @@ document.body.append(trigger, overlay);
 
 const header = document.createElement('div');
 header.className = 'mw-menu-head';
-header.innerHTML = `<div><h2 id="mw-menu-title">게임 메뉴</h2><p>원하는 기능을 선택해 주세요. 언제든 F2로 열 수 있어요.</p></div>`;
+header.innerHTML = `<div><h2 id="mw-menu-title">게임 메뉴</h2></div>`;
 const closeButton = document.createElement('button');
 closeButton.id = 'mw-menu-close';
 closeButton.type = 'button';
@@ -249,27 +249,27 @@ function addAction(label, hint, run, available = () => true, destination = grid,
 const checks = [];
 const safeClick = selector => document.querySelector(selector)?.click();
 // The main menu presents only the actions people use during exploration.
-checks.push(addAction('🗺 지도', '장소 찾기 · Tab', () => pressKey('Tab','Tab'),
+checks.push(addAction('🗺 지도', 'Tab', () => pressKey('Tab','Tab'),
   () => Boolean(byId('world-map-small') && !byId('world-map-small').hidden)));
-checks.push(addAction('📜 스토리', '진행 내용 · L', () => pressKey('KeyL','l')));
-checks.push(addAction('🎒 가방', '아이템 · I', () => safeClick('#world-inventory-button')));
-checks.push(addAction('🎭 꾸미기', '캐릭터 외형 · V', () => safeClick('.cinema-wardrobe-button')));
-checks.push(addAction('📖 마법책', '호그와트 · U', () => pressKey('KeyU','u'),
+checks.push(addAction('📜 스토리', 'L', () => pressKey('KeyL','l')));
+checks.push(addAction('🎒 가방', 'I', () => safeClick('#world-inventory-button')));
+checks.push(addAction('🎭 꾸미기', 'V', () => safeClick('.cinema-wardrobe-button')));
+checks.push(addAction('📖 마법책', 'U', () => pressKey('KeyU','u'),
   () => document.body.dataset.filmWorld === 'wizard',grid,
   () => document.body.dataset.filmWorld === 'wizard'));
-checks.push(addAction('📷 사진', '장면 촬영 · O', () => pressKey('KeyO','o')));
-checks.push(addAction('🤳 NPC 셀카', '주변 캐릭터와 촬영 · Shift+O', () => pressKey('KeyO','O',true)));
+checks.push(addAction('📷 사진', 'O', () => pressKey('KeyO','o')));
+checks.push(addAction('🤳 NPC 셀카', 'Shift+O', () => pressKey('KeyO','O',true)));
 
-checks.push(addAction('📔 여행 앨범', '방문 · 촬영 기록 · J', () =>
+checks.push(addAction('📔 여행 앨범', 'J', () =>
   window.dispatchEvent(new Event('cineverse-open-album'))));
 // Optional actions stay one level deeper. All shortcuts still work as before.
-checks.push(addAction('🛍 상점', '아이템 구매', () => safeClick('#world-shop-button'), () => true, moreGrid));
+checks.push(addAction('🛍 상점', '아이템', () => safeClick('#world-shop-button'), () => true, moreGrid));
 
 
-checks.push(addAction('🐾 펫', '동행 친구 · P', () => pressKey('KeyP','p'), () => true, moreGrid));
+checks.push(addAction('🐾 펫', 'P', () => pressKey('KeyP','p'), () => true, moreGrid));
 
 
-checks.push(addAction('❔ 도움말', '조작법 · F1', () => safeClick('#help-toggle'), () => true, moreGrid));
+checks.push(addAction('❔ 도움말', 'F1', () => safeClick('#help-toggle'), () => true, moreGrid));
 
 function detailsSection(title) {
   const details = document.createElement('details');
@@ -299,7 +299,7 @@ progress.inner.append(progressText, progressMeter, progressNote, claim);
 const settings = detailsSection('⚙ 게임 설정 · 성능');
 const settingsInfo = document.createElement('p');
 settingsInfo.className = 'mw-menu-note mw-menu-settings-note';
-settingsInfo.textContent = '화질, 미니맵, 카메라 감도, 소리를 조절할 수 있어.';
+settingsInfo.textContent = '화질 · 이동 속도 · 카메라 · 소리';
 const settingsButton = document.createElement('button');
 settingsButton.type = 'button';
 settingsButton.textContent = '게임 설정 열기';
@@ -307,7 +307,7 @@ settingsButton.addEventListener('click', () => launch(() => safeClick('#mw-setti
 settings.inner.append(settingsInfo, settingsButton);
 const developerButton = document.createElement('button');
 developerButton.type = 'button';
-developerButton.textContent = '🧰 개발자 설정 · 기능 ON / OFF';
+developerButton.textContent = '개발자 설정';
 developerButton.style.marginTop = '10px';
 developerButton.addEventListener('click', () => launch(() => {
   safeClick('#mw-settings-open');

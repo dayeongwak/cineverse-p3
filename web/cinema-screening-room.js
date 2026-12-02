@@ -618,7 +618,7 @@ export function createCinemaScreeningRoom({canvas}) {
     current=id;time=0;reveal=0;fade=0;entry=false;requestedWorld=null;effectAge=Infinity;pulse.visible=false;
     glassesAt=null;fastEntryRequested=false;userMovedCamera=false;filmVortex.reset();pixelMorph.reset();
     if(glassesCue)glassesCue.hidden=true;
-    vision.dataset.on='false';if(glassButton)glassButton.hidden=false; enterButtons.forEach(button => button.hidden = featureOn('cinemaAutoEnter'));
+    vision.dataset.on='false';if(glassButton)glassButton.hidden=featureOn('cinemaAutoEnter'); enterButtons.forEach(button => button.hidden = featureOn('cinemaAutoEnter'));
     tour=null;
     for(const f of Object.values(films)) f.group.visible=false;
     films[id].short.update(0,true);
@@ -847,7 +847,9 @@ export function createCinemaScreeningRoom({canvas}) {
     seatedAvatar?.update(dt,time,beat.glasses);
     // The animation tells the story without an explanatory caption.
     if(guide)guide.textContent='';
-    if(glassButton)glassButton.hidden=glassesAt!==null;
+    // During automatic playback the glasses are put on by the character;
+    // don't present a misleading button that looks required.
+    if(glassButton)glassButton.hidden=featureOn('cinemaAutoEnter')||glassesAt!==null;
     const cinematicPhase=beat.reveal>.94?'cinema':beat.reveal>.005?'voxel':'pixel';
     ui.dataset.cinematicPhase=cinematicPhase;
     if(pixelLabel)pixelLabel.textContent=cinematicPhase==='cinema'?'◆ CINEMATIC 3D':

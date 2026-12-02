@@ -3,7 +3,10 @@
  * progress and never unlock paid/earned items or erase a save.
  * Keep controls for essential travel, saving and accessibility always active.
  */
-export const DEV_FEATURE_KEY = 'cineverse-developer-features-v1';
+// Migration to v2 restores automatic film playback for users who previously
+// saved every developer switch as OFF. An explicit v2 choice is still kept.
+export const DEV_FEATURE_KEY = 'cineverse-developer-features-v2';
+const LEGACY_DEV_FEATURE_KEY = 'cineverse-developer-features-v1';
 export const DEV_FEATURES = Object.freeze([
   { id:'shadows', group:'그래픽·연출', label:'실시간 그림자', detail:'그림자 렌더링' },
   { id:'weather', group:'그래픽·연출', label:'날씨 효과', detail:'눈·비·바람·물웅덩이' },
@@ -30,9 +33,14 @@ export const DEV_FEATURES = Object.freeze([
 const ids = new Set(DEV_FEATURES.map(feature => feature.id));
 const state = Object.fromEntries(DEV_FEATURES.map(feature => [feature.id, feature.id !== 'optionalChallenges']));
 try {
-  const saved = JSON.parse(globalThis.localStorage?.getItem(DEV_FEATURE_KEY) || '{}');
+  const currentSettings = globalThis.localStorage?.getItem(DEV_FEATURE_KEY);
+  const migrated = currentSettings == null;
+  const saved = JSON.parse(currentSettings ?? globalThis.localStorage?.getItem(LEGACY_DEV_FEATURE_KEY) ?? '{}');
   if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
     for (const [id, value] of Object.entries(saved)) {
+      // Previous versions sometimes left automatic entry OFF after a test.
+      // Restore cinema autoplay once; future explicit choices stay saved.
+      if (migrated && id === 'cinemaAutoEnter') continue;
       if (ids.has(id) && typeof value === 'boolean') state[id] = value;
     }
   }

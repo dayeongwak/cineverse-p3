@@ -14,11 +14,26 @@ function element(tag,className,content) {
 
 function makeCanvas(width,height,label) {
   const canvas=element('canvas');
-  canvas.width=width;
-  canvas.height=height;
+  const ratio=typeof window==='undefined'?1:window.devicePixelRatio||1;
+  const dpr=Math.max(1,Math.min(2,ratio));
+  canvas.width=Math.round(width*dpr);
+  canvas.height=Math.round(height*dpr);
+  // Keep the backing store sharp, but let CSS size the visible canvas.
+  // Inline pixel sizes here would desync the clickable labels from the map.
+  canvas.dataset.logicalWidth=String(width);
+  canvas.dataset.logicalHeight=String(height);
+  canvas.dataset.dpr=String(dpr);
   canvas.setAttribute('role','img');
   canvas.setAttribute('aria-label',label);
   return canvas;
+}
+
+function canvasMetrics(canvas){
+  return {
+    w:Number(canvas.dataset.logicalWidth)||canvas.width,
+    h:Number(canvas.dataset.logicalHeight)||canvas.height,
+    dpr:Number(canvas.dataset.dpr)||1,
+  };
 }
 
 function line(ctx,x1,y1,x2,y2) {
@@ -36,10 +51,13 @@ function dot(ctx,x,y,radius,color) {
 }
 
 function text(ctx,label,x,y,maxWidth,size,color,weight=500) {
-  ctx.fillStyle=color;
   ctx.font=weight+' '+size+'px '+FONT;
   ctx.textAlign='center';
   ctx.textBaseline='middle';
+  ctx.lineWidth=Math.max(2,size*.2);
+  ctx.strokeStyle='rgba(12, 15, 25, 0.92)';
+  ctx.strokeText(label,x,y,maxWidth);
+  ctx.fillStyle=color;
   ctx.fillText(label,x,y,maxWidth);
 }
 
@@ -77,7 +95,8 @@ export function getFloorName(area,floor) {
 
 function drawPlan(canvas,room,floor,player,accent,detailed,major) {
   const ctx=canvas.getContext('2d');
-  const w=canvas.width,h=canvas.height;
+  const {w,h,dpr}=canvasMetrics(canvas);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
   const {area}=room;
   grid(ctx,w,h,detailed?24:19);
   const padding=detailed?40:12;
@@ -115,7 +134,7 @@ function drawPlan(canvas,room,floor,player,accent,detailed,major) {
     if((feature.floor??0)!==floor||feature.enabled?.()===false)continue;
     const [x,y]=point(feature.x,feature.z);
     dot(ctx,x,y,detailed?3.8:2,feature.color);
-    if(detailed && area.width*scale>=139)text(ctx,feature.label,x,y-12,147,11,'#fcf0d9',600);
+    if(detailed && area.width*scale>=139)text(ctx,feature.label,x,y-13,154,12,'#fcf0d9',700);
   }
   ctx.restore();
   if(room.kart){
@@ -151,7 +170,7 @@ function drawPlan(canvas,room,floor,player,accent,detailed,major) {
     if(detailed){
       const labelX=x+(gate.dx?gate.dx*20:0);
       const limitX=Math.min(w-54,Math.max(54,labelX));
-      text(ctx,gate.label,limitX,y+(gate.dz===1?14:-13),108,11,'#f1ede5',650);
+      text(ctx,gate.label,limitX,y+(gate.dz===1?15:-14),124,12,'#f7f0e4',700);
     }
   }
   const ids=new Set(major.map(npc=>npc.id));
@@ -181,7 +200,7 @@ function drawPlan(canvas,room,floor,player,accent,detailed,major) {
     line(ctx,pin.x,pin.y,x,y-Math.sign(y-pin.y)*7);
     ctx.fillStyle='#20232cee';
     ctx.fillRect(x-44,y-7,88,14);
-    text(ctx,pin.name,x,y,82,10,NPC_INK,650);
+    text(ctx,pin.name,x,y,92,11,NPC_INK,700);
   }
   const size=detailed?9:5;
   ctx.save();
@@ -204,7 +223,8 @@ function drawPlan(canvas,room,floor,player,accent,detailed,major) {
 
 function drawRoutes(canvas,world,activeId,seen) {
   const ctx=canvas.getContext('2d');
-  const w=canvas.width,h=canvas.height;
+  const {w,h,dpr}=canvasMetrics(canvas);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
   grid(ctx,w,h,26);
   const {areas,byId,links}=world.layout;
   const maxX=Math.max(...areas.map(a=>a.map[0]));
@@ -219,7 +239,7 @@ function drawRoutes(canvas,world,activeId,seen) {
     line(ctx,x1,y1,x2,y2);
   }
   ctx.setLineDash([]);
-  const labelWidth=Math.min(133,(w-148)/Math.max(maxX,1)-6);
+  const labelWidth=Math.min(144,Math.max(110,(w-148)/Math.max(maxX,1)-12));
   const marks=[];
   for(const area of areas){
     const [x,y]=pos(area);
@@ -239,9 +259,8 @@ function drawRoutes(canvas,world,activeId,seen) {
       dot(ctx,x+12,y-7,5.8,'#25202c');
       dot(ctx,x+12,y-7,4.2,NPC_INK);
     }
-    ctx.fillStyle=current?'#343447':'#191f2be8';
-    ctx.fillRect(x-labelWidth/2,y+9,labelWidth,21);
-    text(ctx,area.name,x,y+19,labelWidth-5,current?14:13,current?'#ffeed3':INK,current?750:550);
+    // Destination names are rendered by matching HTML buttons on top of
+    // the canvas: they stay sharp at every resolution and browser zoom.
     marks.push({area,x:x/w*100,y:y/h*100,width:labelWidth/w*100,current});
   }
   return marks;
@@ -255,7 +274,7 @@ export function createWorldMap(canOpen,goTo) {
   compact.setAttribute('aria-expanded','false');
   compact.hidden=true;
   const location=element('span','world-map-location');
-  const small=makeCanvas(168,102,'현재 장소 평면도');
+  const small=makeCanvas(216,132,'현재 장소 평면도');
   compact.append(location,small);
 
   const overlay=element('div','world-map-backdrop');
@@ -277,17 +296,21 @@ export function createWorldMap(canOpen,goTo) {
   const content=element('div','world-map-content');
   const grids=element('div','world-map-grids');
   const routePane=element('section','world-map-pane');
-  const overview=makeCanvas(898,360,'영화 세계의 장소 연결 지도');
+  const overview=makeCanvas(1280,560,'영화 세계의 장소 연결 지도');
   const routeScroll=element('div','world-map-route-scroll');
   const routeLayer=element('div','world-map-route-layer');
   const buttons=element('div','world-map-destinations');
   routeLayer.append(overview,buttons);
   routeScroll.append(routeLayer);
   const routeLegend=element('p','world-map-legend');
-  routePane.append(element('h3','','전체 동선'),routeScroll,routeLegend);
+  const allPlaces=element('details','world-map-all-places');
+  allPlaces.append(element('summary','','전체 장소 목록'));
+  const placeGrid=element('div','world-map-place-list');
+  allPlaces.append(placeGrid);
+  routePane.append(element('h3','','전체 동선'),routeScroll,routeLegend,allPlaces);
   const localPane=element('section','world-map-pane');
   const floorTitle=element('h3');
-  const plan=makeCanvas(350,284,'현재 층 평면도');
+  const plan=makeCanvas(520,400,'현재 층 평면도');
   const legend=element('p','world-map-legend','흰색 화살표는 내 위치 · 금색은 주요 NPC · 민트색은 활동');
   localPane.append(floorTitle,plan,legend);
   grids.append(routePane,localPane);
@@ -353,14 +376,17 @@ export function createWorldMap(canOpen,goTo) {
         next.type='button';
         next.dataset.location=area.id;
         next.setAttribute('aria-label',area.name+'으로 순간이동');
+        next.textContent=area.name;
         next.addEventListener('click',()=>navigateTo(area.id));
         if(button)button.replaceWith(next);
         else buttons.append(next);
         button=next;
       }
+      button.textContent=area.name;
       const residents=mapResidents(world,area.id).map(npc=>npc.name).join(', ');
       const guided=typeof document!=='undefined' && document.body?.dataset?.storyTargetArea===area.id;
       const elsaHere=world.id==='frozen' && elsaLocationForStep(readFrozenStep())===area.id;
+      button.textContent=area.name;
       button.title=(guided?'❗ 다음 스토리 장소 · ':'')+(elsaHere?'❄ 엘사 위치 · ':'') + (residents?area.name+' · '+residents:area.name+' (순간이동)');
       button.style.left=x+'%';
       button.style.top=y+'%';
@@ -369,6 +395,16 @@ export function createWorldMap(canOpen,goTo) {
       else button.removeAttribute('aria-current');
     }
     while(buttons.children.length>marks.length)buttons.lastElementChild.remove();
+    const placeButtons=[];
+    for (const {area,current} of marks) {
+      const row=element('button','world-map-place-name',area.name);
+      row.type='button';
+      row.title=area.name;
+      if(current)row.setAttribute('aria-current','location');
+      row.addEventListener('click',()=>navigateTo(area.id));
+      placeButtons.push(row);
+    }
+    placeGrid.replaceChildren(...placeButtons);
     renderRoster();
     lastRosterVersion=world.routines.version;
     rosterStep=world.id==='frozen' ? readFrozenStep() : null;

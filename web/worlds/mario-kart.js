@@ -6,6 +6,7 @@ import { emblem, ribbonStar } from './mario-props.js';
 import { rainbowWidthAt, isOffRainbowRoad, rainbowRank } from './rainbow-race-rules.js';
 import { hasRainbowGuard, resolveRainbowEdge, rainbowSafeLateral } from './rainbow-guard-rules.js';
 import { FILM_RAINBOW_RACERS, createFilmRacer, filmRivalPace, filmRivalLane } from './mario-film-racers.js';
+import { recoveryOnRainbow, spacedRainbowRival } from './rainbow-kart-spacing.js';
 import { createRainbowAmbush } from './rainbow-ambush.js';
 import { MAX_RAINBOW_HEALTH, RAINBOW_DODGE_DURATION, RAINBOW_DODGE_COOLDOWN, RAINBOW_HIT_GRACE, healthAfterAmbush } from './rainbow-ambush-rules.js';
 import { createRainbowItemBoxes, createRainbowItemProjectiles } from './rainbow-item-boxes.js';
@@ -519,6 +520,7 @@ function createKartDrive(kart, rivals, s) {
   let distance = 0, lateral = 0, speed = 0, steering = 0, lap = 0, lapClock = 0, boost = 0;
   let driver = null, state = 'ready', dropTime = 0, pendingResult = null, fallingReason = 'fall';
   let countdown = 0, goTime = 0;
+  let lastSafeDistance = 0, lastSafeLateral = 0;
   let passenger = null;
   const driverOffset = new THREE.Vector3(-.13, .26, -.19);
   const riderWorld = new THREE.Vector3();
@@ -585,6 +587,33 @@ function createKartDrive(kart, rivals, s) {
     }
   }
 
+  function rememberSafeRoad() {
+    const u = Math.min(.999999, distance / TRACK_LENGTH);
+    if (Number.isFinite(distance) && Number.isFinite(lateral) &&
+        Math.abs(lateral) <= rainbowSafeLateral(u) - .10) {
+      lastSafeDistance = distance;
+      lastSafeLateral = lateral;
+    }
+  }
+
+  function recoverFromFall() {
+    const u = Math.min(.999999, lastSafeDistance / TRACK_LENGTH);
+    const checkpoint = recoveryOnRainbow(lastSafeDistance, lastSafeLateral, rainbowWidthAt(u) / 2);
+    distance = checkpoint.distance;
+    lateral = checkpoint.lateral;
+    speed = steering = boost = 0;
+    kart.root.rotation.set(0,0,0);
+    fallVelocity.set(0,0,0);
+    guardCooldown = .65;
+    hitGrace = Math.max(hitGrace, 1.5);
+    hitMessage = '도로 위로 복귀';
+    hitTime = 1.1;
+    state = 'racing';
+    dropTime = 0;
+    place();
+    updateTrackCamera(1/60,true);
+  }
+
   function beginFall(reason = 'fall') {
     state = 'falling';
     fallingReason = reason;
@@ -622,6 +651,7 @@ function createKartDrive(kart, rivals, s) {
     }
 
     distance = lateral = speed = steering = lap = lapClock = boost = dropTime = 0;
+    lastSafeDistance = lastSafeLateral = 0;
     pendingResult = null; fallingReason='fall';
     health=MAX_RAINBOW_HEALTH; dodgeTime=dodgeCooldown=hitGrace=hitTime=0;
     dodgeHeld=false;hitMessage='';enemyWarning='';attackWave=0;
@@ -639,6 +669,7 @@ function createKartDrive(kart, rivals, s) {
       r.model.root.visible = true;
     });
     place();
+    rememberSafeRoad();
     moveRivals(0); // Show film characters in the starting lineup immediately.
     updateTrackCamera(1 / 60, true);
     return true;
@@ -657,6 +688,7 @@ function createKartDrive(kart, rivals, s) {
     countdown = goTime = 0;
     if (passenger) { passenger.removeFromParent(); passenger = null; }
     distance = lateral = speed = steering = lap = lapClock = boost = dropTime = 0;
+    lastSafeDistance = lastSafeLateral = 0;
     for (const tyre of kart.tyres) {
       tyre.axle.rotation.y = 0;
       tyre.spin.rotation.x = 0;
@@ -679,6 +711,9 @@ function createKartDrive(kart, rivals, s) {
   }
 
   function moveRivals(dt) {
+    const occupied = driver && state !== 'falling'
+      ? [{distance,lateral}]
+      : [];
     for (let i = 0; i < rivals.length; i++) {
       const bot = rivals[i];
       bot.stun = Math.max(0, (bot.stun ?? 0) - dt);
@@ -689,14 +724,19 @@ function createKartDrive(kart, rivals, s) {
         bot.distance = Math.min(TRACK_LENGTH, bot.distance + pace * dt);
         if (bot.distance >= TRACK_LENGTH) bot.elapsed = lapClock;
       }
-      const u = Math.min(.99998, bot.distance / TRACK_LENGTH);
-      roadFrame(u, botCenter, botForward, botSide);
+      let u = Math.min(.99998, bot.distance / TRACK_LENGTH);
       const width = rainbowWidthAt(u);
-      bot.lateral = filmRivalLane(bot, u, lapClock, width);
+      const desiredLane = filmRivalLane(bot, u, lapClock, width);
+      const spacing = spacedRainbowRival(bot.distance, desiredLane, width, occupied);
+      bot.distance = Math.min(TRACK_LENGTH, spacing.distance);
+      bot.lateral = spacing.lateral;
+      u = Math.min(.99998, bot.distance / TRACK_LENGTH);
+      roadFrame(u, botCenter, botForward, botSide);
       putKartOnRoad(bot.model.root, botCenter, botForward, botSide, bot.lateral, .055, u);
       if (bot.stun > 0) bot.model.chassis.rotation.z = .08 * Math.sin(lapClock * 23);
       else bot.model.chassis.rotation.z = 0;
       bot.model.animate(dt, lapClock, Math.sin(u * 32 + i) * .22);
+      occupied.push({distance:bot.distance,lateral:bot.lateral});
     }
   }
 
@@ -714,18 +754,21 @@ function createKartDrive(kart, rivals, s) {
       if (driver) driver.pos.copy(riderWorld.copy(driverOffset).applyQuaternion(kart.root.quaternion).add(kart.root.position));
       guardSparks.update(dt);
       cameraLook.lerp(kart.root.position, 1 - Math.exp(-2.7 * dt));
-      if (dropTime >= .88) {
-        state = 'failed';
-        pendingResult ||= fallingReason === 'ambush'
-          ? {type:'ambush',reason:'쿠파 군단 공격으로 카트 파손',time:lapClock}
-          : {type:'fall',reason:'도로 밖으로 추락',time:lapClock};
+      if (dropTime >= .78) {
+        if (fallingReason === 'fall') {
+          // Resume this same race at the last valid piece of road, not the start.
+          recoverFromFall();
+        } else {
+          state = 'failed';
+          pendingResult ||= {type:'ambush',reason:'쿠파 군단 공격으로 카트 파손',time:lapClock};
+        }
       }
       return null;
     }
     if (state === 'staged' || state === 'countdown') {
       if (state === 'countdown') {
         countdown = Math.max(0, countdown - dt);
-        if (countdown === 0) { state = 'racing'; goTime = .85; }
+        if (countdown === 0) { state = 'racing'; goTime = .32; }
       }
       place();
       moveRivals(0);
@@ -859,6 +902,7 @@ function createKartDrive(kart, rivals, s) {
       completed = lapClock;
     }
     place();
+    rememberSafeRoad();
     for (const { axle, spin, front: wheelFront } of kart.tyres) {
       axle.rotation.y = wheelFront ? -steering * .36 : 0;
       spin.rotation.x += speed * dt / .24;

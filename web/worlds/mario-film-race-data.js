@@ -8,15 +8,15 @@ const COLORS = Object.freeze({
 // Personality changes pace/steering WITHOUT teleporting any opponent.
 export const FILM_RAINBOW_RACERS = Object.freeze([
   Object.freeze({ id: 'mario', name: '마리오', vehicle: 'kart', color: COLORS.mario,
-    topSpeed: 15.7, lane: -.45, startOffset: 4.3, personality: 'balanced' }),
+    topSpeed: 15.7, lane: -.45, startOffset: 10.5, personality: 'balanced' }),
   Object.freeze({ id: 'peach', name: '피치 공주', vehicle: 'bike', color: COLORS.peach,
-    topSpeed: 16.1, lane: .85, startOffset: 1.2, personality: 'precise' }),
+    topSpeed: 16.1, lane: .85, startOffset: 5.2, personality: 'precise' }),
   Object.freeze({ id: 'toad', name: '키노피오', vehicle: 'truck', color: COLORS.toad,
-    topSpeed: 14.65, lane: -1.15, startOffset: 0, personality: 'brave' }),
+    topSpeed: 14.65, lane: -1.15, startOffset: 15.8, personality: 'brave' }),
   Object.freeze({ id: 'dk', name: '동키콩', vehicle: 'barrel', color: COLORS.dk,
-    topSpeed: 15.1, lane: 1.25, startOffset: 6.0, personality: 'strong' }),
+    topSpeed: 15.1, lane: 1.25, startOffset: 21.1, personality: 'strong' }),
   Object.freeze({ id: 'general', name: '쿠파 장군', vehicle: 'spiny', color: COLORS.general,
-    topSpeed: 16.0, lane: .12, startOffset: 8.4, personality: 'aggressive' }),
+    topSpeed: 16.0, lane: .12, startOffset: 26.4, personality: 'aggressive' }),
 ]);
 
 export function filmRivalPace(spec, u, elapsed) {

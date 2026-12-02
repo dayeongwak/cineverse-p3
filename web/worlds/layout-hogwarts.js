@@ -395,13 +395,13 @@ function grounds(ctx) {
   castle.name='Hogwarts exterior massing';
   s.group.add(castle);
   for(const side of [-1,1]){
-    const h=side<0?7.6:9.0;
-    const x=side*10.5;
+    const h=side<0?8.8:10.2;
+    const x=side*10.7;
     s.box('#897b70',x,h*.5,-17.3,6.4,h,5.4,castle,'stone');
     s.box('#b6a38c',x,h+.09,-17.3,6.5,.2,5.5,castle,'stone');
     s.roof(side<0?'#4f4c59':'#555364',x,h+1.14,-17.3,6.7,2.15,5.7,castle);
-    const tx=side*(side<0?14.8:15.6);
-    const th=side<0?12.8:14.5;
+    const tx=side*(side<0?15.2:16.1);
+    const th=side<0?14.2:16.1;
     s.column('#80736b',tx,th*.5,-18.9,1.26,th,castle,'stone');
     s.cone('#4d5264',tx,th+1.78,-18.9,1.55,3.5,castle);
     // Recessed, warm windows in the side wings (not glowing blobs).
@@ -411,10 +411,49 @@ function grounds(ctx) {
       s.box('#665c5a',xx,y,-14.47,.04,.86,.08,castle,'wood').castShadow=false;
     }
   }
+
+  // Central keep and usable ceremonial arch. The playable entrance is the
+  // existing automatic gate to 'entry', now on the courtyard's north side.
+  // The central keep is split around the doorway, not a solid wall blocking it.
+  for(const side of [-1,1]) {
+    s.box('#88786f',side*3.28,5.5,-17.8,3.25,11.0,6.3,castle,'stone');
+    s.box('#b8a690',side*3.28,11.12,-17.8,3.3,.22,6.42,castle,'stone');
+  }
+  s.box('#88786f',0,8.65,-17.8,3.35,4.7,6.3,castle,'stone');
+  s.roof('#545564',0,12.6,-17.8,10.3,2.8,6.8,castle);
+  // Shallow forward stone arch and carved columns frame the functional doors.
+  const entranceArch=new THREE.Group();
+  entranceArch.name='Hogwarts main entrance arch';
+  entranceArch.position.set(0,0,-14.20);
+  castle.add(entranceArch);
+  archFrame(ctx,entranceArch,3.9,5.05,'#bba68c',.28);
+  for(const side of [-1,1]) {
+    s.column('#aa9581',side*2.28,2.08,-14.14,.33,4.16,castle,'stone');
+    s.box('#cdb89b',side*2.28,4.27,-14.14,.88,.34,.65,castle,'stone');
+    s.box('#a9967f',side*2.28,.24,-14.10,.93,.48,.67,castle,'stone');
+  }
+  // Pointed lancet windows on each side of the door.
+  for(const xx of [-3.18,3.18])for(const y of [3.62,6.14,8.52]){
+    const pane=s.box('#c5ad8b',xx,y,-14.53,.54,1.20,.08,castle,'glass');
+    pane.castShadow=false;
+    s.box('#635b5d',xx,y,-14.47,.07,1.22,.10,castle,'stone');
+  }
+  s.box('#7f736c',0,15.8,-18.5,3.3,6.0,3.1,castle,'stone');
+  s.cone('#4d5162',0,19.8,-18.5,1.8,4.5,castle);
+  for(const sx of [-5.1,5.1]){
+    s.column('#85776f',sx,10.0,-18.1,.98,9.0,castle,'stone');
+    s.cone('#4c5160',sx,14.8,-18.1,1.18,3.2,castle);
+  }
   addHogwartsFilmArchitecture(castle);
   addHogwartsExteriorDepth(castle);
-  // Existing gateway geometry is kept on top of the fuller background.
+  // The gate and door leaves were created by roomBoundary() and remain
+  // interactive; this surrounding facade does not intercept the doorway.
   facade(ctx, 'entry', { width: 14, height: 8.8 });
+  const entranceGate=ctx.area.gates.find(g=>g.target==='entry');
+  const entranceDoor=(s.group.userData.autoDoors??[]).find(d=>d.gate===entranceGate);
+  if(entranceDoor){
+    for(const hinge of entranceDoor.hinges??[])hinge.name='호그와트 정문 자동문';
+  }
 }
 
 function hut(ctx) {
@@ -515,7 +554,7 @@ export const hogwartsLayout = layout('kingsCross', [
   link(gate('entry', 'E', 1), gate('great', 'S'), { style: 'gate', width: 4.4 }),
   link(gate('entry', 'N', -4.37), gate('stairs', 'S', -4.37), { style: 'gate', width: 3.2 }),
   link(gate('entry', 'W', -5.1), gate('dungeon', 'S'), { style: 'gate', width: 2.5 }),
-  link(gate('entry', 'W', 5.1), gate('grounds', 'E'), { style: 'gate', width: 3.9 }),
+  link(gate('entry', 'W', 5.1), gate('grounds', 'N', 0), { style: 'gate', width: 3.9 }),
   link(gate('stairs', 'N', -4.37, { floor: 1, floorY: 4.4 }), gate('library', 'S'), { style: 'gate', width: 3.04 }),
   link(gate('library', 'W', 0), gate('charms', 'E'), { style: 'gate', width: 3.04 }),
   link(gate('stairs', 'S', 4.36, { floor: 2, floorY: 8.8 }), gate('corridor', 'S'), { style: 'gate', width: 3.04 }),
@@ -526,5 +565,5 @@ export const hogwartsLayout = layout('kingsCross', [
   link(gate('grounds', 'W', 4), gate('hut', 'E'), { width: 3.8 }),
   link(gate('hut', 'W', 1.4), gate('hutRoom', 'S'), { style: 'gate', width: 2.3 }),
   link(gate('hut', 'N', 1.7), gate('forest', 'S'), { width: 3.24 }),
-  link(gate('grounds', 'N', 1.6), gate('pitch', 'S'), { width: 4.41 }),
+  link(gate('grounds', 'W', -6), gate('pitch', 'S'), { width: 4.41 }),
 ]);

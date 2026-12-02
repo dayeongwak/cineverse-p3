@@ -34,8 +34,17 @@ export function createKartRaceUi() {
       border-radius:14px;background:#a62946;color:white;cursor:pointer;
       padding:13px 16px;font:800 18px system-ui,sans-serif}
     #cv-kart-race-ui .cv-race-start:focus-visible {outline:3px solid white;outline-offset:3px}
-    #cv-kart-race-ui .cv-race-count {font:900 clamp(68px,14vw,120px)/1 system-ui,sans-serif;
-      color:#ffeeb6;text-shadow:0 0 30px #ffc071aa}
+    #cv-kart-race-ui .cv-race-count {font:850 clamp(48px,9vw,76px)/1 system-ui,sans-serif;
+      color:#ffeeb6;text-shadow:0 0 16px #ffc07188}
+    #cv-kart-race-ui.cv-race-counting {width:min(165px,35vw);min-height:0;
+      padding:12px 14px;border-radius:18px;pointer-events:none;top:35%;
+      background:#171827a8;box-shadow:0 8px 24px #0005}
+    #cv-kart-race-ui.cv-race-go {width:auto;min-width:0;min-height:0;
+      padding:5px 13px;border:0;border-radius:12px;pointer-events:none;top:33%;
+      background:#17182777;box-shadow:none}
+    #cv-kart-race-ui.cv-race-go .cv-race-count {
+      font:850 clamp(27px,5vw,42px)/1 system-ui,sans-serif;
+      color:#fff0b1;text-shadow:0 0 11px #ffc07166}
     @media(max-width:560px){body.cv-kart-riding .kart-hud{font-size:11px!important;top:8px!important;left:8px!important}}
   `;
   document.head.append(css);
@@ -56,6 +65,8 @@ export function createKartRaceUi() {
     show(kart) {
       if (!kart?.driving) {root.hidden=true;return;}
       const status=kart.status;
+      root.classList.toggle('cv-race-counting', status==='countdown');
+      root.classList.toggle('cv-race-go', status==='racing' && kart.goSeconds>0);
       if (status==='staged') {
         root.hidden=false; title.hidden=false;desc.hidden=false;start.hidden=false;count.hidden=true;
         title.textContent='🏎️ 레인보우 로드 · 출발 준비';
@@ -70,6 +81,6 @@ export function createKartRaceUi() {
       }
       root.hidden=true;
     },
-    hide() {root.hidden=true;},
+    hide() {root.hidden=true;root.classList.remove('cv-race-counting','cv-race-go');},
   };
 }

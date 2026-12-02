@@ -187,3 +187,7 @@ body #help-close:active {
 @media (prefers-reduced-motion: reduce) {
   body :is(button, select, input) { transition: none; }
 }
+
+/* The expanded map is a reading surface, not a frosted HUD card. */
+body .world-map-dialog, body .world-map-destination,
+body .world-map-place-name {backdrop-filter:none !important; filter:none !important;}

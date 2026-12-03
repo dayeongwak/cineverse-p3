@@ -2868,6 +2868,11 @@ export function createPortalTravel({
 
     get sittingInLobby() { return !!lobbySeat && !active; },
 
+    // Allow camera-only interaction while Elsa's scripted movement remains locked.
+    get frozenStoryCameraActive() { return frozenSisters.cameraControllable; },
+    orbitFrozenStoryCamera(dx, dy) { return frozenSisters.orbitCamera(dx, dy); },
+    zoomFrozenStoryCamera(delta) { return frozenSisters.zoomCamera(delta); },
+
     get controlsLocked() {
       return (
         broom.active ||

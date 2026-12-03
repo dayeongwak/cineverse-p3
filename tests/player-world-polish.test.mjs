@@ -89,7 +89,10 @@ test('킹스크로스와 마법 승강장에 별도 기관차·승강장 기둥�
         assert.ok(group.getObjectByName('Detailed steam locomotive'));
         assert.ok(group.children.some(child => child.name.includes('Platform pillar')));
         assert.equal(JSON.stringify(area.gates), gates);
-        assert.equal(s.colliders.length, 0);
+        // Trains are solid scenery, not ghost meshes: both the King's Cross
+        // trains and the static Hogwarts Express cars must prevent walking through.
+        assert.ok(s.colliders.length >= (id === 'kingsCross' ? 2 : 5),
+            `${id}: train collision hulls must exist`);
         if (id === 'platform') assert.ok(labels.includes('9¾'));
     }
 });

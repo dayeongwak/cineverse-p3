@@ -49,7 +49,8 @@ def sub(t):doc.add_heading(t,level=2)
 n=0
 def image(stem,caption,width=165):
     global n
-    path=PIC/(stem+'.png')
+    path=PIC/(stem+'.jpg')
+    if not path.exists():path=PIC/(stem+'.png')
     if not path.exists():return
     n+=1
     try:
@@ -68,7 +69,8 @@ def image(stem,caption,width=165):
     except Exception as e:print('image problem:',stem,e)
 def pair(stem1,stem2,caption):
     global n
-    p1=PIC/(stem1+'.png');p2=PIC/(stem2+'.png')
+    p1=next((v for v in [PIC/(stem1+'.jpg'),PIC/(stem1+'.png')] if v.exists()),PIC/'missing')
+    p2=next((v for v in [PIC/(stem2+'.jpg'),PIC/(stem2+'.png')] if v.exists()),PIC/'missing')
     if not(p1.exists() and p2.exists()):
         if p1.exists():image(stem1,caption)
         elif p2.exists():image(stem2,caption)

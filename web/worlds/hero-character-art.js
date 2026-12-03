@@ -63,6 +63,7 @@ function rosette(parent, pos, color, metal='#c7a564') {
 
 export const HERO_ART_IDS = Object.freeze([
   'harry','hermione','ron','dumbledore','mcgonagall','snape',
+  'flitwick','pince','hagrid','neville','molly',
   'chihiro','haku','lin','yubaba','kamaji',
   'joy','sadness','anger','fear','disgust',
   'elsa','anna','kristoff','olaf',
@@ -122,12 +123,21 @@ export function addHeroCharacterArt(id, { figure, torso, head }) {
         i%2?'#e4ded4':'#c5c2c7','hair');
       for(let i=0;i<6;i++) rosette(torso,[-.14+(i%3)*.14,.30-Math.floor(i/3)*.24,.29],
         '#9d81bc','#d5b277');
+      for(const side of [-1,1]) {
+        const lens=add(head,new THREE.TorusGeometry(.074,.007,6,24),'#b4a78e',
+          [side*.10,.108,.302],[1,1,1],'brass','Dumbledore half-moon glasses');
+        lens.scale.y=.63;
+      }
       break;
     }
     case 'mcgonagall': {
       for(let i=0;i<3;i++) strand(torso,[[-.22,.42-i*.07,.23],[0,.30-i*.075,.275],[.22,.42-i*.07,.23]],
         .013,'#a2b390','fabric');
       rosette(torso,[.05,.52,.272],'#31604c','#d6b77d');
+      for(const side of [-1,1]) {
+        strand(head,[[side*.17,.30,-.08],[side*.22,.19,.03],
+          [side*.21,.10,.11]],.020,'#5b514a','hair','McGonagall swept hair');
+      }
       break;
     }
     case 'snape': {
@@ -137,6 +147,74 @@ export function addHeroCharacterArt(id, { figure, torso, head }) {
           .025,'#29232b','hair');
       }
       for(let i=0;i<5;i++) bead(torso,[0,.39-i*.12,.26],[.025,.028,.013],'#5f5965','enamel');
+      strand(head,[[-.04,.36,-.07],[0,.31,.14],[.045,.24,.18]],.022,
+        '#1b1b22','hair','Snape central part');
+      break;
+    }
+    case 'flitwick': {
+      // Low, round-faced charms professor: wispy silver fringe, fine spectacles,
+      // tailored waistcoat and pale bow tie.
+      for (let i=0;i<7;i++) {
+        const x=-.24+i*.08;
+        strand(head,[[x,.34,-.08],[x+.015,.30,.07],[x-.025,.20,.20]],
+          .018,i%2?'#c5c1ba':'#e1dcd4','hair','Flitwick silver fringe');
+      }
+      for(const side of [-1,1]) {
+        const lens=add(head,new THREE.TorusGeometry(.081,.0075,7,24),'#726b60',
+          [side*.11,.125,.308],[1,1,1],'brass','Flitwick round spectacles');
+        lens.rotation.y=side*.09;
+      }
+      strand(torso,[[-.17,.48,.26],[0,.39,.30],[.17,.48,.26]],.019,'#b6afa9','fabric');
+      bead(torso,[0,.37,.317],[.065,.031,.024],'#d2c3aa','fabric','Flitwick bow');
+      break;
+    }
+    case 'pince': {
+      // Stern librarian: close-fitting grey hair bun, high collar and glasses.
+      bead(head,[0,.27,-.275],[.16,.14,.13],'#5b545c','hair','Pince hair bun');
+      for (const side of [-1,1]) {
+        const lens=add(head,new THREE.TorusGeometry(.081,.007,6,24),'#4c4249',
+          [side*.109,.125,.312],[1,1,1],'brass','Pince librarian glasses');
+        lens.rotation.y=side*.06;
+        strand(torso,[[side*.10,.58,.20],[side*.16,.47,.27],[side*.08,.35,.28]],
+          .017,'#8f8c80','fabric');
+      }
+      break;
+    }
+    case 'hagrid': {
+      // A large, bushy beard and shaggy dark-brown locks, without blocking the
+      // original expressive face/eyes beneath them.
+      for (const side of [-1,1]) for(let i=0;i<4;i++) {
+        const x=side*(.20+i*.044);
+        strand(head,[[x,.28,-.06],[x+side*.038,.08,.05],
+          [x+side*.022,-.27,.03]],.035,i%2?'#45342c':'#5b4335','hair','Hagrid shaggy locks');
+      }
+      for (let i=0;i<9;i++) {
+        const x=-.16+i*.04;
+        strand(head,[[x,-.20,.28],[x*.95,-.32,.30],
+          [x*.82,-.50,.21]],.022,i%2?'#503d32':'#6b5140','hair','Hagrid thick beard');
+      }
+      break;
+    }
+    case 'neville': {
+      // Rounded fringe, chestnut part and compact Hogwarts scarf.
+      for(let i=0;i<7;i++){
+        const x=-.23+i*.075;
+        strand(head,[[x,.35,-.09],[x+.02,.29,.06],[x-.015,.22,.18]],
+          .018,i%2?'#67503b':'#78583e','hair','Neville tidy fringe');
+      }
+      strand(torso,[[-.20,.49,.24],[0,.37,.295],[.18,.49,.24]],.019,
+        '#b08a5e','fabric','Neville uniform collar');
+      break;
+    }
+    case 'molly': {
+      // Auburn wavy side locks and knitted cardigan make Molly identifiable.
+      for (const side of [-1,1]) for(let i=0;i<4;i++) {
+        const x=side*(.18+i*.027);
+        strand(head,[[x,.31,-.08],[x+side*.04,.15,.05],[x,-.03,.11],
+          [x+side*.038,-.24,.02]],.024,i%2?'#a36547':'#96553e','hair','Molly red curls');
+      }
+      for(let i=0;i<4;i++) strand(torso,[[-.18,.39-i*.095,.25],[0,.32-i*.095,.27],
+        [.18,.39-i*.095,.25]],.011,i%2?'#9caf94':'#788c74','fabric','Molly cardigan knit');
       break;
     }
     case 'chihiro': {

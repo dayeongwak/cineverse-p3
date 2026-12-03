@@ -66,11 +66,17 @@ jobs:
           PY
           mkdir -p submission-output
           mv /tmp/movie-worlds-p3.zip submission-output/
+          mkdir -p submission-output/direct
+          unzip -q submission-output/movie-worlds-p3.zip -d submission-output/direct
+          test -f submission-output/direct/movie-worlds-p3/README.md
+          test -f submission-output/direct/movie-worlds-p3/.git/HEAD
+          rm submission-output/movie-worlds-p3.zip
 
       - name: Upload downloadable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: movie-worlds-p3-full-project
-          path: submission-output/movie-worlds-p3.zip
+          name: movie-worlds-p3-ready-to-extract
+          path: submission-output/direct/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 30

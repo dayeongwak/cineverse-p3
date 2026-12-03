@@ -37,7 +37,7 @@ jobs:
           import subprocess
           import os
           root=Path('.')
-          output=Path('/tmp/CINEVERSE_Project3_202455500_FULL_WITH_GIT.zip')
+          output=Path('/tmp/movie-worlds-p3.zip')
           exclude={'node_modules','dist','.vite','.cache','test-results','__pycache__'}
           files=[]
           for path in root.rglob('*'):
@@ -46,10 +46,10 @@ jobs:
               files.append(path)
           with ZipFile(output,'w',compression=ZIP_DEFLATED,compresslevel=6,allowZip64=True) as z:
               for path in sorted(files):
-                  z.write(path,str(path.as_posix()))
+                  z.write(path,'movie-worlds-p3/'+str(path.as_posix()))
               roots=subprocess.check_output(['git','rev-list','--max-parents=0','HEAD'],text=True)
               head=subprocess.check_output(['git','rev-parse','HEAD'],text=True)
-              z.writestr('SUBMISSION_GIT_CHECK.txt',
+              z.writestr('movie-worlds-p3/SUBMISSION_GIT_CHECK.txt',
                   'CINEVERSE Project 3 - Full source archive\n'+
                   'Contains README.md, code, assets, and the complete .git history.\n'+
                   'HEAD: '+head+
@@ -57,20 +57,20 @@ jobs:
                   '\nTo view: git log --oneline --all --graph --decorate\n')
           print('Output',output,'files',len(files),'bytes',output.stat().st_size)
           with ZipFile(output) as z:
-              assert 'README.md' in z.namelist()
-              assert 'package.json' in z.namelist()
-              assert '.git/HEAD' in z.namelist()
-              assert 'web/cinema-lobby.js' in z.namelist()
-              assert 'web/worlds/talking-sorting-hat.js' in z.namelist()
+              assert 'movie-worlds-p3/README.md' in z.namelist()
+              assert 'movie-worlds-p3/package.json' in z.namelist()
+              assert 'movie-worlds-p3/.git/HEAD' in z.namelist()
+              assert 'movie-worlds-p3/web/cinema-lobby.js' in z.namelist()
+              assert 'movie-worlds-p3/web/worlds/talking-sorting-hat.js' in z.namelist()
               print('ZIP validated, includes complete Git metadata')
           PY
           mkdir -p submission-output
-          mv /tmp/CINEVERSE_Project3_202455500_FULL_WITH_GIT.zip submission-output/
+          mv /tmp/movie-worlds-p3.zip submission-output/
 
       - name: Upload downloadable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: CINEVERSE-Project3-Full-ZIP-with-Git
-          path: submission-output/CINEVERSE_Project3_202455500_FULL_WITH_GIT.zip
+          name: movie-worlds-p3-full-project
+          path: submission-output/movie-worlds-p3.zip
           if-no-files-found: error
           retention-days: 30

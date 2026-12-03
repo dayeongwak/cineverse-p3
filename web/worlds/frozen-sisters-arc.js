@@ -217,15 +217,25 @@ export function createFrozenSistersArc({ context, travel, notify }) {
   }
   function syncActorVisibility() {
     if (!isFrozen()) return;
-    const room = current().room;
-    const area = room?.area?.id;
-    if (!area) return;
-    for(const actor of room?.cast?.actors ?? []) {
-      if (actor.id === 'elsa' && area === 'ballroom') actor.model.visible = step === 'ballroom';
-      if (actor.id === 'elsa' && area === 'court') actor.model.visible = false;
-      if (actor.id === 'elsa' && area === 'iceHall') actor.model.visible = step === 'complete';
-      if (actor.id === 'elsa' && area === 'mountain') actor.model.visible = step !== 'ballroom' && step !== 'complete';
-      if (actor.id === 'elsa-icehall' && area === 'iceHall') actor.model.visible = step === 'complete';
+    // The world renders nearby loaded rooms together. Hiding Elsa only in the
+    // current room left copies visible in the coronation hall, mountain and
+    // ice palace at the same time. One story step owns exactly one Elsa.
+    const frozen = current().worlds?.find(w => w.id === 'frozen');
+    const activeRoom = current().room;
+    const loadedRooms = frozen?.rooms?.values?.()
+      ? [...frozen.rooms.values()]
+      : [activeRoom];
+    if (activeRoom && !loadedRooms.includes(activeRoom)) loadedRooms.push(activeRoom);
+    const location = step === 'ballroom' ? 'ballroom'
+      : step === 'complete' ? 'iceHall' : 'mountain';
+    for (const room of loadedRooms) {
+      const area = room?.area?.id;
+      if (!area) continue;
+      for (const actor of room?.cast?.actors ?? []) {
+        if (actor.id === 'elsa' || actor.id === 'elsa-icehall') {
+          actor.model.visible = area === location;
+        }
+      }
     }
   }
 

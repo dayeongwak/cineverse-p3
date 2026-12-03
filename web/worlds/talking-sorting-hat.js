@@ -87,12 +87,16 @@ export function addTalkingSortingHat(ctx) {
   figure.add(mouth);
   seam(figure,[[-.24,.43,.31],[0,.46,.35],[.24,.43,.31]],.018);
   seam(figure,[[-.23,.32,.31],[0,.32,.34],[.23,.32,.31]],.015);
+  const eyeMeshes=[];
+  const browMeshes=[];
   for (const side of [-1,1]) {
     const eye=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),EYE);
     eye.position.set(side*.155,.695,.312);
     eye.scale.set(.064,.028,.025);
     figure.add(eye);
-    seam(figure,[[side*.07,.76,.306],[side*.155,.80,.32],[side*.26,.74,.285]],.023);
+    eyeMeshes.push(eye);
+    const brow=seam(figure,[[side*.07,.76,.306],[side*.155,.80,.32],[side*.26,.74,.285]],.023);
+    browMeshes.push(brow);
     seam(figure,[[side*.23,.56,.295],[side*.33,.48,.23]],.014);
   }
   for (const side of [-1,1]) {
@@ -117,6 +121,14 @@ export function addTalkingSortingHat(ctx) {
     const speaking=phase<4.2;
     mouth.scale.y=speaking ? .075+.070*Math.abs(Math.sin(tick*8.3)) : .035;
     mouth.scale.x=speaking ? .205-.025*Math.cos(tick*5.5) : .17;
+    // Separate expression poses: curious, delighted, thoughtful, encouraging.
+    const expression=[.04,.14,-.13,.08][idx];
+    browMeshes.forEach((brow,i) => {
+      brow.rotation.z=(i ? -1 : 1)*(expression+.035*Math.sin(tick*2.1));
+      brow.position.y=expression*.17;
+    });
+    const blink=tick%4.7<.11 ? .22 : 1;
+    eyeMeshes.forEach(eye => {eye.scale.y=.028*blink;});
     figure.rotation.z=.04*Math.sin(tick*.78)+ (speaking ? .024*Math.sin(tick*2.4):0);
     if (bubble) bubble.sprite.material.opacity=speaking?1:.58;
   });

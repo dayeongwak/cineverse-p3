@@ -29,7 +29,7 @@ const PROFILES = Object.freeze({
   toad:     {lip:'#a56562', shadow:'#d2998f', skin:'#efc7a8', lash:false, hair:'#ef4a53', iris:'#5d83c3', type:'soft'},
   bowser:   {lip:'#8e5f4a', shadow:'#c59e67', skin:'#b5c46a', lash:false, hair:'#bb4e39', iris:'#825229', type:'soft'},
   elsa:     {lip:'#bb7881', shadow:'#db9fa1', skin:'#f4d2bd', lash:true, hair:'#e8d5b8', iris:'#74b1ca', type:'swept'},
-  anna:     {lip:'#b16b72', shadow:'#d6958a', skin:'#efc0ac', lash:true, hair:'#ab6b3d', iris:'#6e9aac', type:'braids'},
+  anna:     {lip:'#b16b72', shadow:'#d6958a', skin:'#efc0ac', lash:true, hair:'#633721', iris:'#6e9aac', type:'braids'},
   kristoff: {lip:'#9b6d62', shadow:'#c39b87', skin:'#e3b599', lash:false, hair:'#c8a178', iris:'#7c8f96', type:'soft'},
 });
 

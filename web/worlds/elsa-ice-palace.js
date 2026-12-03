@@ -31,6 +31,16 @@ function buildStatus() {
         font:600 12px/1.6 system-ui,'Malgun Gothic',sans-serif;
         backdrop-filter:blur(9px);
       }
+      /* During Elsa's real-time construction, keep the stage and skyline clear. */
+      body.frozen-castle-building #elsa-palace-status{
+        left:12px;top:auto;bottom:14px;transform:none;
+        width:min(228px,calc(100vw - 24px));padding:7px 10px;
+        border-radius:9px;background:#142c46ad;border-color:#c6eaff72;
+        box-shadow:0 5px 16px #06132945;backdrop-filter:blur(5px);
+        font-size:11px;line-height:1.35;text-align:left
+      }
+      body.frozen-castle-building #elsa-palace-status .elsa-title{font-size:11px}
+      body.frozen-castle-building #elsa-palace-status .elsa-track{margin-top:5px;height:4px}
       #elsa-palace-status[hidden]{display:none!important}
       #elsa-palace-status .elsa-title{font-size:14px;color:#fbffff}
       #elsa-palace-status .elsa-track{height:5px;margin-top:9px;

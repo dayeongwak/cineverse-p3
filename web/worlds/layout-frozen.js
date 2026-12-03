@@ -479,7 +479,7 @@ export const frozenLayout=layout('market',[
   area('mountain','북쪽 산과 얼음궁전',[35,29],[5,3],'ice',northMountain,{cast:{
     elsa:[stop(-1.8,4.9,'ice',Math.PI,8),stop(-2.6,3.4,'ice',Math.PI,7)],
   }}),
-  area('iceHall','얼음궁전 눈꽃 홀',[24,24],[5,2],'ice',iceHall,{indoor:true,ceiling:10.9,spawn:[0,7.6],camera:[0,3.6,10.2],floors:[0,3.02],floorLabels:['1층','2층'],cast:{
+  area('iceHall','얼음궁전 눈꽃 홀',[24,24],[5,2],'ice',iceHall,{indoor:true,ceiling:10.9,spawn:[0,7.6],entryInset:4.3,camera:[0,3.6,10.2],floors:[0,3.02],floorLabels:['1층','2층'],cast:{
     elsa:[stop(-1.98,-3.19,'ice'),stop(-1.98,3.83,'ice')],
   }}),
   area('balcony','얼음궁전 위층 발코니',[16,17],[5,1],'ice',balcony,{indoor:true,openRoof:true,openSides:['N'],ceiling:7.1,floorLabel:'2층'}),

@@ -53,6 +53,12 @@ function profile(world,area,name,index) {
       [isChild&&area!=='kingsCross'?'#30303c':outfit,skin[index%5],hair[index%5]],
       {coat:!isChild,cloak:isChild&&area!=='kingsCross', scarf:['#8f4140','#c49a58','#576a89','#526b5b'][index%4],
         braid:isChild&&index%4===0, beanie:isChild&&index%5===0,
+        // Varied pupil colours, brow/eye shapes and glasses make the background
+        // classmates look like different students rather than cloned mannequins.
+        eyeColor:['#5c8068','#6b8698','#7b6147','#555769','#7c875c'][index%5],
+        eyeShape:['wide','soft','almond'][index%3],
+        eyebrows:index%3===0?'arched':index%3===1?'soft':'straight',
+        glasses:isChild&&index%7===3,
         equipment:isChild&&['kingsCross','platform','station'].includes(area)?['owl','cat','toad','bag','bag'][index%5]:null}];
   }
   if(world==='mario'){
@@ -120,7 +126,7 @@ function sceneCharacters(world,area){
         ['#496454','#E8BD9E','#985F48'],1.78,.92,
         [stop(26.2,6.3,'greet',-.25,12),stop(26.55,8.0,'look',0,9)],
         '호그와트로 가는 첫날이니? 9번과 10번 플랫폼 사이 벽으로 걸어가 보렴. 멈추지 않으면 된단다.',
-        {coat:true,longHair:true,scarf:'#8D977D',equipment:'bag'}]);
+        {coat:true,longHair:true,scarf:'#8D977D',equipment:'bag',appearance:'molly'}]);
     }
     if(area==='platform'){
       const passengers=[

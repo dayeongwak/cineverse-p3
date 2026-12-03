@@ -1,4 +1,5 @@
 import { addGreatHallCraftPass } from './film-hero-craft-pass.js';
+import { addTalkingSortingHat } from './talking-sorting-hat.js';
 
 import * as THREE from 'three';
 import { trainBody } from './train-boarding.js';
@@ -208,6 +209,7 @@ function greatHall(ctx) {
   addGreatHallHeroDetails(s.group, s.effects);
   addGreatHallFilmMaterialPass(s.group);
   addGreatHallCraftPass(s.group);
+  addTalkingSortingHat(ctx);
 }
 
 function library(ctx) {

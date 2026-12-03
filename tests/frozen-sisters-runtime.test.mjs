@@ -72,7 +72,7 @@ function controllerFixture() {
   const layer=body.children.find(c=>c.className==='frozen-story-shade');
   const buttons=()=>layer.children[0].children.find(n=>n.className==='frozen-story-actions').children;
   const closeFixture=()=>{globalThis.localStorage=oldStorage;};
-  return {arc,state,castle,layer,buttons,storage,messages,closeFixture};
+  return {arc,state,castle,layer,buttons,storage,messages,classes,closeFixture};
 }
 
 test('Frozen coronation through castle building runs automatically without clicking', () => {
@@ -95,6 +95,7 @@ test('Frozen coronation through castle building runs automatically without click
     assert.equal(f.state.area,'mountain');
     assert.equal(f.arc.step,'magic', 'the thrown glove starts construction automatically');
     assert.equal(f.castle.running,true);
+    assert.equal(f.classes.has('frozen-castle-building'),true, 'location overlays clear during construction');
     assert.deepEqual(f.castle.pauses,[], 'castle does not pause at intermediate milestones');
     assert.equal(f.layer.hidden,true);
     // Existing saved scenes with a paused castle should resume automatically.
@@ -106,6 +107,7 @@ test('Frozen coronation through castle building runs automatically without click
     f.castle.completed=true;
     f.arc.update(.05,30);
     assert.equal(f.arc.step,'complete');
+    assert.equal(f.classes.has('frozen-castle-building'),false, 'normal HUD returns after construction');
     assert.equal(f.layer.hidden,false, 'ending subtitle displays automatically');
     assert.equal(f.buttons().length,0, 'ending does not require a click');
     for(let t=0;t<87;t++)f.arc.update(.05,31+t*.05);
@@ -118,4 +120,45 @@ test('Frozen coronation through castle building runs automatically without click
     assert.equal(f.state.room.cast.actors[0].model.visible,true);
     assert.equal(f.arc.options(f.state.room.cast.actors[0]).length,2);
   } finally {f.closeFixture();}
+});
+
+test('Elsa story camera can orbit, zoom, and reset while the story remains locked', () => {
+  const f=controllerFixture();
+  try {
+    f.arc.onEnter('ballroom');
+    assert.equal(f.arc.cameraControllable,true);
+    assert.equal(f.arc.busy,true);
+    const camera=()=>({position:new Vec(),lookAt(){}});
+    const original=camera();
+    assert.equal(f.arc.poseCamera(original,()=>{}),true);
+
+    assert.equal(f.arc.orbitCamera(100,-35),true);
+    assert.equal(f.arc.zoomCamera(-100),true);
+    const moved=camera();
+    f.arc.poseCamera(moved,()=>{});
+    assert.ok(Math.hypot(moved.position.x-original.position.x,
+      moved.position.y-original.position.y,moved.position.z-original.position.z)>.1,
+      'User drag and zoom must change the actual cinematic camera');
+    assert.equal(f.arc.handleKey({code:'ArrowLeft',repeat:false}),true);
+    assert.equal(f.arc.handleKey({code:'KeyC',repeat:false}),true);
+    const reset=camera();
+    f.arc.poseCamera(reset,()=>{});
+    assert.ok(Math.abs(reset.position.x-original.position.x)<.00001,
+      'C resets story camera orbit to default angle');
+    assert.equal(f.arc.busy,true, 'Looking around must not unlock or skip the story');
+    f.arc.leaveWorld();
+    assert.equal(f.arc.cameraControllable,false);
+    assert.equal(f.arc.orbitCamera(100,0),false);
+  } finally {f.closeFixture();}
+});
+
+test('Elsa construction hides location title and moves status off the skyline', () => {
+  const location=readFileSync(new URL('../web/worlds/location-name-hud.js',import.meta.url),'utf8');
+  const castle=readFileSync(new URL('../web/worlds/elsa-ice-palace.js',import.meta.url),'utf8');
+  const main=readFileSync(new URL('../web/main.js',import.meta.url),'utf8');
+  assert.match(location,/body\\.frozen-castle-building #cineverse-place-name/);
+  assert.match(castle,/body\\.frozen-castle-building #elsa-palace-status/);
+  assert.match(castle,/left:12px;top:auto;bottom:14px/);
+  assert.match(main,/portalTravel\\.orbitFrozenStoryCamera\\(e\\.movementX, e\\.movementY\\)/);
+  assert.match(main,/portalTravel\\.zoomFrozenStoryCamera\\(e\\.deltaY\\)/);
 });

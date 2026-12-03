@@ -1,0 +1,76 @@
+name: CINEVERSE - Full Source ZIP (including Git history)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/package-full-project.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-zip:
+    name: Package complete source and Git commits
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout every commit, no stored credentials
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate source and archive Git history
+        shell: bash
+        run: |
+          test -f README.md
+          test -f package.json
+          test -f start-game.mjs
+          test -d .git
+          git rev-list --max-parents=0 HEAD
+          git log -1 --oneline
+          git status --porcelain
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          import subprocess
+          import os
+          root=Path('.')
+          output=Path('/tmp/CINEVERSE_Project3_202455500_FULL_WITH_GIT.zip')
+          exclude={'node_modules','dist','.vite','.cache','test-results','__pycache__'}
+          files=[]
+          for path in root.rglob('*'):
+              if not path.is_file() or any(part in exclude for part in path.parts):
+                  continue
+              files.append(path)
+          with ZipFile(output,'w',compression=ZIP_DEFLATED,compresslevel=6,allowZip64=True) as z:
+              for path in sorted(files):
+                  z.write(path,str(path.as_posix()))
+              roots=subprocess.check_output(['git','rev-list','--max-parents=0','HEAD'],text=True)
+              head=subprocess.check_output(['git','rev-parse','HEAD'],text=True)
+              z.writestr('SUBMISSION_GIT_CHECK.txt',
+                  'CINEVERSE Project 3 - Full source archive\n'+
+                  'Contains README.md, code, assets, and the complete .git history.\n'+
+                  'HEAD: '+head+
+                  'Root commits (recorded, not rewritten):\n'+roots+
+                  '\nTo view: git log --oneline --all --graph --decorate\n')
+          print('Output',output,'files',len(files),'bytes',output.stat().st_size)
+          with ZipFile(output) as z:
+              assert 'README.md' in z.namelist()
+              assert 'package.json' in z.namelist()
+              assert '.git/HEAD' in z.namelist()
+              assert 'web/cinema-lobby.js' in z.namelist()
+              assert 'web/worlds/talking-sorting-hat.js' in z.namelist()
+              print('ZIP validated, includes complete Git metadata')
+          PY
+          mkdir -p submission-output
+          mv /tmp/CINEVERSE_Project3_202455500_FULL_WITH_GIT.zip submission-output/
+
+      - name: Upload downloadable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: CINEVERSE-Project3-Full-ZIP-with-Git
+          path: submission-output/CINEVERSE_Project3_202455500_FULL_WITH_GIT.zip
+          if-no-files-found: error
+          retention-days: 30

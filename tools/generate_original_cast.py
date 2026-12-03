@@ -186,8 +186,8 @@ def school_hair(c,ident,hair):
 
 
 def frozen_hair(c,who):
-    hair='#f0e0b1' if who=='elsa' else '#a95e35'
-    strands=['#f7e9c6','#d9c89b','#f1ddb0'] if who=='elsa' else ['#cd8350','#99502d','#e3a16b']
+    hair='#f0e0b1' if who=='elsa' else '#60351f'
+    strands=['#f7e9c6','#d9c89b','#f1ddb0'] if who=='elsa' else ['#75432b','#59321f','#8b4b2e']
     c.add(cap(.275,.335,.266,front=.225,back=-.15,side=-.052),'Head',hair,'swept-hair-shell',.55)
     # Complete sweep around the forehead rather than disconnected pearl shapes.
     for i in range(7):

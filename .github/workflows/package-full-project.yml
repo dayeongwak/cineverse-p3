@@ -3,8 +3,6 @@ name: CINEVERSE - Full Source ZIP (including Git history)
 on:
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/package-full-project.yml'
   workflow_dispatch:
 
 permissions:

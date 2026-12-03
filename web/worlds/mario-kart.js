@@ -828,8 +828,8 @@ function createKartDrive(kart, rivals, s) {
     roadFrame(u, position, heading, side);
     curve.getTangentAt((u + .006) % 1, upcoming);
     const curvature = (heading.x * upcoming.z - heading.z * upcoming.x) / (TRACK_LENGTH * .006);
-    const outwardDrift = THREE.MathUtils.clamp(curvature * speed * speed * .28, -2.15, 2.15);
-    lateral += (steering * Math.abs(speed) * .26 + outwardDrift) * dt;
+    const outwardDrift = THREE.MathUtils.clamp(curvature * speed * speed * .18, -1.48, 1.48);
+    lateral += (steering * Math.abs(speed) * .225 + outwardDrift) * dt;
     const before = distance;
     distance = Math.max(0, distance + speed * dt);
     lapClock += dt;

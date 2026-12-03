@@ -289,7 +289,7 @@ export function addIceHallCraftPass(group) {
   // Five arch-height rails are under the 10.9m ceiling and above the NPC area.
   instanced(root, 'Five luminous cut-ice ceiling arches',
     archGeometry(10.65, 8.76, 1.46, .092), finish('#b8f2fc', 'ice'),
-    [-9.6, -4.8, 0, 4.8, 9.6].map(z => ({ position: [0, 0, z] })));
+    [-9.6, -4.8, 0, 4.8].map(z => ({ position: [0, 0, z] })));
   const pane = [];
   for (const side of [-1, 1]) for (let i = 0; i < 6; i++) pane.push({
     position: [side * 9.94, .035, -8.3 + 3.31 * i],

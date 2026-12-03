@@ -2497,7 +2497,9 @@ export function createPortalTravel({
 
     if (broom.active) {
       setPrompt(
-        '빗자루 · WASD 이동 · Space 상승 · Q 하강 · Shift 가속 · E 출발점 착륙'
+        broom.landingBlocked
+          ? '발아래 장애물이 있어요 · 빈 공간으로 이동한 뒤 E로 착륙'
+          : '빗자루 · WASD 이동 · Space 상승 · Q 하강 · Shift 가속 · E 현재 위치 착륙'
       );
 
       map.show(

@@ -75,15 +75,26 @@ function controllerFixture() {
   return {arc,state,castle,layer,buttons,storage,messages,classes,closeFixture};
 }
 
-test('Frozen coronation through castle building runs automatically without clicking', () => {
+test('Frozen story starts by talking to Anna and continues through castle building without more clicks', () => {
   const f=controllerFixture();
   try {
     // Elsa is visible inside Arendelle Castle at the start.
     f.arc.onEnter('ballroom');
     assert.equal(f.arc.step,'ballroom');
-    assert.equal(f.layer.hidden,false);
-    assert.equal(f.buttons().length,0, 'no continue/skip buttons during coronation');
+    assert.equal(f.layer.hidden,true, 'entering the ballroom must not auto-play a cutscene');
+    assert.equal(f.arc.busy,false);
     assert.equal(f.state.room.cast.actors[0].model.visible,true);
+    for (let t=0;t<90;t++) f.arc.update(.05,t*.05);
+    assert.equal(f.arc.step,'ballroom', 'waiting near Anna must not advance the story');
+
+    const anna=f.state.room.cast.actors.find(actor => actor.id === 'anna');
+    const [label,talkToAnna]=f.arc.options(anna)[0];
+    assert.match(label,/안나/);
+    talkToAnna();
+    assert.equal(f.layer.hidden,false, 'Anna should explain how the story begins');
+    assert.equal(f.buttons().length,2, 'Anna offers start or explore later');
+    f.buttons()[0].click();
+    assert.equal(f.buttons().length,0, 'coronation is automatic after choosing to start');
 
     // Timed dialogue transitions to the mountain on its own.
     for(let t=0;t<420;t++)f.arc.update(.05,t*.05);
@@ -126,6 +137,10 @@ test('Elsa story camera can orbit, zoom, and reset while the story remains locke
   const f=controllerFixture();
   try {
     f.arc.onEnter('ballroom');
+    assert.equal(f.arc.cameraControllable,false);
+    const anna=f.state.room.cast.actors.find(actor => actor.id === 'anna');
+    f.arc.options(anna)[0][1]();
+    f.buttons()[0].click();
     assert.equal(f.arc.cameraControllable,true);
     assert.equal(f.arc.busy,true);
     const camera=()=>({position:new Vec(),lookAt(){}});

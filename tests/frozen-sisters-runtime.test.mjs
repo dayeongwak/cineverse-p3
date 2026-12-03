@@ -156,9 +156,9 @@ test('Elsa construction hides location title and moves status off the skyline', 
   const location=readFileSync(new URL('../web/worlds/location-name-hud.js',import.meta.url),'utf8');
   const castle=readFileSync(new URL('../web/worlds/elsa-ice-palace.js',import.meta.url),'utf8');
   const main=readFileSync(new URL('../web/main.js',import.meta.url),'utf8');
-  assert.match(location,/body\\.frozen-castle-building #cineverse-place-name/);
-  assert.match(castle,/body\\.frozen-castle-building #elsa-palace-status/);
+  assert.ok(location.includes('body.frozen-castle-building #cineverse-place-name'));
+  assert.ok(castle.includes('body.frozen-castle-building #elsa-palace-status'));
   assert.match(castle,/left:12px;top:auto;bottom:14px/);
-  assert.match(main,/portalTravel\\.orbitFrozenStoryCamera\\(e\\.movementX, e\\.movementY\\)/);
-  assert.match(main,/portalTravel\\.zoomFrozenStoryCamera\\(e\\.deltaY\\)/);
+  assert.ok(main.includes('portalTravel.orbitFrozenStoryCamera(e.movementX, e.movementY)'));
+  assert.ok(main.includes('portalTravel.zoomFrozenStoryCamera(e.deltaY)'));
 });

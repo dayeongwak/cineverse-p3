@@ -546,6 +546,40 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
     // ============================================================
 
     const cinemaStaff = [];
+    // Shared front-facing eye materials for ticket desk staff and the screening usher.
+    const staffSclera = makeMat('#fff9f1', 0.02, 0.36);
+    const staffIris = makeMat('#4d342a', 0.02, 0.32);
+    const staffPupil = makeMat('#211d24', 0.02, 0.24);
+    const staffHighlight = new THREE.MeshBasicMaterial({ color:'#ffffff' });
+    function giveStaffEyes(part, faceY, label) {
+        for (const side of [-1, 1]) {
+            const x = side * .116;
+            const white = part(new THREE.SphereGeometry(.052, 14, 10),
+                staffSclera, x, faceY + .045, -.279);
+            white.scale.set(1.08, .80, .44);
+            white.name = `${label} eye sclera`;
+            const iris = part(new THREE.SphereGeometry(.029, 14, 10),
+                staffIris, x + side * .006, faceY + .045, -.305);
+            iris.scale.z = .52;
+            iris.name = `${label} iris`;
+            const pupil = part(new THREE.SphereGeometry(.018, 12, 10),
+                staffPupil, x + side * .006, faceY + .045, -.322);
+            pupil.scale.z = .62;
+            pupil.name = `${label} pupil`;
+            const glint = part(new THREE.SphereGeometry(.0075, 8, 6),
+                staffHighlight, x - .010, faceY + .056, -.337);
+            glint.name = `${label} eye catchlight`;
+            const brow = part(new THREE.BoxGeometry(.101, .017, .018),
+                MAT.hair, x, faceY + .145, -.248);
+            brow.rotation.z = side * -.12;
+            brow.name = `${label} eyebrow`;
+        }
+        const mouth = part(new THREE.TorusGeometry(.060, .008, 5, 15, Math.PI),
+            staffIris, 0, faceY - .097, -.286);
+        mouth.rotation.z = Math.PI;
+        mouth.scale.y = .48;
+        mouth.name = `${label} friendly smile`;
+    }
     function staff(x, z, female = false, id = 'staff') {
         const group = new THREE.Group();
         group.position.set(x, 0, z);
@@ -598,10 +632,7 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
             }
         }
 
-        for (const s of [-1, 1]) {
-            part(new THREE.SphereGeometry(0.025, 8, 8),
-                MAT.hair, s * 0.11, 2.09, -0.28);
-        }
+        giveStaffEyes(part, 2.07, `Cinema ${id}`);
         cinemaStaff.push({ id, group, arm: gestureArm });
     }
 
@@ -640,6 +671,7 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
         }
         part(new THREE.SphereGeometry(0.30, 20, 14), MAT.skin, 0, 2.03, 0);
         part(new THREE.SphereGeometry(0.32, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), MAT.hair, 0, 2.14, 0);
+        giveStaffEyes(part, 2.03, 'Screening ticket inspector');
         if (female) {
             for (const s of [-1, 1]) {
                 const hair = part(new THREE.SphereGeometry(0.12, 12, 10), MAT.hair, s * 0.25, 1.88, 0.03);

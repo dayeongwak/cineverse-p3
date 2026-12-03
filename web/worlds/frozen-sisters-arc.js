@@ -222,8 +222,9 @@ export function createFrozenSistersArc({ context, travel, notify }) {
       message('❄ 엘사는 지금 아렌델 성 대관식 연회장에 있어! Tab 지도에서 ❄ 엘사 표시를 눌러 대관식 장면을 만나 봐.');
     }
     if (area === 'ballroom' && step === 'ballroom' && scene !== 'ballroom') {
-      // Reaching the coronation room is enough: no dialogue buttons needed.
-      startBallroom();
+      // Do not auto-play the coronation when entering the ballroom.
+      // The player should first meet Anna and start Elsa's story through E.
+      message('❄ 연회장에서 안나를 찾아 E키로 대화한 뒤 엘사의 이야기를 시작해 봐.');
     }
     if (area === 'iceHall' && step !== 'complete') {
       message('아직 얼음 궁전 건설 전이야. ❄ 지도에 표시된 아렌델 성에서 엘사의 대관식을 먼저 봐.');
@@ -364,8 +365,20 @@ export function createFrozenSistersArc({ context, travel, notify }) {
     if (!isFrozen() || !actor) return [];
     const id = actor.id;
     if (stage() === 'ballroom') {
-      if (['anna','elsa','hans'].includes(id) && step === 'ballroom')
-        return [['🎬 엘사 대관식부터 얼음 성 건설까지 이어서 보기', startBallroom]];
+      if (id === 'anna' && step === 'ballroom') return [
+        ['❄ 안나와 대화해 엘사의 이야기 시작', () => show('안나',
+          '오늘은 언니 엘사의 대관식 날이야. 그런데 언니가 계속 걱정하는 것 같아. 나와 함께 무슨 일이 있는지 알아보지 않을래?', [
+            ['🎬 엘사의 이야기 시작하기', startBallroom],
+            ['조금 더 둘러볼게', close],
+          ])],
+      ];
+      if (id === 'anna' && step !== 'complete') return [
+        ['🎞️ 안나와 엘사의 이야기 처음부터 다시 보기', () => show('안나',
+          '대관식부터 다시 보고 싶어? 처음부터 시작하면 지금 진행 중인 이야기는 다시 시작돼.', [
+            ['처음부터 다시 시작', restart],
+            ['지금 이야기 유지하기', close],
+          ])],
+      ];
       if (id === 'anna' && step === 'complete') return [
         ['엘사가 완성한 얼음 성 이야기', () => show('안나',
           '언니가 혼자 멋진 성을 만들었다고? 나도 가서 직접 보고 싶어!', [['대화 마치기', close]])],

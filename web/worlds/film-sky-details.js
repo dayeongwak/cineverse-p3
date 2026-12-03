@@ -65,6 +65,33 @@ export function addFilmSkyDetails(ctx, world) {
     }
   }
 
+  // A soft seven-colour rainbow hangs above the sunny Mushroom Kingdom.
+  // Curved 3D tube meshes read clearly as a distant rainbow from the plaza,
+  // without a flat screen overlay or obstacles in the player's path.
+  if (world === 'mario' && ['mushroom','peachTraining','jungle'].includes(area.id)) {
+    const colours = ['#f65165','#ff9952','#ffe071','#88d98b','#75cde8','#7399ed','#b78fda'];
+    const radius = Math.min(width * .36, 16.8);
+    for (let band = 0; band < colours.length; band++) {
+      const r = radius - band * .25;
+      const points = Array.from({length: 49}, (_,i) => {
+        const angle = Math.PI - Math.PI * i / 48;
+        return new THREE.Vector3(
+          Math.cos(angle) * r,
+          height - 2.4 + Math.sin(angle) * r * .72,
+          -depth * .35 - .15 * band
+        );
+      });
+      const stripe = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 64, .125, 5, false),
+        new THREE.MeshBasicMaterial({color:colours[band],transparent:true,opacity:.78,depthWrite:false,toneMapped:false})
+      );
+      stripe.name = `Mushroom Kingdom sky rainbow band ${band + 1}`;
+      stripe.castShadow = false;
+      stripe.renderOrder = 1;
+      root.add(stripe);
+    }
+  }
+
   // Accumulation is a real surface mesh on the ground rather than a screen filter.
   // Leave the central paths and entrances clear.  No collisions are added.
   if (world==='frozen' && ['snow','ice'].includes(area.theme) && !area.indoor) {

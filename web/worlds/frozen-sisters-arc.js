@@ -513,7 +513,11 @@ export function createFrozenSistersArc({ context, travel, notify }) {
         stagedFocus.y + Math.sin(elevation) * radius,
         stagedFocus.z + Math.cos(theta) * flat);
     }
-    camera.position.lerp(cameraPosition, .105);
+    // The ordinary follow camera is rebuilt before every render frame, so a
+    // .105 blend from that position would weaken mouse orbit almost entirely.
+    // Use the full calculated pose for construction and active user orbit.
+    const handControlled = orbitYaw !== 0 || orbitPitch !== 0 || orbitZoom !== 1;
+    camera.position.lerp(cameraPosition, building || handControlled ? 1 : .105);
     camera.lookAt(stagedFocus);
     return true;
   }

@@ -35,6 +35,11 @@ function createStoryCard() {
       body.frozen-story-open :is(#movie-clock,#world-tools-dock,#movie-progress-hud,
         .movie-pet-hud,.world-location-prompt,.world-map-compact,#hud,.mission-panel,
         .mission-notice,.story-objective,.cinema-wardrobe-button,#elsa-palace-status){visibility:hidden!important}
+      /* Story stages leave the 3D scene visible; the compact palace progress
+         remains in the lower corner instead of covering the construction. */
+      body.frozen-castle-building :is(#cineverse-place-name,.world-location-prompt,
+        #movie-clock,#world-tools-dock,#movie-progress-hud,.world-map-compact,
+        #hud,.mission-panel,.mission-notice,.story-objective){display:none!important}
       @media(max-height:440px){.frozen-story-dialog{padding:10px 13px}.frozen-story-text{min-height:0;
         margin:2px 0 7px}.frozen-story-actions button{padding:6px}.frozen-story-heading{font-size:10px}}
     `;

@@ -498,11 +498,6 @@ export function createPortalTravel({
           if (room?.wandLesson?.play({caster:actor.id === 'flitwick' ? 'teacher' : 'harry',spell:actor.id === 'flitwick' ? 'leviosa' : 'lumos'}))
             missionPanel.message('지팡이 마법 시연을 시작했어. 빛과 연습대의 깃털을 살펴봐!');
         }]] : []),
-    // The first Frozen chapter belongs to Anna's own dialogue, not a generic
-    // guided-story shortcut. Never hide her story-start/replay choices.
-    ...((active?.id === 'frozen' && room?.area.id === 'ballroom' && actor?.id === 'anna')
-      ? frozenSisters.options(actor)
-      : (story.dialogueOptions(actor).length ? [] : frozenSisters.options(actor))),
     ...adventures.chooseOffer(actor),
     ...(active?.id==='mario' && actor?.id==='dk'
       ? [[progress.state.marioKongAlly ? '🥊 동키콩과 친선 재대결' : '🥊 동키콩에게 정식 결투 신청',()=>{
@@ -517,6 +512,11 @@ export function createPortalTravel({
     ...((active?.id === 'frozen' && room?.area.id === 'ballroom' && actor?.id === 'anna')
       ? [] : story.dialogueOptions(actor)),
     ...(room?.companionWalk?.options(actor, !story.busy && !room?.kart?.driving, player.pos) ?? []),
+    // The conversation panel prepends options in reverse array order:
+    // keep Anna's cinematic start at the top, ahead of optional walks/gifts.
+    ...((active?.id === 'frozen' && room?.area.id === 'ballroom' && actor?.id === 'anna')
+      ? frozenSisters.options(actor)
+      : (story.dialogueOptions(actor).length ? [] : frozenSisters.options(actor))),
   ], {
     getFriendship: actor => npcBonds?.get(active?.id, actor.id) ?? null,
     getWorld: () => active?.id ?? null,

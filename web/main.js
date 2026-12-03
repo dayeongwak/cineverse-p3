@@ -844,7 +844,10 @@ renderer.domElement.addEventListener(
 renderer.domElement.addEventListener(
   'pointermove',
   (e) => {
-    if ((portalTravel.controlsLocked || companionActivityPanel.openNow) && !photoMode.active) return;
+    // Elsa's story may lock walking, but must never lock looking around.
+    const frozenOrbit = portalTravel.frozenStoryCameraActive;
+    if ((companionActivityPanel.openNow ||
+        (portalTravel.controlsLocked && !frozenOrbit)) && !photoMode.active) return;
     const rotating =
       (e.buttons & 1) !== 0 ||
       (e.buttons & 2) !== 0;
@@ -858,6 +861,10 @@ renderer.domElement.addEventListener(
     if (dragged < CLICK_PIXELS) return;
     if (photoMode.active) {
       photoMode.drag(e.movementX, e.movementY);
+      return;
+    }
+    if (frozenOrbit) {
+      portalTravel.orbitFrozenStoryCamera(e.movementX, e.movementY);
       return;
     }
 
@@ -904,6 +911,10 @@ renderer.domElement.addEventListener(
     e.preventDefault();
     if (photoMode.active) {
       photoMode.zoom(e.deltaY);
+      return;
+    }
+    if (portalTravel.frozenStoryCameraActive) {
+      portalTravel.zoomFrozenStoryCamera(e.deltaY);
       return;
     }
     // World camera can zoom independently of movement locks. In tight
@@ -1108,6 +1119,8 @@ function step(dt) {
     inWorld: portalTravel.inWorld,
     photoActive: photoMode.active,
     storyActive: !featureOn('arrivalCamera') || document.body.classList.contains('guided-story-active') ||
+      document.body.classList.contains('frozen-story-open') ||
+      document.body.classList.contains('frozen-castle-building') ||
       document.body.classList.contains('movie-photo-active') ||
       !!document.querySelector('.world-dialogue:not([hidden])'),
     controlsLocked: portalTravel.controlsLocked,

@@ -11,6 +11,8 @@ export function createLocationNameHud() {
     overflow:hidden;text-overflow:ellipsis;text-align:center}
   #cineverse-place-name[hidden],body.mw-menu-open #cineverse-place-name,
   body.movie-photo-active #cineverse-place-name,
+  body.frozen-story-open #cineverse-place-name,
+  body.frozen-castle-building #cineverse-place-name,
   body[data-film-world=lobby] #cineverse-place-name {display:none!important}
   @media(max-width:850px){#cineverse-place-name{top:65px;font-size:11px;max-width:55vw}}
   @media(max-width:530px){#cineverse-place-name{max-width:58vw;padding:6px 9px}}

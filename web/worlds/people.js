@@ -203,9 +203,9 @@ export function makeModel(s, id, species, colors, height, traits = {}) {
     });
     smoothFace = createSmoothFace({
       head, width: headWidth, length: headLength, depth: headDepth,
-      skin, hair, eyeColor: face.iris || INK,
-      eyes: style?.eyes ?? (face.eyes > 1.10 ? 'wide' : face.eyes < .95 ? 'almond' : 'soft'),
-      eyebrows: style?.eyebrows ?? 'soft',
+      skin, hair, eyeColor: style?.eyeColor ?? traits.eyeColor ?? face.iris ?? INK,
+      eyes: style?.eyes ?? traits.eyeShape ?? (face.eyes > 1.10 ? 'wide' : face.eyes < .95 ? 'almond' : 'soft'),
+      eyebrows: style?.eyebrows ?? traits.eyebrows ?? 'soft',
       hairStyle: style?.hair ?? (traits.longHair ? 'long' : 'short'),
       freckles: Boolean(face.freckles), nose: face.nose || 1,
       player: playerLike, material: skinMaterial, id,

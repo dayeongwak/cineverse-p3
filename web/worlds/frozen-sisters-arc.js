@@ -142,6 +142,29 @@ export function createFrozenSistersArc({ context, travel, notify }) {
   const ui = createStoryCard();
   const stagedFocus = new THREE.Vector3();
   const cameraPosition = new THREE.Vector3();
+  // Story movement stays locked, but viewers can orbit the uninterrupted
+  // film camera during dialogue, Elsa's glove flight and castle construction.
+  let orbitYaw = 0;
+  let orbitPitch = 0;
+  let orbitZoom = 1;
+  const cameraControllable = () => isFrozen() &&
+    (isUiOpen() || ['glove-flight','castle'].includes(scene));
+  function orbitCamera(dx, dy) {
+    if (!cameraControllable()) return false;
+    orbitYaw = (orbitYaw - dx * .006) % (2 * Math.PI);
+    orbitPitch = after(orbitPitch + dy * .0045, -.95, .95);
+    return true;
+  }
+  function zoomCamera(delta) {
+    if (!cameraControllable()) return false;
+    orbitZoom = after(orbitZoom * Math.pow(1.12, Math.sign(delta)), .60, 1.65);
+    return true;
+  }
+  function resetOrbit() {
+    orbitYaw = 0;
+    orbitPitch = 0;
+    orbitZoom = 1;
+  }
 
   const save = value => { step = saveFrozenStep(value); return step; };
   const current = () => context();
@@ -153,6 +176,7 @@ export function createFrozenSistersArc({ context, travel, notify }) {
     dramaticLine = null;
     ui.layer.hidden = true;
     document.body.classList.remove('frozen-story-open');
+    document.body.classList.remove('frozen-castle-building');
     scene = '';
     current().player && (current().player.lookAt = null);
   }
@@ -243,6 +267,7 @@ export function createFrozenSistersArc({ context, travel, notify }) {
     if (!isFrozen() || stage() !== 'ballroom') return;
     if (step === 'complete') save('ballroom');
     choice = 'elsa';
+    resetOrbit();
     scene = 'ballroom';
     index = 0;
     slideSeconds = 0;
@@ -294,6 +319,7 @@ export function createFrozenSistersArc({ context, travel, notify }) {
     }
     close();
     scene = 'castle';
+    document.body.classList.add('frozen-castle-building');
     sceneTime = 0;
     save('magic');
     if (ice.running) {
@@ -309,6 +335,7 @@ export function createFrozenSistersArc({ context, travel, notify }) {
   function finished() {
     if (step === 'complete') return;
     save('complete');
+    document.body.classList.remove('frozen-castle-building');
     scene = 'epilogue';
     sceneTime = 0;
     finaleSeconds = 0;
@@ -466,6 +493,21 @@ export function createFrozenSistersArc({ context, travel, notify }) {
         ? 2.4 + 4.2*Math.sin(Math.PI*after(gloveTime/3.3,0,1)) : 1.7,2.0);
       cameraPosition.set(4.9,3.5,11.0);
     }
+    // Rotate around the CURRENT cinematic focus instead of replacing it.
+    // A changing construction timeline still tracks new stairs and towers,
+    // while user-controlled yaw/pitch/zoom are preserved until story exit.
+    if (orbitYaw !== 0 || orbitPitch !== 0 || orbitZoom !== 1) {
+      const dx = cameraPosition.x - stagedFocus.x;
+      const dy = cameraPosition.y - stagedFocus.y;
+      const dz = cameraPosition.z - stagedFocus.z;
+      const radius = Math.max(.01, Math.hypot(dx, dy, dz)) * orbitZoom;
+      const theta = Math.atan2(dx, dz) + orbitYaw;
+      const elevation = after(Math.atan2(dy, Math.hypot(dx, dz)) + orbitPitch, -1.25, 1.25);
+      const flat = radius * Math.cos(elevation);
+      cameraPosition.set(stagedFocus.x + Math.sin(theta) * flat,
+        stagedFocus.y + Math.sin(elevation) * radius,
+        stagedFocus.z + Math.cos(theta) * flat);
+    }
     camera.position.lerp(cameraPosition, .105);
     camera.lookAt(stagedFocus);
     return true;
@@ -480,8 +522,10 @@ export function createFrozenSistersArc({ context, travel, notify }) {
     // unrelated game panels while the story choice is visible.
     return true;
   }
-  function leaveWorld() { close(); scene=''; if(glove)glove.root.visible=false; }
+  function leaveWorld() { close(); resetOrbit(); scene=''; if(glove)glove.root.visible=false; }
   return {options,onEnter,update,poseCamera,handleKey,leaveWorld,restart,
+    orbitCamera,zoomCamera,
+    get cameraControllable(){return cameraControllable();},
     get step(){return step;},get busy(){return isUiOpen()||scene==='glove-flight'||scene==='castle';},
   };
 }

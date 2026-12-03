@@ -12,7 +12,7 @@ test('map renders clickable, readable place names as DOM text (not only canvas p
   assert.match(map, /button\.textContent=area\.name/);
   assert.match(map, /setAttribute\('aria-label',area\.name\+'으로 순간이동'\)/);
   assert.match(css, /\.world-map-destination\s*\{[^}]*color:\s*#f9f4e9/s);
-  assert.match(css, /\.world-map-destination\s*\{[^}]*font:\s*700 13px/s);
+  assert.match(css, /\.world-map-destination\s*\{[^}]*font:\s*650 clamp\(8px/s);
 });
 
 test('DPI-backed map canvases render with logical coordinate system', () => {

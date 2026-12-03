@@ -229,7 +229,7 @@ function drawRoutes(canvas,world,activeId,seen) {
   const {areas,byId,links}=world.layout;
   const maxX=Math.max(...areas.map(a=>a.map[0]));
   const maxZ=Math.max(...areas.map(a=>a.map[1]));
-  const pos=a=>[74+a.map[0]*(w-148)/Math.max(maxX,1),35+a.map[1]*(h-76)/Math.max(maxZ,1)];
+  const pos=a=>[78+a.map[0]*(w-156)/Math.max(maxX,1),45+a.map[1]*(h-150)/Math.max(maxZ,1)];
   for(const {a,b,mode,effect} of links){
     const [x1,y1]=pos(byId[a.areaId]);
     const [x2,y2]=pos(byId[b.areaId]);

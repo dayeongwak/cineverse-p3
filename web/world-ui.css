@@ -98,7 +98,7 @@
   background: #111523ad;
 }
 .world-map-dialog {
-  width: min(1130px, 100%);
+  width: min(1280px, 100%);
   max-height: 90vh;
   max-height: 90dvh;
   display: flex;
@@ -132,12 +132,16 @@
 }
 .world-map-close:hover { background: #ffffff22; }
 .world-map-content { padding: 13px 14px; overflow: auto; min-height: 0; }
-.world-map-grids { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(220px, 1fr); gap: 12px; }
+.world-map-grids { display: grid; grid-template-columns: minmax(0, 2.75fr) minmax(220px, 1fr); gap: 12px; }
 .world-map-pane { min-width: 0; }
 .world-map-pane h3 { margin: 0 0 5px; font-size: 13px; }
 .world-map-pane canvas { display: block; width: 100%; border: 1px solid #b0aabd36; border-radius: 7px; box-sizing: border-box; image-rendering: auto; }
 .world-map-legend { color: #d5cdd6; margin: 5px 0 0; font-size: 11px; }
 .world-map-nearby { margin: 11px 0 1px; font-size: 12px; color: #e5dbcc; }
+@media (max-width: 960px) {
+  .world-map-grids { grid-template-columns: 1fr; }
+  .world-map-destination { font-size: clamp(8px, 1.05vw, 10px); }
+}
 @media (max-width: 760px) {
   .world-map-grids { grid-template-columns: 1fr; }
   .world-map-grids canvas { max-height: 38vh; object-fit: contain; background: #171d28; }
@@ -192,8 +196,8 @@
   background: linear-gradient(#101d30 15%, #294159 60%, #111a2a);
 }
 
-.world-map-route-scroll { overflow: auto; }
-.world-map-route-layer { position: relative; min-width: 760px; }
+.world-map-route-scroll { width: 100%; overflow: hidden; }
+.world-map-route-layer { position: relative; width: 100%; min-width: 0; }
 .world-map-route-layer canvas {
   width: 100%;
   height: auto;
@@ -207,21 +211,23 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 30px;
+  min-height: 20px;
   height: auto;
-  padding: 4px 5px;
+  max-height: 34px;
+  padding: 2px 3px;
   box-sizing: border-box;
-  transform: translate(-50%, 12px);
-  border: 1px solid #bfc6da75;
-  border-radius: 7px;
+  transform: translate(-50%, 8px);
+  border: 1px solid #bfc6da65;
+  border-radius: 5px;
   background: #151d2df5;
   color: #f9f4e9;
-  box-shadow: 0 2px 7px #0009;
+  box-shadow: 0 1px 4px #0008;
   text-align: center;
-  font: 700 13px/1.24 system-ui, 'Malgun Gothic', sans-serif;
+  font: 650 clamp(8px, .70vw, 10px)/1.14 system-ui, 'Malgun Gothic', sans-serif;
   word-break: keep-all;
   overflow-wrap: anywhere;
   white-space: normal;
+  overflow: hidden;
   cursor: pointer;
   pointer-events: auto;
 }
@@ -899,3 +905,7 @@ body:has(.world-map-backdrop:not([hidden])) .cineverse-npc-guide-hint {display:n
   box-shadow:0 2px 0 #b69468;
   font:800 12px/1 system-ui,'Malgun Gothic',sans-serif;
 }
+
+/* Entire route map fits its pane; clickable labels use short, legible typography. */
+.world-map-route-layer canvas { width: 100% !important; height: auto !important; }
+.world-map-compact canvas { width: 100%; height: auto; }

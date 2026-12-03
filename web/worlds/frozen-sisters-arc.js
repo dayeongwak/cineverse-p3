@@ -518,6 +518,18 @@ export function createFrozenSistersArc({ context, travel, notify }) {
     return true;
   }
   function handleKey(event) {
+    if (cameraControllable()) {
+      // Keyboard alternatives to dragging also work during the button-free
+      // palace construction timeline, without unlocking player movement.
+      const orbitKey = {
+        ArrowLeft: [-26, 0], ArrowRight: [26, 0],
+        ArrowUp: [0, -26], ArrowDown: [0, 26],
+      }[event.code];
+      if (orbitKey) { orbitCamera(...orbitKey); return true; }
+      if (event.code === 'KeyC' && !event.repeat) {
+        resetOrbit(); return true;
+      }
+    }
     if (!isUiOpen()) return false;
     if(event.code==='Escape'){close();return true;}
     if((event.code==='Enter'||event.code==='Space')&&!event.repeat){

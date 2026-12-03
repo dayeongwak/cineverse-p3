@@ -84,11 +84,11 @@ export function addHeroCharacterArt(id, { figure, torso, head }) {
         const ring=add(head,new THREE.TorusGeometry(.087,.008,6,32),'#3b3137',
           [side*.103,.125,.303],[1,1,1],'brass','round glasses');
         ring.rotation.y=side*.13;
-        strand(head,[[side*.182,.125,.30],[side*.235,.12,.242],[side*.26,.09,.19]],.007,'#46333c','brass');
+        strand(head,[[side*.182,.125,.30],[side*.235,.12,.242],[side*.26,.09,.19]],.007,'#46333c','brass').name='Harry glasses temple';
       }
-      strand(head,[[-.027,.126,.321],[0,.136,.33],[.026,.126,.321]],.007,'#3b3137','brass');
+      strand(head,[[-.027,.126,.321],[0,.136,.33],[.026,.126,.321]],.007,'#3b3137','brass').name='Harry spectacles bridge';
       // Diagonal lightning scar and striped tie, detached from robe.
-      strand(head,[[.070,.299,.276],[.087,.275,.284],[.073,.260,.29],[.098,.246,.28]],.010,'#ab5b61','enamel');
+      strand(head,[[.070,.299,.276],[.087,.275,.284],[.073,.260,.29],[.098,.246,.28]],.010,'#ab5b61','enamel').name='Harry lightning scar';
       for(let i=0;i<4;i++) stripe(torso,.38-i*.085,i%2?'#ceab67':'#9b3f3c',.28);
       break;
     }

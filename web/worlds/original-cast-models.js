@@ -14,6 +14,10 @@ const PARTS = Object.freeze(['Head','Torso','Figure','ArmL','ArmR','LegL','LegR'
 const ALIASES = Object.freeze({ 'elsa-icehall': 'elsa', 'harry-charms':'harry' });
 
 const ACTOR_PART_TUNING = Object.freeze({
+  // Keep the three students distinguishable even under warm Great Hall lighting.
+  harry: { Head: { scale: [.97, 1.015, .97] }, material: { saturation: 1.08, lightness: .99 } },
+  hermione: { Head: { scale: [1.02, 1.02, 1.02] }, material: { saturation: 1.07, lightness: .99 } },
+  ron: { Head: { scale: [1.01, 1.05, .98] }, material: { saturation: 1.12, lightness: .99 } },
   mario: {
     Head: { scale: [.98, 1.06, .98] },
     Torso: { scale: [1.0, 1.04, 1.0] },
@@ -107,7 +111,13 @@ export function applyOriginalCastModel(id, {
     // are replaced, never the head/arm transforms that drive animations.
     anchors.forEach((anchor, i) => {
       for (const child of anchor.children) {
-        if (child.isMesh && child !== face) child.visible = false;
+        if (child.isMesh && child !== face) {
+          // Preserve recognizable accessories that were authored on the joint:
+          // the glasses and scar, Hermione's curls and Ron's ginger fringe.
+          const isIdentityDetail = ['harry','hermione','ron'].includes(actorId) &&
+            /round glasses|Harry lightning scar|Harry spectacles|Harry glasses|curl|ginger fringe/i.test(child.name);
+          if (!isIdentityDetail) child.visible = false;
+        }
       }
       const part = groups[i];
       part.removeFromParent();
@@ -122,6 +132,20 @@ export function applyOriginalCastModel(id, {
         if (obj.material?.transparent) obj.renderOrder = 1;
       });
       applyActorTuning(actorId, PARTS[i], part);
+      // The GLB was generated with lighter auburn hair. Recolor at load time
+      // so the shipped binary also matches Anna's darker chestnut design.
+      if (actorId === 'anna' && PARTS[i] === 'Head') {
+        part.traverse(obj => {
+          if (!obj.isMesh || !/hair|fringe|plait/i.test(obj.name) || /band/i.test(obj.name)) return;
+          const dye = mat => {
+            const copy = mat.clone();
+            copy.color?.set('#60351f');
+            copy.needsUpdate = true;
+            return copy;
+          };
+          obj.material = Array.isArray(obj.material) ? obj.material.map(dye) : dye(obj.material);
+        });
+      }
       anchor.add(part);
       if (actorId === 'elsa' && i === 4 && gloves?.[1]) {
         // Keep the story's actual "remove the glove" state machine working.

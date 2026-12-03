@@ -32,6 +32,7 @@ export function createBroomFlight(player) {
 
     let active = false;
     let landing = false;
+    let landingDenied = false;
     let speed = 0;
     let yaw = 0;
     let area;
@@ -40,7 +41,7 @@ export function createBroomFlight(player) {
     const start = new THREE.Vector3();
     const previous = new THREE.Vector3();
     const wanted = new THREE.Vector3();
-    const route = [];
+    // Landing must never replay the whole flight path or teleport to take-off.
 
     function blocked(position) {
         return obstacles.some(collider => {
@@ -69,6 +70,10 @@ export function createBroomFlight(player) {
             return active;
         },
 
+        get landingBlocked() {
+            return landingDenied;
+        },
+
         start(room) {
             area = room.area;
             obstacles = room.colliders;
@@ -77,52 +82,52 @@ export function createBroomFlight(player) {
             yaw = player.obj.rotation.y;
             speed = 0;
 
-            route.length = 0;
-            route.push(start.clone());
-
             landing = false;
+            landingDenied = false;
             active = true;
             broom.visible = true;
         },
 
         land() {
+            if (!active) return false;
+            if (landing) return true;
+
+            // The player's feet must have a clear patch of ground below.
+            // If a building or a rail is below, stay in flight instead of
+            // sliding or warping horizontally to a different location.
+            const groundPosition = new THREE.Vector3(player.pos.x, start.y, player.pos.z);
+            if (blocked(groundPosition)) {
+                landingDenied = true;
+                return false;
+            }
+
+            landingDenied = false;
+            speed = 0;
             landing = true;
+            return true;
         },
 
         stop() {
-            if (active) {
-                player.pos.copy(start);
-            }
-
+            // Never snap the player to the take-off coordinates.
+            // Room transitions set their own safe arrival position.
             active = false;
             landing = false;
+            landingDenied = false;
             broom.visible = false;
             speed = 0;
         },
 
         update(dt, keys) {
             if (landing) {
-                let travel = 10 * dt;
-
-                while (route.length && travel > 0) {
-                    const target = route[route.length - 1];
-                    const gap = player.pos.distanceTo(target);
-
-                    if (gap <= travel) {
-                        player.pos.copy(target);
-                        route.pop();
-                        travel -= gap;
-                    } else {
-                        player.pos.lerp(target, travel / gap);
-                        travel = 0;
-                    }
-                }
-
-                if (!route.length) {
+                // Smooth vertical descent at the current XZ position.
+                // No reversed-path autopilot and no take-off teleport.
+                const ground = start.y;
+                player.pos.y = Math.max(ground, player.pos.y - Math.max(0, dt) * 3.5);
+                if (player.pos.y <= ground + 0.0001) {
+                    player.pos.y = ground;
                     this.stop();
                     return true;
                 }
-
                 return false;
             }
 
@@ -178,10 +183,8 @@ export function createBroomFlight(player) {
                 speed = 0;
             }
 
-            if (
-                player.pos.distanceToSquared(route[route.length - 1]) > 0.01
-            ) {
-                route.push(player.pos.clone());
+            if (landingDenied && !blocked(new THREE.Vector3(player.pos.x, start.y, player.pos.z))) {
+                landingDenied = false;
             }
 
             player.obj.rotation.y = yaw;

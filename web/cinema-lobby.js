@@ -1108,6 +1108,23 @@ export function createCinemaLobby(scene, ground, sun, colliders) {
     const portal = CINEMA_SCREENING_ENTRANCE;
     const { x, z } = portal;
     box('Single Cinema Hall Alcove', 9.4, 6.35, .23, x, 3.15, z-.23, MAT.dark, false);
+    // Close the previously open-looking 2.9m recess between the auditorium
+    // door and the cinema's rear wall (-20.5). These are wall returns, not a
+    // freestanding arch; the existing E-door trigger stays at its old position.
+    const wallFace = -20.20; // inner face of the 0.6m-thick rear wall
+    const vestibuleDepth = z - wallFace + .18;
+    const vestibuleCenter = (z + wallFace) / 2;
+    for (const side of [-1, 1]) {
+        box('Screening entrance continuous side-wall return',
+            .32, 6.25, vestibuleDepth,
+            x + side * 4.56, 3.12, vestibuleCenter, MAT.dark, false);
+        box('Screening entrance wall brass seam',
+            .035, 4.9, vestibuleDepth,
+            x + side * 4.34, 2.52, vestibuleCenter, MAT.gold, false);
+    }
+    box('Screening entrance continuous wall soffit',
+        9.45, 1.55, vestibuleDepth,
+        x, 5.55, vestibuleCenter, MAT.dark, false);
     // Retain one hidden anchor for legacy portal effects / inspectors without
     // rendering a black-and-white rectangle over any wall posters.
     const shader = fallbackPortalMaterial(portal.color);

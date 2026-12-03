@@ -60,7 +60,7 @@ function createStoryCard() {
   actions.className = 'frozen-story-actions';
   const hint = document.createElement('div');
   hint.className = 'frozen-story-hint';
-  hint.textContent = '엘사의 이야기가 버튼 없이 연속으로 재생됩니다.';
+  hint.textContent = '엘사의 이야기가 펼쳐집니다.';
   card.append(heading, who, line, actions, hint);
   layer.append(card);
   document.body.append(layer);
@@ -223,6 +223,7 @@ export function createFrozenSistersArc({ context, travel, notify }) {
     for(const actor of room?.cast?.actors ?? []) {
       if (actor.id === 'elsa' && area === 'ballroom') actor.model.visible = step === 'ballroom';
       if (actor.id === 'elsa' && area === 'court') actor.model.visible = false;
+      if (actor.id === 'elsa' && area === 'iceHall') actor.model.visible = step === 'complete';
       if (actor.id === 'elsa' && area === 'mountain') actor.model.visible = step !== 'ballroom' && step !== 'complete';
       if (actor.id === 'elsa-icehall' && area === 'iceHall') actor.model.visible = step === 'complete';
     }

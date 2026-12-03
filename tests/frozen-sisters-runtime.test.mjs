@@ -133,6 +133,34 @@ test('Frozen story starts by talking to Anna and continues through castle buildi
   } finally {f.closeFixture();}
 });
 
+test('Anna introduction can be dismissed and restarted without starting a cinematic', () => {
+  const f=controllerFixture();
+  try {
+    f.arc.onEnter('ballroom');
+    const anna=f.state.room.cast.actors.find(a=>a.id==='anna');
+    const choice=f.arc.options(anna);
+    assert.equal(choice.length,1);
+    assert.match(choice[0][0],/안나/);
+    choice[0][1]();
+    f.buttons()[1].click(); // explore the ballroom before starting
+    assert.equal(f.layer.hidden,true);
+    assert.equal(f.arc.busy,false);
+    for(let t=0;t<80;t++) f.arc.update(.05,t*.05);
+    assert.equal(f.arc.step,'ballroom');
+    assert.equal(f.state.area,'ballroom');
+    assert.equal(f.arc.options(anna).length,1, 'Anna remains available on the next E interaction');
+  } finally {f.closeFixture();}
+});
+
+test('Anna story-start option precedes her optional walk and ordinary topic choices', () => {
+  const source=readFileSync(new URL('../web/portal-travel-core.js',import.meta.url),'utf8');
+  const scene=source.slice(source.indexOf('const dialogue = createConversationPanel('),
+    source.indexOf('getFriendship: actor =>'));
+  assert.ok(scene.indexOf('frozenSisters.options(actor)') > scene.indexOf('room?.companionWalk?.options(actor'),
+    'Conversation panel unshifts options; Anna story options must come last to appear first');
+  assert.match(scene,/actor\?\.id === 'anna'/);
+});
+
 test('Elsa story camera can orbit, zoom, and reset while the story remains locked', () => {
   const f=controllerFixture();
   try {

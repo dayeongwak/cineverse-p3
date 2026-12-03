@@ -210,6 +210,14 @@ export function fullStationTrain(s, trackX, options = {}) {
   const end = 14.28;
   connector(s, root, rear + 6.35 / 2, end - 5.7 / 2);
   coach(s, root, end, options.coach ?? '#6d7884', 5.7);
+
+  // The assembled locomotive + tender + four coaches used to be visual meshes
+  // only, so the ground-plane player could walk straight through them.
+  // Local train X becomes world Z after the -90 degree rotation. Its visible
+  // silhouette spans about z=-17.4..17.1 and x=trackX +/- 1.3.
+  // One continuous hull also closes tiny gaps between the coupled carriages.
+  // It deliberately does NOT cover the 9¾ passage at x=30.4 between tracks.
+  s.solid(trackX, -.13, 2.72, 34.9, 3.65);
   return root;
 }
 
@@ -326,6 +334,22 @@ export function buildMagicPlatformRailway(ctx) {
   connector(s, train, -5.07, -3.70);
   connector(s, train, 8.24, 8.70);
   coach(s, train, 11.30, P.crimson, 5.2);
+
+  // The interactive coaches at x=-0.70 / 5.35 get collision boxes from
+  // createTrainBoards(). These *other* visible train parts had none.
+  // Protect the steam engine, coal tender, bellows and final carriage,
+  // leaving the front side of the two E-boarding doors unobstructed.
+  const staticTrainHulls = [
+    [-11.62, 6.26, 2.64], // locomotive, including the driving cab
+    [-6.45, 2.78, 2.53],  // coal tender
+    [-4.385, 1.43, 2.06], // bellows to first boardable coach
+    [8.47, .56, 2.06],    // bellows from second boardable coach
+    [11.30, 5.24, 2.54],  // unboardable rear carriage
+  ];
+  for (const [x, width, depth] of staticTrainHulls) {
+    s.solid(x, -5.2, width, depth, 3.7);
+  }
+
   stationSign(s, -11.0, 8.7, '9¾', 2.6);
   stationSign(s, 11.1, 8.7, '9¾', 2.6);
   const entry = area.gates.find(g => g.target === 'kingsCross' && g.effect === 'magic');

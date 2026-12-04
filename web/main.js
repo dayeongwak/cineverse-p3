@@ -1209,6 +1209,13 @@ if (new URLSearchParams(location.search).get('e2e') === '1') {
           startupHidden: startup.hidden,
         };
       },
+      // Reduce only the drawing buffer during software-rendered integration tests.
+      // CSS viewport, real input, animation timing and scene logic stay unchanged.
+      setTestRenderScale(scale) {
+        const value = Math.max(.15, Math.min(1, Number(scale) || 1));
+        renderer.setPixelRatio(value);
+        return renderer.getDrawingBufferSize(new THREE.Vector2()).toArray();
+      },
       place(x,z,y=0) {
         player.pos.set(x,y,z);
         walkTarget=null;

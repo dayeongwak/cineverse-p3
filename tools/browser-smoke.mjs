@@ -41,6 +41,15 @@ async function condition(fn,timeout=60000,label='condition',argument){
   }
   throw new Error(`Timeout awaiting ${label}: ${JSON.stringify(await state().catch(()=>null))}`);
 }
+async function softwareRenderingPreset(){
+  await page.locator('#graphics-quality').selectOption('performance',{force:true});
+  // SwiftShader runs on a shared CPU rather than a GPU. Keep the full CSS
+  // viewport and actual scene, but rasterize fewer pixels so capped physics
+  // timesteps can advance without timing out during the glasses animation.
+  const buffer=await page.evaluate(()=>window.__CINEVERSE_TEST__.setTestRenderScale(.25));
+  assert.ok(buffer[0]>0 && buffer[0]<=300 && buffer[1]>0 && buffer[1]<=188,
+    `Unexpected software-rendering buffer: ${buffer}`);
+}
 async function step(name,fn){
   console.log(`\n[Browser] ${name}`);
   await fn();
@@ -56,6 +65,10 @@ try {
     '--enable-unsafe-swiftshader','--disable-dev-shm-usage',
   ]});
   page=await browser.newPage({viewport:{width:1200,height:750},ignoreHTTPSErrors:true});
+  // Start in the existing performance preset before the first 3D frame.
+  await page.addInitScript(()=>{
+    try { localStorage.setItem('cineverse-graphics-quality','performance'); } catch {}
+  });
   const navigations=[];
   page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations.push(frame.url());});
   page.on('pageerror',error=>logs.push(`[JS ERROR] ${error.stack??error}`));
@@ -65,8 +78,7 @@ try {
   await condition(()=>window.__CINEVERSE_TEST__?.ready &&
     window.__CINEVERSE_TEST__.snapshot().startupHidden,90000,'3D game bootstrap');
 
-  // Software-rendered CI uses the same performance preset available in the game menu.
-  await page.locator('#graphics-quality').selectOption('performance',{force:true});
+  await softwareRenderingPreset();
 
   await step('No accidental full-page reloads during idle gameplay',async()=>{
     await sleep(5000);
@@ -143,7 +155,7 @@ try {
       await page.goto(`${base}?e2e=1`,{waitUntil:'domcontentloaded',timeout:90000});
       await condition(()=>window.__CINEVERSE_TEST__?.ready &&
         window.__CINEVERSE_TEST__.snapshot().startupHidden,90000,'game bootstrap');
-      await page.locator('#graphics-quality').selectOption('performance',{force:true});
+      await softwareRenderingPreset();
       await page.evaluate(()=>window.__CINEVERSE_TEST__.place(0,-15.75));
       await page.keyboard.down('w');
       try{await condition(()=>window.__CINEVERSE_TEST__.snapshot().screening,90000,'walking entrance');}

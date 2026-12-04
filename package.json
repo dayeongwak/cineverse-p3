@@ -22,14 +22,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dayeongwak/movie-worlds-p3.git"
+    "url": "git+https://github.com/dayeongwak/cineverse-p3.git"
   },
   "license": "ISC",
   "type": "module",
   "bugs": {
-    "url": "https://github.com/dayeongwak/movie-worlds-p3/issues"
+    "url": "https://github.com/dayeongwak/cineverse-p3/issues"
   },
-  "homepage": "https://github.com/dayeongwak/movie-worlds-p3#readme",
+  "homepage": "https://github.com/dayeongwak/cineverse-p3#readme",
   "dependencies": {
     "three": "^0.170.0"
   },

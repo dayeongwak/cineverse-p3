@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {filmLookFor} from '../web/worlds/graphics-director.js';
+import {Color} from 'three';
 
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url),'utf8');
 
@@ -49,10 +51,11 @@ test('Mario Peach chest gemstone is not at mouth height or bright blue',()=>{
 });
 
 test('Mario sky grade is readable without overexposure and Rainbow Road remains dark',()=>{
-  const look=read('web/worlds/graphics-director.js');
-  assert.match(look,/background: '#7ec8ef'/);
-  assert.match(look,/rainbow: \{/);
-  assert.match(look,/background: '#232444'/);
+  const day=filmLookFor('mario','mushroom');
+  const race=filmLookFor('mario','rainbow');
+  assert.ok(new Color(day.background).getHSL({}).l>new Color(race.background).getHSL({}).l);
+  assert.ok(day.filter.brightness<1.1 && day.filter.brightness>.85);
+
 });
 
 test('Peach Castle has two visible door leaves without adding blocking colliders',()=>{
@@ -89,7 +92,7 @@ test('UI settings stay closed until clicked and performance mode reduces shadow 
   const day=read('web/worlds/day-night-cycle.js');
   assert.match(html,/id="hud-settings" hidden/);
   assert.match(day,/settings\.hidden = true/);
-  assert.match(main,/sun\.shadow\.mapSize\.set\(1024, 1024\)/);
-  assert.match(main,/renderer\.shadowMap\.enabled=mode !== 'performance'/);
+  assert.match(main,/sun\.shadow\.mapSize\.set\(size,size\)/);
+  assert.match(main,/renderer\.shadowMap\.enabled=mode !== 'performance' && featureOn\('shadows'\)/);
   assert.match(main,/preserveDrawingBuffer: false/);
 });

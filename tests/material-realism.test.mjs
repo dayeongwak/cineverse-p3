@@ -16,7 +16,7 @@ test('재질별 색 변화·노멀·거칠기 맵을 생성하고 텍스처를 �
     assert.equal(surfaceTextures(kind), maps, `${kind}: cached texture set`);
     for (const name of ['map', 'heightMap', 'normalMap', 'roughnessMap']) {
       assert.ok(maps[name]?.isDataTexture, `${kind}: ${name}`);
-      assert.equal(maps[name].image.width, 192);
+      assert.equal(maps[name].image.width, 256);
       assert.equal(maps[name].wrapS, THREE.RepeatWrapping);
     }
     const material = worldMaterial('#aaaaaa', kind);

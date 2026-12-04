@@ -8,6 +8,16 @@ import { createTrainBoards } from '../web/worlds/train-boarding.js';
 import { buildKingsCrossRailway, STATION_RAIL_OPENINGS,
   KINGS_CROSS_TRACKS, PLATFORM_NINE_SIGN_X, PLATFORM_TEN_SIGN_X, NINE_THREE_QUARTERS } from '../web/worlds/railway-set.js';
 
+const previousDocument=globalThis.document;
+const context=new Proxy({}, {get:(_,key)=>{
+  if(key==='getImageData')return (x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4).fill(180)});
+  if(key==='createLinearGradient'||key==='createRadialGradient')return ()=>({addColorStop(){}});
+  if(key==='measureText')return ()=>({width:20});
+  return ()=>{};
+}});
+globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>context})};
+test.after(()=>{globalThis.document=previousDocument;});
+
 function room(id, actualBoundary = false) {
   const original = hogwartsLayout.byId[id];
   const area = actualBoundary ? { ...original, indoor: false } : original;

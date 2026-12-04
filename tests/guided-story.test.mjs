@@ -7,8 +7,8 @@ const source = name => readFileSync(new URL(`../web/${name}`, import.meta.url), 
 const layouts = {wizard:'layout-hogwarts',spirit:'layout-spirited',emotion:'layout-emotion',mario:'layout-mario',frozen:'layout-frozen'};
 const chapters = Object.values(GUIDED_STORIES).flatMap(story => story.chapters);
 
-test('All five films have multiple connected story encounters with an NPC', () => {
-  assert.deepEqual(Object.keys(GUIDED_STORIES).sort(), ['emotion','frozen','mario','spirit','wizard']);
+test('All three active films have connected story encounters with an NPC', () => {
+  assert.deepEqual(Object.keys(GUIDED_STORIES).sort(), ['frozen','mario','wizard']);
   for(const [world, story] of Object.entries(GUIDED_STORIES)) {
     assert.ok(story.chapters.length>=5,`${world}: at least five key scenes`);
     assert.ok(new Set(story.chapters.map(c=>c.area)).size>=3, `${world}: visits different places`);

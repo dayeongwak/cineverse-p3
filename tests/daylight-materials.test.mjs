@@ -34,7 +34,7 @@ test('돌·벽돌·나무·금속·천·유리·얼음·눈에 각각 다른 PBR
   assert.ok(SURFACE_PRESETS.metal.metalness > SURFACE_PRESETS.wood.metalness);
   assert.equal(worldMaterial('#a9a7a1','glass').transparent, true);
   assert.equal(worldMaterial('#a9a7a1','metal'), worldMaterial('#a9a7a1','metal'));
-  assert.ok(worldMaterial('#a9a7a1','stone').bumpMap);
+  assert.ok(worldMaterial('#a9a7a1','stone').normalMap);
 });
 
 test('기존 방의 팔레트와 기차 선로에 질감별 재질 매핑', () => {
@@ -49,10 +49,10 @@ test('기존 방의 팔레트와 기차 선로에 질감별 재질 매핑', () =
   assert.equal(stage.paint('#ffffff',true).emissiveIntensity > 0,true);
 });
 
-test('시간 시스템이 실제 게임 업데이트·그림자·세계별 조명에 연결됨', () => {
+test('고정 영화별 조명이 실제 게임 업데이트·그림자에 연결됨', () => {
   const main = readFileSync(new URL('../web/main.js', import.meta.url), 'utf8');
   const rooms = readFileSync(new URL('../web/worlds/architecture.js', import.meta.url), 'utf8');
-  assert.match(main, /createDayNightCycle\(\{ scene, sun \}\)/);
+  assert.match(main, /createFixedFilmLighting\(\{ scene, sun \}\)/);
   assert.match(main, /dayNight\.update\(dt, filmScope, filmArea, player\.pos, portalTravel\.indoor\)/);
   assert.match(main, /addScaledVector\(dayNight\.direction, 60\)/);
   assert.match(rooms, /group\.userData\.filmLighting=lighting/);

@@ -41,15 +41,15 @@ test('lobby renders exactly one grand screening entrance, one usher and no obstr
   assert.ok(ids.includes('usher-cinema'));
   assert.equal(lobby.getObjectByName('Queue Rope'),undefined);
   assert.equal(lobby.getObjectByName('Lobby Display Base'),undefined);
-  let doors=0,arches=0,programme=0;
+  let doors=0,arches=0;
   lobby.traverse(obj=>{
     if(obj.name==='Screening Room Velvet Door')doors++;
-    if(obj.name==='Single Main Cinema Arch')arches++;
-    if(obj.name==='Cinema Programme Frame')programme++;
+    if(obj.name==='Single Cinema Hall Alcove')arches++;
   });
   assert.equal(doors,2,'the only theatre has two leaves, not three entrances');
   assert.equal(arches,1,'one grand arch above the shared theatre');
-  assert.equal(programme,2,'film-choice signage flanks the single door');
+  assert.ok(lobby.getObjectByName('Cinema Main Sign Back'));
+  assert.ok(lobby.getObjectByName('Cinema Sub Sign Back'));
   const usher=lobby.userData.cinemaStaff.find(s=>s.id==='usher-cinema');
   assert.ok(usher.group.rotation.y>2.5);
   assert.ok(Math.hypot(usher.group.position.x,usher.group.position.z+17.6)>3.7,
@@ -91,27 +91,17 @@ test('director lens is optional; O pauses automatic entry, O again resumes, and 
   room.close();
 }));
 
-test('visible rigged avatar has strong upper/lower garment contrast and animated hand sockets in all three worlds',()=>{
+test('visible player costume has upper/lower garment contrast and animated hand sockets in all three worlds',()=>{
   for(const scope of ['lobby','wizard','mario','frozen']){
     const style={...defaultLook(scope)};
     const actor=makeModel(createStage(new THREE.Group(),[]),`player-${scope}`,'human',
       [style.outfitColor,style.skin,style.hairColor],1.77,
       {style,playerAvatar:true,cuteAvatar:true});
-    const model=actor.root.getObjectByName('CINEVERSE seamless rigged player silhouette');
-    assert.ok(model?.isSkinnedMesh&&model.visible&&model.userData.visibleTwoPieceOutfit);
-    assert.deepEqual(model.geometry.userData.clothingSections,{trousersBelow:.855,jacketAbove:.91});
-    const vertices=model.geometry.getAttribute('position');
-    const colors=model.geometry.getAttribute('color');
-    const sample=y=>{
-      let nearest=Infinity,out=null;
-      for(let i=0;i<vertices.count;i++){
-        const d=Math.abs(vertices.getY(i)-y)+Math.abs(vertices.getX(i))*.35;
-        if(d<nearest){nearest=d;out=[colors.getX(i),colors.getY(i),colors.getZ(i)];}
-      }
-      return out;
-    };
-    const top=sample(1.16),pants=sample(.44);
-    assert.ok(Math.hypot(...top.map((v,i)=>v-pants[i]))>.10,`${scope} visible costume two-tone contrast`);
+    const model=actor.root.getObjectByName('Tailored costume contour');
+    assert.ok(model?.isMesh&&model.visible);
+    const pants=actor.root.getObjectByName('Continuous tapered trouser');
+    assert.ok(pants?.isMesh&&pants.visible);
+    assert.notEqual(model.material.color.getHex(),pants.material.color.getHex(),scope);
     assert.ok(actor.root.getObjectByName('Separate jacket waist band'));
     assert.ok(actor.root.getObjectByName('Player ankle cuff'));
     assert.ok(actor.handSocket);

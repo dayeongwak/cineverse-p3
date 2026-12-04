@@ -74,7 +74,8 @@ test('photo targets use only existing nearby game objects', () => {
 });
 
 test('camera mode holds gameplay input, captures PNG and restores FOV', () => {
-  const previous=globalThis.document;
+  const previous=globalThis.document, previousWindow=globalThis.window;
+  globalThis.window={innerWidth:1280,innerHeight:800,addEventListener(){}};
   const doc=fakeDocument();
   globalThis.document=doc;
   try {
@@ -105,7 +106,7 @@ test('camera mode holds gameplay input, captures PNG and restores FOV', () => {
     portalTravel.controlsLocked=true;
     assert.equal(photo.openMode({yaw:0,pitch:0,dist:9}),false);
     assert.equal(Object.keys(PHOTO_LOOKS).length,4);
-  } finally { globalThis.document=previous; }
+  } finally { globalThis.document=previous;globalThis.window=previousWindow; }
 });
 
 test('is wired to main render loop and first-run launcher', async () => {

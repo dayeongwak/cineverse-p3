@@ -2786,7 +2786,8 @@ export function createPortalTravel({
         startKart();
         return !!room.kart.driving;
       },
-      get e2eKartDriving() { return !!room?.kart?.driving; },
+      e2eKartDriving() { return !!room?.kart?.driving; },
+      e2eScreeningPhase() { return screeningRoom.screeningPhase; },
     } : {}),
     setKartPetSource(source) { if (typeof source === 'function') kartPetSource = source; },
     setMemoryGallerySource(reader) { cinemaExhibits.setMemoryGallerySource(reader); },

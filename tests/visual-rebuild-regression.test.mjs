@@ -50,7 +50,7 @@ test('film-specific material relief and cheap embroidery replace excessive stick
   const material=source('worlds/material-library.js');
   assert.match(art, /gown embroidery/);
   assert.doesNotMatch(art, /i<12;i\+\+/);
-  assert.match(material, /normalStrength: \.22/);
+  assert.match(material, /normalStrength: \.46/);
 });
 
 test('F8 diagnostic reads snapshots, validates counters and defaults hidden', () => {

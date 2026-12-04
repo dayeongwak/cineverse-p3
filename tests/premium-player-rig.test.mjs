@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { makeModel } from '../web/worlds/people.js';
 import { createStage } from '../web/worlds/stage.js';
 import { defaultLook } from '../web/worlds/avatar-style.js';
-import { tailoredBodyDistance } from '../web/worlds/premium-avatar-body.js';
 
 function avatar(outfit='#bf8fa0', scope='lobby') {
   const style={...defaultLook('lobby'),outfitColor:outfit,appearanceMode:'costume'};
@@ -13,51 +12,39 @@ function avatar(outfit='#bf8fa0', scope='lobby') {
     {style,playerAvatar:true,cuteAvatar:true,hogwartsHouse:scope==='wizard'?'gryffindor':null});
 }
 
-test('single rigged skinned surface joins shoulders, waist, hips, arms and legs',()=>{
+test('player costume has real visible torso, sleeves, trousers, shoes and hand sockets',()=>{
   const result=avatar();
-  const mesh=result.root.getObjectByName('CINEVERSE seamless rigged player silhouette');
-  assert.ok(mesh?.isSkinnedMesh);
-  assert.equal(mesh.skeleton.bones.length,6);
-  assert.ok(mesh.geometry.index.count>2000);
-  assert.ok(mesh.geometry.getAttribute('skinWeight'));
-  assert.ok(mesh.geometry.getAttribute('color'));
-  assert.ok(tailoredBodyDistance(0,1.2,0)<0);
-  for(const old of ['Tailored costume contour','Seamless tapered sleeve','Continuous tapered trouser']){
-    const objects=[];result.root.traverse(node=>{if(node.name===old)objects.push(node);});
-    assert.ok(objects.length>0,`${old} was found`);
-    assert.ok(objects.every(node=>!node.visible),`${old} is hidden`);
+  for(const name of ['Tailored costume contour','Seamless tapered sleeve','Continuous tapered trouser','Rounded player shoe']){
+    const objects=[];result.root.traverse(o=>{if(o.name===name)objects.push(o);});
+    assert.ok(objects.length>0,name);
+    assert.ok(objects.every(o=>o.visible&&o.isMesh&&o.geometry.getAttribute('position').count>20),name);
   }
-  assert.ok(result.root.getObjectByName('Rounded player shoe')?.visible);
-  assert.ok(result.handSocket);
+  assert.ok(result.handSocket.parent);
+  assert.equal(result.handSockets.length,2);
+  assert.ok(result.root.getObjectByName('Unified smooth face'));
   assert.ok(result.root.getObjectByName('Continuous layered hairstyle curtain'));
 });
-
-test('rig poses follow animated limb joints, keeping the existing hand socket',()=>{
+test('animated joints move the hand socket and keep every transform finite',()=>{
   const result=avatar();
-  const mesh=result.root.getObjectByName('CINEVERSE seamless rigged player silhouette');
-  result.pose(.016,'walk',2.0,1.0,false,'calm');
-  const bones=mesh.skeleton.bones;
-  assert.ok(Math.abs(bones[2].rotation.x)>0.001 || Math.abs(bones[3].rotation.x)>0.001);
-  assert.ok(Math.abs(bones[4].rotation.x)>0.001 || Math.abs(bones[5].rotation.x)>0.001);
-  assert.ok(result.handSocket.parent);
-  for(let i=0;i<mesh.geometry.getAttribute('skinWeight').count;i++){
-    const attr=mesh.geometry.getAttribute('skinWeight');
-    const sum=attr.getX(i)+attr.getY(i)+attr.getZ(i)+attr.getW(i);
-    assert.ok(Math.abs(sum-1)<0.00002);
+  result.pose(.016,'idle',0,0,false,'calm');result.root.updateMatrixWorld(true);
+  const idle=result.handSocket.getWorldPosition(new THREE.Vector3());
+  for(let i=0;i<30;i++)result.pose(.016,'walk',i*.1,i*.25,false,'calm');
+  result.root.updateMatrixWorld(true);
+  assert.ok(result.handSocket.getWorldPosition(new THREE.Vector3()).distanceTo(idle)>.001);
+  for(const action of ['screening-seat','screening-glasses','wand','ice','walk']){
+    result.pose(.016,action,2,1,false,'happy');result.root.updateMatrixWorld(true);
+    result.root.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite),action));
   }
 });
-
-test('the redesigned body respects the player outfit colour without altering the NPC body',()=>{
-  const a=avatar('#a56078');
-  const b=avatar('#3e8293');
-  const bodyA=a.root.getObjectByName('CINEVERSE seamless rigged player silhouette');
-  const bodyB=b.root.getObjectByName('CINEVERSE seamless rigged player silhouette');
+test('custom outfit colours affect the player costume while ordinary NPCs retain their model',()=>{
+  const a=avatar('#a56078'),b=avatar('#3e8293');
+  const bodyA=a.root.getObjectByName('Tailored costume contour');
+  const bodyB=b.root.getObjectByName('Tailored costume contour');
   assert.equal(bodyA.geometry.getAttribute('position').count,bodyB.geometry.getAttribute('position').count);
-  assert.notDeepEqual(Array.from(bodyA.geometry.getAttribute('color').array.slice(0,6)),
-    Array.from(bodyB.geometry.getAttribute('color').array.slice(0,6)));
+  assert.notEqual(bodyA.material.color.getHex(),bodyB.material.color.getHex());
   const npc=makeModel(createStage(new THREE.Group(),[]),'ordinary-cast','human',
     ['#788ba2','#efc3a1','#705143'],1.76,{});
-  assert.equal(npc.root.getObjectByName('CINEVERSE seamless rigged player silhouette'),undefined);
+  assert.equal(npc.root.getObjectByName('Tailored costume contour'),undefined);
 });
 
 test('studio exposes real player preview and camera-angle buttons',async()=>{

@@ -76,8 +76,8 @@ test('physical gallery frames are real 3D meshes with no colliders and refresh t
  }};
  try{
   const lobby=new THREE.Group();const gallery=createCinemaMemoryGallery(lobby);
-  assert.equal(lobby.getObjectByName('CINEVERSE Memory Gallery')?.children.length,3);
-  assert.equal(gallery.nearest(new THREE.Vector3(21.5,0,-2.2))!==null,true);
+  assert.equal(lobby.getObjectByName('CINEVERSE Memory Gallery')?.children.length,6);
+  assert.equal(gallery.nearest(new THREE.Vector3(21.7,0,11.60))!==null,true);
   assert.equal(gallery.nearest(new THREE.Vector3(0,0,0)),null);
   gallery.setSource(()=>({activities:[{world:'wizard'}]}));
   assert.equal(gallery.summary()[0].moments,1);

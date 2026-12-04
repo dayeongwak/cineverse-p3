@@ -37,7 +37,7 @@ test(
             inventoryEntries(state).map(
                 item => item.id
             ),
-            ['canvas']
+            ['petUpgrade','canvas']
         );
 
         assert.equal(
@@ -70,7 +70,7 @@ test(
             place: 'bag',
         };
 
-        state.items['gift-memory'] = {
+        state.items['gift-snowflake'] = {
             place: 'held',
         };
 
@@ -83,11 +83,12 @@ test(
         );
 
         assert.deepEqual(ids, [
+            'petUpgrade',
             'canvas',
             'star',
             'broom',
             'gift-feather',
-            'gift-memory',
+            'gift-snowflake',
         ]);
 
         assert.equal(

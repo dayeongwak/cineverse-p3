@@ -61,19 +61,14 @@ test('포털은 플레이어가 멀수록 적은 횟수 렌더링', () => {
   assert.equal(portalPreviewInterval(Infinity), 72);
 });
 
-test('펫 5종 고유 탐색 역할 + 세계별 이펙트 색과 설명', () => {
-  const targets = [
-    { x: 4, z: 1, name: '마법 지팡이', kind: 'item' },
-    { x: 4, z: 2, name: '헤르미온느', kind: 'npc' },
-    { x: 2, z: 4, name: '비밀 장소', kind: 'place' },
-  ];
-  assert.equal(choosePetHint('dog', 'wizard', targets).kind, 'item');
-  assert.equal(choosePetHint('fox', 'wizard', targets).kind, 'npc');
-  assert.equal(choosePetHint('cat', 'wizard', targets).kind, 'place');
-  assert.equal(passivePetDiscovery('dog', 'wizard', [{ x: 2, z: 0, name: '마법책', kind: 'item' }]).name, '마법책');
-  assert.equal(passivePetDiscovery('fox', 'wizard', [{ x: 2, z: 0, name: '마법책', kind: 'item' }]), null);
-  assert.equal(Object.keys(PET_WORLD_HINTS).length, 6);
-  assert.equal(choosePetHint('bunny', 'wizard', [{ x: NaN, z: 1, name: '오류', kind: 'item' }]), null);
+test('펫 5종은 같은 탐색 능력과 현재 세계별 안내를 사용한다', () => {
+  const targets=[{x:4,z:1,name:'마법 지팡이',kind:'item'},{x:4,z:2,name:'헤르미온느',kind:'npc'}];
+  for(const type of ['dog','cat','bunny','fox','penguin']){
+    assert.equal(choosePetHint(type,'wizard',targets).kind,'item');
+    assert.equal(passivePetDiscovery(type,'wizard',[{x:2,z:0,name:'마법책',kind:'item'}]).name,'마법책');
+    assert.equal(choosePetHint(type,'wizard',[{x:NaN,z:1,name:'오류',kind:'item'}]),null);
+  }
+  assert.deepEqual(Object.keys(PET_WORLD_HINTS),['lobby','wizard','mario','frozen']);
 });
 
 test('대표 캐릭터 얼굴의 큰 메시만 고해상도 구면과 PBR 재질로 개선', async () => {

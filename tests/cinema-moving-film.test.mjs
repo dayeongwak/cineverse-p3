@@ -102,11 +102,11 @@ test('autoplay keeps 2D film moving, watches 3D, then travels through a real vor
   assert.equal(room.screeningPhase,'flat-film');
   assert.equal(model.visible,false);
   assert.ok(flat.material.map.version>original,'2D film actually advances on canvas');
-  for(let i=0;i<390;i++)room.update(.02);
+  for(let i=0;i<800&&room.screeningPhase!=='three-dimensional';i++)room.update(.02);
   assert.equal(room.screeningPhase,'three-dimensional');
   assert.equal(model.visible,true);
   assert.equal(vortex.visible,false,'not sucked in before the 3D film has played');
-  for(let i=0;i<230;i++)room.update(.02);
+  for(let i=0;i<Math.ceil(GLASSES_SEQUENCE.minimum3DSeconds/.02)+2;i++)room.update(.02);
   assert.equal(room.openNow,true,'stays in auditorium during the full 3D viewing interval');
   assert.equal(vortex.visible,true,'real film vortex appears when the 3D feature ends');
   let dest=null;

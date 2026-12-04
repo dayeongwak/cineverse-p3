@@ -10,8 +10,9 @@ test('NPC selfie uses a dedicated shortcut; the existing pet P key is preserved'
   const photo=await file('web/worlds/cinematic-photo.js');
   assert.match(main, /e\.code === 'KeyO' && e\.shiftKey/);
   assert.match(main, /photoMode\.openSelfie\(cam\)/);
-  assert.match(hud, /'🐾 펫', '동행 친구 · P'/);
-  assert.match(hud, /'🤳 NPC 셀카', '주변 캐릭터와 촬영 · Shift\+O'/);
+  assert.match(hud, /'🐾 펫':'pets'/);
+  assert.match(main, /KeyP/);
+  assert.match(hud, /'🤳 NPC 셀카', 'Shift\+O'/);
   assert.match(photo, /case 'KeyO': if \(event\.shiftKey\)/);
 });
 

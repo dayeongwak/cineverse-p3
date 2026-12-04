@@ -31,7 +31,7 @@ test('single physical entrance keeps three film worlds and all saved progress in
   const scene=new THREE.Scene(),ground=new THREE.Mesh(new THREE.PlaneGeometry(48,42),new THREE.MeshBasicMaterial());
   createCinemaLobby(scene,ground,new THREE.DirectionalLight(),[]);
   const lobby=scene.getObjectByName('CinemaLobby');
-  assert.ok(lobby.getObjectByName('Single Main Cinema Arch'));
+  assert.ok(lobby.getObjectByName('Single Cinema Hall Alcove'));
   assert.equal(lobby.userData.cinemaStaff.filter(n=>n.id.startsWith('usher-')).length,1);
   const travel=readFileSync(new URL('../web/portal-travel-core.js',import.meta.url),'utf8');
   assert.match(travel,/screeningRoom\.open\(\)/);

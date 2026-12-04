@@ -50,10 +50,10 @@ function makeRoom(id) {
   };
 }
 
-test('다섯 영화 세계의 14개 소품이 중복 없이 실제 구역 안에 배치됨', () => {
+test('세 영화 세계의 소품이 중복 없이 실제 구역 안에 배치됨', () => {
   const ids = new Set();
   let total = 0;
-  assert.deepEqual(Object.keys(FIXTURES), Object.keys(layouts));
+  assert.deepEqual(Object.keys(FIXTURES), ['wizard','mario','frozen']);
   for (const [world, fixtures] of Object.entries(FIXTURES)) {
     for (const spec of fixtures) {
       assert.ok(!ids.has(spec.id), `${spec.id} 중복`);
@@ -65,7 +65,7 @@ test('다섯 영화 세계의 14개 소품이 중복 없이 실제 구역 안에
       total += 1;
     }
   }
-  assert.equal(total, 14);
+  assert.equal(total, 9);
 });
 
 test('모든 소품에서 E 상호작용, 실제 메시 생성, 켜짐/꺼짐 저장 및 복원', () => {
@@ -129,9 +129,9 @@ test('기존 코인·선물·의상 데이터는 소품 상태 저장 후에도 
   assert.equal(JSON.parse(snapshot).marioCoins.length, 2);
 });
 
-test('영화관의 다섯 영화 포스터와 이전 세계 이름 제거', () => {
+test('영화관의 세 영화 포스터와 이전 세계 이름 제거', () => {
   const source = readFileSync(new URL('../web/cinema-exhibits.js', import.meta.url), 'utf8');
-  for(const id of ['wizard','spirit','emotion','mario','frozen'])
+  for(const id of ['wizard','mario','frozen'])
     assert.match(source, new RegExp(`id: '${id}'`));
   assert.doesNotMatch(source, /ANIMAL CITY|FOOD STORM/);
   assert.match(source, /createCinemaExhibits/);

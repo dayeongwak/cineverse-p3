@@ -9,7 +9,7 @@ const hog = read('../web/worlds/layout-hogwarts.js');
 test('All map destinations have actual readable DOM labels with a clickable target',()=>{
   assert.match(map,/next\.textContent=area\.name/);
   assert.match(map,/button\.textContent=area\.name/);
-  assert.match(css,/\.world-map-destination\s*\{[^}]*color:\s*#fff5e6/s);
+  assert.match(css,/\.world-map-destination\s*\{[^}]*color:\s*#f9f4e9/s);
   assert.match(map,/world-map-place-list/);
   assert.match(appearance,/world-map-dialog[\s\S]*backdrop-filter:none !important/);
 });
@@ -20,9 +20,9 @@ test('Map canvas remains responsive even with high-DPI backing resolution',()=>{
   assert.doesNotMatch(map,/canvas\.style\.height\s*=/);
 });
 test('Hogwarts main door actually leads to entrance hall while Quidditch pitch uses separate east side',()=>{
-  assert.match(hog,/link\(gate\('entry', 'W', 5\.1\), gate\('grounds', 'N'\)/);
-  assert.match(hog,/link\(gate\('grounds', 'E'\), gate\('pitch', 'W'\)/);
-  assert.match(hog,/arch\.name='Hogwarts main entrance stone arch'/);
+  assert.match(hog,/link\(gate\('entry', 'W', 5\.1\), gate\('grounds', 'N', 0\)/);
+  assert.match(hog,/link\(gate\('grounds', 'W', -6\), gate\('pitch', 'S'\)/);
+  assert.match(hog,/entranceArch\.name='Hogwarts main entrance arch'/);
   assert.doesNotMatch(hog,/castle\.children\[castle\.children\.length-1\]/);
   assert.doesNotMatch(hog,/Hogwarts main door leaf/);
 });

@@ -45,7 +45,7 @@ test('real 3D auditorium opens, changes films, reacts to saved story, and enters
     assert.equal(theater.lens,'wire');
     theater.enter();
     let next=null;
-    for(let i=0;i<380;i++)next=theater.update(.02)??next;
+    for(let i=0;i<800;i++)next=theater.update(.02)??next;
     assert.equal(next,'frozen');
     assert.equal(theater.openNow,false);
     theater.open('mario');

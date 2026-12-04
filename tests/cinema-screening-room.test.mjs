@@ -36,7 +36,7 @@ test('single lobby door takes players into a shared cinema auditorium before mov
   assert.match(lobby,/Screening Room Velvet Door/);
   assert.match(lobby,/surface\.visible = false/);
   assert.match(travel,/screeningRoom\.open\(\)/);
-  assert.match(travel,/requestedFilm = screeningRoom\.update\(dt\)/);
+  assert.match(travel,/requestedFilm = projectGallery\.openNow \? null : screeningRoom\.update\(dt\)/);
   assert.match(travel,/open\(targetWorld\)/);
   assert.doesNotMatch(travel,/vortex\.start\(\s*portal,/);
   assert.match(main,/renderScreeningRoom\(renderer\)/);

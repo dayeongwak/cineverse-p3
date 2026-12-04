@@ -14,13 +14,13 @@ test('5종 펫 GLB 애니메이션 모델이 모두 존재함', () => {
     assert.ok(existsSync(new URL('../assets/models/cube-pets/' + entry.file, import.meta.url)));
   }
 });
-test('5개 영화 세계와 로비에 실제 메시 의상이 만들어짐', () => {
-  for (const key of ['lobby', ...Object.keys(areas)]) {
+test('세 영화 세계의 펫 의상과 로비의 기본 외형이 유지됨', () => {
+  for (const key of ['lobby','wizard','mario','frozen']) {
     assert.ok(PET_COSTUMES[key]);
     const costume = makePetCostume(key, .73, .89);
     let meshes = 0;
     costume.traverse(o => { if (o.isMesh) meshes++; });
-    assert.ok(meshes >= 3, key);
+    assert.ok(key==='lobby'?meshes===0:meshes>=3,key);
   }
 });
 test('펫 선택 저장값이 손상되어도 안전하게 기본값 복원', () => {

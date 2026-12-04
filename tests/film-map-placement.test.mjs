@@ -73,7 +73,7 @@ test('일반 빗자루는 구매 여부 확인, 퀴디치는 별도 경기용 �
 
 test('도움말에 개인 빗자루와 퀴디치 경기 대여 구분 및 인벤토리 설명이 포함됨', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    assert.match(html, /경기용 빗자루를 대여/);
+    assert.match(html, /경기 시작 시 빗자루 대여/);
     assert.match(html, /구매한 개인 빗자루 탑승/);
     assert.match(html, /가방 인벤토리/);
     assert.match(html, /앉기·일어서기/);

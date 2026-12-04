@@ -76,7 +76,7 @@ test('the screening plays flat pixels, then voxels, then shaded cinematic 3D bef
   for(let i=0;i<90;i++)room.update(.02);
   assert.equal(stage.visible,false);assert.equal(voxels.visible,false,'no 3D effects without glasses');
   room.wear3DGlasses();
-  for(let i=0;i<82;i++)room.update(.02);
+  for(let i=0;i<Math.ceil((GLASSES_SEQUENCE.puttingOnSeconds+.5)/.02);i++)room.update(.02);
   assert.equal(voxels.visible,true,'real 3D cubes appear after glasses motion');
   assert.equal(stage.visible,true,'3D scene begins emerging through detached pixel fragments');
   assert.ok(warm.intensity>0&&rim.intensity>0,'cinematic 3D uses dynamic key and rim lights');

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {CINEMA_FILMS} from '../web/cinema-exhibits.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -19,20 +20,18 @@ test('focused cinema activates exactly the three requested films', () => {
 
 test('only three film posters and saved legacy material is preserved', () => {
   const src=read('web/cinema-exhibits.js');
-  assert.match(src,/ALL_CINEMA_FILMS/);
-  assert.match(src,/filter\([\s\S]*?\['wizard', 'mario', 'frozen'\]/);
-  assert.match(src,/id: 'spirit'/);
-  assert.match(src,/id: 'emotion'/);
+  assert.deepEqual(CINEMA_FILMS.map(f=>f.id),['wizard','mario','frozen']);
+  assert.ok(CINEMA_FILMS.every(f=>f.official.startsWith('https://')&&f.rights&&f.title));
   const save=read('web/worlds/world-save.js');
   assert.match(save,/spirit/);
   assert.match(save,/emotion/);
 });
 
-test('3D sign sizes cannot block the camera and near signs fade out', () => {
+test('3D sign sizes stay bounded and labels remain readable at close range', () => {
   const src=read('web/worlds/stage.js');
   assert.match(src,/Math\.min\(2\.65, Math\.max\(1\.25, width \* \.44\)\)/);
-  assert.match(src,/sprite\.onBeforeRender/);
-  assert.match(src,/smoothstep\(distance, 2\.0, 4\.5\)/);
+  assert.match(src,/depthWrite: false, depthTest: false, transparent: true, opacity: 1/);
+  assert.match(src,/sprite\.renderOrder = 900/);
 });
 
 test('temporary location name is short-lived and no full-sized chapter overlay', () => {

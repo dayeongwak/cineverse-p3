@@ -39,8 +39,8 @@ function makeHarness(world,area) {
   return {mode,ctx,progress,messages,saved};
 }
 
-test('다섯 세계의 연속 장면은 모두 실제 레이아웃 구역을 대상으로 한다',()=>{
-  assert.equal(Object.keys(FILM_STORIES).length,5);
+test('세 세계의 연속 장면은 모두 실제 레이아웃 구역을 대상으로 한다',()=>{
+  assert.deepEqual(Object.keys(FILM_STORIES),['wizard','mario','frozen']);
   for(const [world,story] of Object.entries(FILM_STORIES)){
     assert.ok(story.chapters.length>=5,world);
     for(const chapter of story.chapters){
@@ -55,12 +55,12 @@ test('다섯 세계의 연속 장면은 모두 실제 레이아웃 구역을 대
 test('기존 경기·기숙사·협동 활동의 실제 저장 데이터를 스토리 조건으로 사용',()=>{
   const state={hogwartsHouse:null,quidditchWins:0,marioJumpWins:0,heroKartWins:0,
     spiritChores:false,frozenTogether:false,emotionTogether:false,memories:[],marioCoins:[]};
-  for(const name of ['house','quidditch','chores','memories3','emotionTogether','kongAlly','kart','ice']){
+  for(const name of ['house','quidditch','memories3','kongAlly','kart','ice']){
     assert.equal(storyRequirementMet(name,state),false,name);
   }
   Object.assign(state,{hogwartsHouse:'gryffindor',quidditchWins:1,spiritChores:true,emotionTogether:true,
     marioKongAlly:true,heroKartWins:1,frozenTogether:true,memories:['a','b','c'],marioCoins:['a','b','c','d']});
-  for(const name of ['house','quidditch','chores','memories3','emotionTogether','kongAlly','kart','ice']){
+  for(const name of ['house','quidditch','memories3','kongAlly','kart','ice']){
     assert.equal(storyRequirementMet(name,state),true,name);
   }
 });
@@ -131,7 +131,8 @@ test('저장값이 잘못되어도 다른 세계의 스토리 데이터는 안�
   const state=createWorldSave({getItem(){return raw;},setItem(){}}).state;
   assert.equal(storyChapterIndex('wizard',state),1);
   assert.equal(storyChapterIndex('mario',state),0);
-  assert.equal(storyChapterIndex('emotion',state),FILM_STORIES.emotion.chapters.length);
+  assert.equal(storyChapterIndex('emotion',state),0);
+  assert.equal(state.storyChapters.emotion,undefined,'retired-story indices are not treated as active chapters');
   assert.equal(state.storyChoices.wizard,'friend');
   assert.equal(state.storyChoices.mario,undefined);
   assert.equal(storyStatus('mario',state).complete,false);

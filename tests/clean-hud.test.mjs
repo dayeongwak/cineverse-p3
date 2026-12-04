@@ -25,11 +25,10 @@ test('one menu opens existing inventory shop wardrobe pet map spellbook settings
   assert.match(menu, /focusables/);
 });
 
-test('progress and clock editing use existing save system, not duplicate state', () => {
+test('progress uses the existing save system and retired clock editing stays hidden', () => {
   assert.match(menu, /#mw-level-claim/);
-  assert.match(menu, /byId\('movie-clock-manual'\)/);
-  assert.match(menu, /byId\('movie-clock-speed'\)/);
-  assert.match(menu, /dispatchEvent\(new Event\('change'/);
+  assert.doesNotMatch(menu, /byId\('movie-clock-(manual|speed)'\)/);
+  assert.match(main, /createFixedFilmLighting/);
   assert.match(progress, /mw-menu-trigger/);
   assert.match(economy, /mw-menu-trigger/);
 });

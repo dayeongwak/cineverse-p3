@@ -27,11 +27,16 @@ async function ready(url,timeout=90000){
   throw Error('Local stable server failed to start. Inspect npm build and server output.');
 }
 async function state(){return page.evaluate(()=>window.__CINEVERSE_TEST__?.snapshot());}
-async function condition(fn,timeout=60000,label='condition'){
+async function condition(fn,timeout=60000,label='condition',argument){
   const started=Date.now();
+  let lastNote=started;
   while(Date.now()-started<timeout){
-    const value=await page.evaluate(fn).catch(()=>null);
+    const value=await page.evaluate(fn,argument).catch(()=>null);
     if(value)return value;
+    if(Date.now()-lastNote>15000){
+      console.log(`[Browser] Waiting: ${label} ${JSON.stringify(await state())}`);
+      lastNote=Date.now();
+    }
     await sleep(250);
   }
   throw new Error(`Timeout awaiting ${label}: ${JSON.stringify(await state().catch(()=>null))}`);
@@ -46,11 +51,11 @@ try {
   server.stdout.on('data',data=>logs.push(`[server] ${data}`));
   server.stderr.on('data',data=>logs.push(`[server error] ${data}`));
   await ready(base);
-  browser=await chromium.launch({headless:true,args:[
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||undefined,headless:true,args:[
     '--enable-webgl','--use-gl=angle','--use-angle=swiftshader',
     '--enable-unsafe-swiftshader','--disable-dev-shm-usage',
   ]});
-  page=await browser.newPage({viewport:{width:1440,height:900},ignoreHTTPSErrors:true});
+  page=await browser.newPage({viewport:{width:1200,height:750},ignoreHTTPSErrors:true});
   const navigations=[];
   page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations.push(frame.url());});
   page.on('pageerror',error=>logs.push(`[JS ERROR] ${error.stack??error}`));
@@ -59,6 +64,9 @@ try {
   await page.goto(`${base}?e2e=1`,{waitUntil:'domcontentloaded',timeout:90000});
   await condition(()=>window.__CINEVERSE_TEST__?.ready &&
     window.__CINEVERSE_TEST__.snapshot().startupHidden,90000,'3D game bootstrap');
+
+  // Software-rendered CI uses the same performance preset available in the game menu.
+  await page.locator('#graphics-quality').selectOption('performance',{force:true});
 
   await step('No accidental full-page reloads during idle gameplay',async()=>{
     await sleep(5000);
@@ -92,13 +100,9 @@ try {
   });
 
   await step('Film selection UI loads the Mario film world without a page reload',async()=>{
-    await page.locator('.screening-chooser:not([hidden]) [data-pick="mario"]').waitFor({state:'visible',timeout:25000});
+    await page.locator('.screening-chooser:not([hidden]) [data-pick="mario"]').waitFor({state:'visible',timeout:90000});
     await page.locator('.screening-chooser [data-pick="mario"]').click();
-    await page.locator('.screening-chooser').waitFor({state:'hidden',timeout:25000});
-    // After verifying real film selection, skip the long cinematic for this
-    // smoke test using the SAME world-opening controller as normal projection.
-    const accepted=await page.evaluate(()=>window.__CINEVERSE_TEST__.openFilm('mario'));
-    assert.equal(accepted,true,'Movie world could not be built');
+    await page.locator('.screening-chooser').waitFor({state:'hidden',timeout:90000});
     await condition(()=>window.__CINEVERSE_TEST__.snapshot().world==='mario',90000,'Mario world entry');
     assert.equal(navigations.length,1,'Entering movie world reloaded page');
   });
@@ -110,11 +114,12 @@ try {
     await sleep(350);
     await page.keyboard.down('w');
     try {
-      await condition(()=>window.__CINEVERSE_TEST__.snapshot().area===route.target,
-        90000,`walking through gate to ${route.target}`);
+      await condition(target=>window.__CINEVERSE_TEST__.snapshot().area===target,
+        90000,`walking through gate to ${route.target}`,route.target);
     } finally {
       await page.keyboard.up('w');
     }
+    await condition(()=>!window.__CINEVERSE_TEST__.snapshot().controlsLocked,90000,'doorway arrival settled');
     assert.equal((await state()).world,'mario');
     assert.equal(navigations.length,1,'Walking between rooms reloaded page');
   });
@@ -122,12 +127,34 @@ try {
   await step('Rainbow Road kart enters driving mode with seated avatar',async()=>{
     const moved=await page.evaluate(()=>window.__CINEVERSE_TEST__.moveToRoom('rainbow'));
     assert.equal(moved,true,'Rainbow Road cannot be loaded');
-    await sleep(1000); // make sure a ready render frame completed on the rainbow scene
+    await condition(()=>window.__CINEVERSE_TEST__.snapshot().area==='rainbow' &&
+      !window.__CINEVERSE_TEST__.snapshot().controlsLocked,90000,'Rainbow Road arrival settled');
     const mounted=await page.evaluate(()=>window.__CINEVERSE_TEST__.startKart());
     assert.equal(mounted,true,'Kart controller did not enter driving mode');
+    await condition(()=>window.__CINEVERSE_TEST__.snapshot().kartDriving,90000,'kart mounted');
+    await sleep(500);
     assert.equal((await state()).kartDriving,true);
     assert.equal(navigations.length,1,'Kart boarding reloaded page');
   });
+
+  await page.screenshot({path:resolve(output,'mario-kart.png'),timeout:30000});
+  for(const film of ['wizard','frozen']){
+    await step(`Real cinema selection and automatic entry: ${film}`,async()=>{
+      await page.goto(`${base}?e2e=1`,{waitUntil:'domcontentloaded',timeout:90000});
+      await condition(()=>window.__CINEVERSE_TEST__?.ready &&
+        window.__CINEVERSE_TEST__.snapshot().startupHidden,90000,'game bootstrap');
+      await page.locator('#graphics-quality').selectOption('performance',{force:true});
+      await page.evaluate(()=>window.__CINEVERSE_TEST__.place(0,-15.75));
+      await page.keyboard.down('w');
+      try{await condition(()=>window.__CINEVERSE_TEST__.snapshot().screening,90000,'walking entrance');}
+      finally{await page.keyboard.up('w');}
+      await page.locator(`.screening-chooser:not([hidden]) [data-pick="${film}"]`).click({timeout:90000});
+      await condition(id=>window.__CINEVERSE_TEST__.snapshot().world===id,180000,`${film} automatic entry`,film);
+      await condition(()=>!window.__CINEVERSE_TEST__.snapshot().controlsLocked,90000,'world arrival settled');
+      assert.equal((await state()).renderErrors,0);
+      await page.screenshot({path:resolve(output,`${film}-entry.png`),timeout:30000});
+    });
+  }
 
   const errs=logs.filter(line=>line.startsWith('[JS ERROR]')||line.startsWith('[CRASH]'));
   assert.equal(errs.length,0,`Browser script/render crash: ${errs.join('\n')}`);

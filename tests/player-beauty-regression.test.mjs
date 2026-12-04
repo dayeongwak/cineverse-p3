@@ -50,7 +50,7 @@ test('hair choices remain distinct and never replace the single expressive face'
     assert.equal(all.filter(x => x === 'Unified smooth face').length, 1);
     assert.ok(all.includes('Continuous hairline'));
     assert.ok(all.includes('Silky connected face-framing lock'));
-    assert.ok(all.includes('Side-swept sculpted fringe'));
+    assert.ok(all.includes('Soft feathered front fringe'));
     if (hair === 'twin') assert.equal(all.filter(x => x === 'Twin rounded hair bun').length, 2);
     if (hair === 'braid') assert.equal(all.filter(x => x === 'Woven continuous braid').length, 2);
     if (hair === 'bun') assert.ok(all.includes('Elegant low hair bun'));

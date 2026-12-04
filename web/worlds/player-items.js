@@ -318,7 +318,7 @@ export function createPlayerItems(player, avatar, progress, notify) {
 
   // 새 인벤토리에서 선택한 소품을 기존 3D 소품과 연결
   globalThis.addEventListener?.(
-    'movie-worlds-equip-souvenir',
+    'cineverse-equip-souvenir',
     event => {
       const id = event.detail?.id;
 
@@ -328,7 +328,7 @@ export function createPlayerItems(player, avatar, progress, notify) {
 
       globalThis.dispatchEvent?.(
         new CustomEvent(
-          'movie-worlds-inventory-result',
+          'cineverse-inventory-result',
           {
             detail: {
               ok,
@@ -343,7 +343,7 @@ export function createPlayerItems(player, avatar, progress, notify) {
   );
 
   // Inventory's Use button requests the exact same F-key action.
-  globalThis.addEventListener?.('movie-worlds-use-souvenir', event => {
+  globalThis.addEventListener?.('cineverse-use-souvenir', event => {
     const id = event.detail?.id;
     const current = held();
     if (current?.spec.id === id && !action && !flight) {
@@ -965,7 +965,7 @@ export function createPlayerItems(player, avatar, progress, notify) {
 
       globalThis.dispatchEvent?.(
         new Event(
-          'movie-worlds-toggle-inventory'
+          'cineverse-toggle-inventory'
         )
       );
     },

@@ -54,6 +54,6 @@ test('studio exposes real player preview and camera-angle buttons',async()=>{
   const page=await fs.readFile(new URL('character-studio.html',root),'utf8');
   assert.match(script,/__player__/);
   assert.match(script,/createStudioPlayer/);
-  assert.match(script,/movie-worlds-progress-v1/);
+  assert.match(script,/cineverse-progress-v1/);
   for(const id of ['front-view','side-view','full-view'])assert.match(page,new RegExp(`id="${id}"`));
 });

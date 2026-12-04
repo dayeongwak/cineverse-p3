@@ -17,7 +17,7 @@ test('NPC routes cannot instantiate unvisited 3D rooms during world entry', () =
 test('Spirited Away and other worlds have transaction-style entry recovery', () => {
   const travel = source('../web/portal-travel-core.js');
   assert.match(travel, /function open\(world\) \{[\s\S]*?try \{[\s\S]*?world\.routines\.prepare\(\)/);
-  assert.match(travel, /\[Movie Worlds\].*입장 실패:/);
+  assert.match(travel, /\[CINEVERSE\].*입장 실패:/);
   assert.match(travel, /try \{ returnToCinema\(\); \}/);
   assert.match(travel, /if \(room\) room\.group\.visible = false/);
 });

@@ -70,7 +70,7 @@ test('실제 캐스트에서 자동 접근은 강제 대화가 아닌 안내만 
   class MockEvent { constructor(type,options={}){this.type=type;this.detail=options.detail;} }
   const invitations=[];
   globalThis.CustomEvent=MockEvent;
-  globalThis.dispatchEvent=event=>{if(event.type==='movie-worlds-npc-invitation')invitations.push(event.detail);};
+  globalThis.dispatchEvent=event=>{if(event.type==='cineverse-npc-invitation')invitations.push(event.detail);};
   try{
     const initialX=actor.model.position.x;
     for(let i=0;i<25;i++)cast.update(.12,100+i*.12,{x:4,z:0},0,{busy:true});

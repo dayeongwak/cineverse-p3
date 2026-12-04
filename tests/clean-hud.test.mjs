@@ -36,5 +36,5 @@ test('progress uses the existing save system and retired clock editing stays hid
 test('world tools polling less frequently and runtime context menu receives map events', () => {
   assert.doesNotMatch(economy, /positionDock,\s*350/);
   assert.match(economy, /positionDock,\s*1500/);
-  assert.match(menu, /movie-worlds-location/);
+  assert.match(menu, /cineverse-location/);
 });

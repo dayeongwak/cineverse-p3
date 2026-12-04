@@ -24,7 +24,7 @@ export function createLocationNameHud() {
   label.setAttribute('aria-live','polite');
   label.hidden = true;
   document.body.append(label);
-  window.addEventListener('movie-worlds-location', event => {
+  window.addEventListener('cineverse-location', event => {
     const {area,world} = event.detail ?? {};
     label.textContent = String(area || '');
     label.hidden = !area || !['wizard','mario','frozen'].includes(world);

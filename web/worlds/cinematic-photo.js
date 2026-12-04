@@ -472,7 +472,7 @@ export function createCinematicPhotoMode({ renderer, scene = null, camera, playe
       }
       return true;
     } catch (error) {
-      console.error('[Movie Worlds] 사진 저장 실패:', error);
+      console.error('[CINEVERSE] 사진 저장 실패:', error);
       return false;
     }
   }

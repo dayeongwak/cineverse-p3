@@ -4,11 +4,11 @@
 
 ## 실행 (Windows PowerShell)
 
-1. ZIP에서 `movie-worlds` 폴더를 원하는 위치에 압축 해제합니다.
+1. ZIP에서 `cineverse` 폴더를 원하는 위치에 압축 해제합니다.
 2. Node.js가 설치된 VS Code 터미널에서 다음을 실행합니다.
 
 ```powershell
-cd .\movie-worlds
+cd .\cineverse
 npm ci
 npm run dev
 ```

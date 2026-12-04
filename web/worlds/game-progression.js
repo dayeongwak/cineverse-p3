@@ -138,7 +138,7 @@ export function installProgressUI(state, save) {
     const developerPanel = mountDeveloperSettings(overlay.querySelector('section'), {state,save});
 
     let prefs = {};
-    try { prefs = JSON.parse(localStorage.getItem('movie-worlds-settings-v1') || '{}') || {}; }
+    try { prefs = JSON.parse(localStorage.getItem('cineverse-settings-v1') || '{}') || {}; }
     catch { prefs = {}; }
     const byId = id => document.getElementById(id);
     const mini = byId('mw-minimap');
@@ -153,8 +153,8 @@ export function installProgressUI(state, save) {
     const persist = () => {
         prefs = { ...prefs, minimap: mini.checked, zoom: Number(zoom.value),
             movementSpeed: normalizeMovementSpeed(movement.value), quality: quality.value };
-        try { localStorage.setItem('movie-worlds-settings-v1', JSON.stringify(prefs)); } catch { }
-        window.dispatchEvent(new CustomEvent('movie-worlds-movement-speed-changed', {
+        try { localStorage.setItem('cineverse-settings-v1', JSON.stringify(prefs)); } catch { }
+        window.dispatchEvent(new CustomEvent('cineverse-movement-speed-changed', {
             detail: { movementSpeed: prefs.movementSpeed }
         }));
         const mainQuality = byId('graphics-quality');
@@ -200,7 +200,7 @@ export function installProgressUI(state, save) {
         event.preventDefault();
         event.stopImmediatePropagation();
         document.querySelector('#world-tools-panel .world-tools-close')?.click();
-        window.dispatchEvent(new CustomEvent('movie-worlds-use-souvenir', {
+        window.dispatchEvent(new CustomEvent('cineverse-use-souvenir', {
             detail: { id: entry.id }
         }));
     }, true);
@@ -235,7 +235,7 @@ export function installProgressUI(state, save) {
     byId('mw-camera-reset').onclick = () => sendKey('KeyC', 'c');
     byId('mw-reset').onclick = () => {
         if (!window.confirm('레벨, 미션, 인벤토리, 캐릭터 꾸미기 내역을 모두 초기화할까? 되돌릴 수 없어.')) return;
-        try { localStorage.removeItem('movie-worlds-progress-v1'); } catch { }
+        try { localStorage.removeItem('cineverse-progress-v1'); } catch { }
         window.location.reload();
     };
 
@@ -281,7 +281,7 @@ export function installProgressUI(state, save) {
         if (map) map.style.visibility = mini.checked ? '' : 'hidden';
     }
     // Sync both the existing UI and inventory whenever progress or modal changes.
-    window.addEventListener('movie-worlds-progress-changed', refresh);
+    window.addEventListener('cineverse-progress-changed', refresh);
     // Progress changes also emit an event. This timer is only a fallback,
     // not a constant 350 ms full inventory/DOM scan during 3D rendering.
     window.setInterval(refresh, 1500);

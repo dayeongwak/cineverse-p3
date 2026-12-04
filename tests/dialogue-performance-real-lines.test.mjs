@@ -24,7 +24,7 @@ test('3개 영화 세계의 실제 대사와 NPC 개성에서 유효한 표정·
       actors++;
     }
   }
-  assert.ok(actors>15, 'included all active movie worlds');
+  assert.ok(actors>15, 'included all active CINEVERSE');
   assert.ok(distinct.size>=6,`too few gestures: ${[...distinct].join(',')}`);
 });
 

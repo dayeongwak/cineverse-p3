@@ -651,7 +651,7 @@ export function createNpcRoutines(
         } catch (error) {
           // A faulty optional NPC route must not block the player from entering
           // a complete film world. The NPC retains its original duty fallback.
-          console.warn(`[Movie Worlds] NPC 이동 경로 준비 생략: ${worldId}/${record.id}`, error);
+          console.warn(`[CINEVERSE] NPC 이동 경로 준비 생략: ${worldId}/${record.id}`, error);
           return null;
         }
       });

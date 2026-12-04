@@ -20,12 +20,12 @@ test('player movement uses faster defaults, collision-safe movement, live settin
   assert.match(actors,/static WALK = 3\.4; static SPRINT = 6\.5/);
   assert.match(actors,/moveCircleSwept\(this\.obj\.position/);
   assert.match(actors,/readMovementSpeed\(\)/);
-  assert.match(actors,/movie-worlds-movement-speed-changed/);
+  assert.match(actors,/cineverse-movement-speed-changed/);
   assert.match(actors,/\* multiplier/);
 });
 test('F2 game settings show accessible four-choice movement control and persist changes', () => {
   const settings=source('worlds/game-progression.js');
   assert.match(settings,/id="mw-movement-speed"/);
   assert.match(settings,/movementSpeed: normalizeMovementSpeed\(movement.value\)/);
-  assert.match(settings,/CustomEvent\('movie-worlds-movement-speed-changed'/);
+  assert.match(settings,/CustomEvent\('cineverse-movement-speed-changed'/);
 });

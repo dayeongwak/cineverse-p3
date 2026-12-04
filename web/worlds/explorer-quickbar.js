@@ -7,7 +7,7 @@ const ACTIONS=[
   {icon:'🦴',name:'간식',key:'Digit4',count:s=>s.supplies?.petTreat||0},
   {icon:'🎞️',name:'필름',key:'Digit5',count:s=>s.supplies?.luckyFilm||0},
 ];
-function read(){try{return JSON.parse(globalThis.localStorage?.getItem('movie-worlds-progress-v1')||'{}');}catch{return {};}}
+function read(){try{return JSON.parse(globalThis.localStorage?.getItem('cineverse-progress-v1')||'{}');}catch{return {};}}
 export function createExplorerQuickbar(){
   const bar=document.createElement('nav');bar.id='cine-explorer-quickbar';bar.setAttribute('aria-label','탐험 퀵슬롯');
   const css=document.createElement('style');css.textContent=`
@@ -45,7 +45,7 @@ export function createExplorerQuickbar(){
   });
   document.body.append(bar);
   let state=read(),dirty=true,refresh=0;
-  globalThis.addEventListener?.('movie-worlds-progress-changed',()=>{state=read();dirty=true;});
+  globalThis.addEventListener?.('cineverse-progress-changed',()=>{state=read();dirty=true;});
   function update(dt,ctx){
     bar.hidden=!ctx||ctx.world==='lobby'||ctx.hidden;
     if(bar.hidden)return;

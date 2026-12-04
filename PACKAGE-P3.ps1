@@ -1,6 +1,6 @@
 
 # 프로젝트 원본을 손대지 않고 제출용 ZIP만 생성한다.
-# movie-worlds 프로젝트 최상위 폴더에서 실행.
+# cineverse 프로젝트 최상위 폴더에서 실행.
 param(
     [string]$OutputPath = ""
 )
@@ -17,7 +17,7 @@ if ([string]::IsNullOrWhiteSpace($OutputPath)) {
 $OutputPath = [System.IO.Path]::GetFullPath($OutputPath)
 
 if (-not (Test-Path (Join-Path $source 'package.json'))) {
-    throw 'package.json을 찾지 못했어. movie-worlds 프로젝트 최상위 폴더에서 실행해 줘.'
+    throw 'package.json을 찾지 못했어. cineverse 프로젝트 최상위 폴더에서 실행해 줘.'
 }
 
 $excludeDirs = @(
@@ -30,7 +30,7 @@ $excludeNames = @(
 )
 
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
-$stage = Join-Path $tempRoot 'movie-worlds'
+$stage = Join-Path $tempRoot 'cineverse'
 
 try {
     New-Item -ItemType Directory -Path $stage -Force | Out-Null

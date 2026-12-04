@@ -15,7 +15,7 @@ const names = {
   mario: '버섯 왕국의 모험',
   frozen: '아렌델의 겨울',
 };
-window.addEventListener('movie-worlds-location', event => {
+window.addEventListener('cineverse-location', event => {
   const {world,area,recovered} = event.detail ?? {};
   if (!world || !area) return;
   const key = `${world}/${area}`;

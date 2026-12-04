@@ -1,5 +1,5 @@
 // This is an original, interactive adaptation. No movie dialogue or soundtrack.
-export const FROZEN_SISTERS_KEY = 'movie-worlds-frozen-sisters-arc-v1';
+export const FROZEN_SISTERS_KEY = 'cineverse-frozen-sisters-arc-v1';
 export const FROZEN_STEPS = Object.freeze(['ballroom', 'mountain', 'glove', 'magic', 'complete']);
 export function readFrozenStep(storage = globalThis.localStorage) {
   try {
@@ -48,7 +48,7 @@ export function elsaLocationText(step) {
  * Mid-scene saves restart at the coronation once, so upgrading never makes
  * Elsa appear to START on the mountain. Completed players keep their ending.
  */
-export const FROZEN_AUTOPLAY_MIGRATION_KEY = 'movie-worlds-frozen-autoplay-v2';
+export const FROZEN_AUTOPLAY_MIGRATION_KEY = 'cineverse-frozen-autoplay-v2';
 export function migrateFrozenAutoplayStep(storage = globalThis.localStorage) {
   const step = readFrozenStep(storage);
   try {

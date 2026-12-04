@@ -346,7 +346,7 @@ export function createWorldMap(canOpen,goTo) {
       }
       status.textContent = '지금은 해당 장소로 이동할 수 없어. 이동·대화가 끝난 뒤 다시 시도해 줘.';
     } catch (error) {
-      console.error('[Movie Worlds] 지도 버튼 이동 오류', error);
+      console.error('[CINEVERSE] 지도 버튼 이동 오류', error);
       status.textContent = '장소 이동 중 오류가 발생했어. Esc로 지도를 닫거나 R키로 로비로 돌아갈 수 있어.';
     }
     status.hidden = false;

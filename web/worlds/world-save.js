@@ -8,7 +8,7 @@ import {
   collectWorldLoot, grantMiniGameReward, developFilmPhoto, openSecretCache, discoverFilmRelic,
 } from './world-economy.js';
 
-const SAVE_KEY = 'movie-worlds-progress-v1';
+const SAVE_KEY = 'cineverse-progress-v1';
 
 function knownStrings(values) {
   return Array.isArray(values)
@@ -322,7 +322,7 @@ export function createWorldSave(storage) {
       // 저장소 사용이 불가능한 경우에도 세션은 진행
     }
 
-    globalThis.dispatchEvent?.(new Event('movie-worlds-progress-changed'));
+    globalThis.dispatchEvent?.(new Event('cineverse-progress-changed'));
     return newlyEarned;
   };
 
@@ -349,12 +349,12 @@ export function createWorldSave(storage) {
     globalThis.clearTimeout?.(rewardToastTimer);
     rewardToastTimer = globalThis.setTimeout?.(()=>{toast.hidden=true;},2300);
   }
-  globalThis.addEventListener?.('movie-worlds-exploration-visit', event => {
+  globalThis.addEventListener?.('cineverse-exploration-visit', event => {
     const d=event.detail ?? {};
     const reward = applyDiscoveryReward(state,'visit',d.world,d.area);
     if (reward) {save(); notifyExplorationReward(reward,'새로운 장소 발견');}
   });
-  globalThis.addEventListener?.('movie-worlds-pet-discovery', event => {
+  globalThis.addEventListener?.('cineverse-pet-discovery', event => {
     const d=event.detail ?? {};
     const reward = applyDiscoveryReward(state,'pet',d.world,d.area,
         `${d.kind ?? 'item'}:${d.name ?? ''}`);
@@ -386,7 +386,7 @@ export function createWorldSave(storage) {
     const reward=grantMiniGameReward(state,d.world,d.score,d.session);
     if(reward){save();notifyExplorationReward(reward,`🎮 ${reward.score}점`);}
   });
-  globalThis.addEventListener?.('movie-worlds-pet-scan-charge' , () => {
+  globalThis.addEventListener?.('cineverse-pet-scan-charge' , () => {
     if (consumePetScanCharge(state)) save();
   });
 

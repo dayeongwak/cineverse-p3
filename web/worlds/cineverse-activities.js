@@ -123,12 +123,12 @@ export function createCineverseActivities({scene,camera,renderer,player,portalTr
     return true;
   }
   chestHint.addEventListener('click',openChest);
-  globalThis.addEventListener?.('movie-worlds-pet-discovery',event=>{
+  globalThis.addEventListener?.('cineverse-pet-discovery',event=>{
     const d=event.detail||{};const ctx=portalTravel.petContext;
     if(!portalTravel.inWorld||d.world!==ctx.world||d.area!==ctx.area||ctx.hidden)return;
     if(!TOTAL[d.world])return;
     try{
-      const state=JSON.parse(globalThis.localStorage?.getItem('movie-worlds-progress-v1')||'{}');
+      const state=JSON.parse(globalThis.localStorage?.getItem('cineverse-progress-v1')||'{}');
       if(state.secretCaches?.includes(`${d.world}:${d.area}`))return;
     }catch{/* The chest is still available for this session. */}
     chestDiscovery=d;makeSecretChest(d.world,d.area);
@@ -143,7 +143,7 @@ export function createCineverseActivities({scene,camera,renderer,player,portalTr
     mesh.castShadow=false;mesh.receiveShadow=true;parent.add(mesh);return mesh;
   }
   function equipment(id){
-    try{return hasGear(JSON.parse(globalThis.localStorage?.getItem('movie-worlds-progress-v1')||'{}'),id);}catch{return false;}
+    try{return hasGear(JSON.parse(globalThis.localStorage?.getItem('cineverse-progress-v1')||'{}'),id);}catch{return false;}
   }
   function anchorArena(root, height=1.9, distance=5.3){
     const ctx=portalTravel.petContext;

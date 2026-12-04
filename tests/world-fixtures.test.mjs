@@ -117,8 +117,8 @@ test('기존 코인·선물·의상 데이터는 소품 상태 저장 후에도 
     mood: 'happy',
   });
   const storage = {
-    getItem(key) { assert.equal(key, 'movie-worlds-progress-v1'); return snapshot; },
-    setItem(key, value) { assert.equal(key, 'movie-worlds-progress-v1'); snapshot = value; },
+    getItem(key) { assert.equal(key, 'cineverse-progress-v1'); return snapshot; },
+    setItem(key, value) { assert.equal(key, 'cineverse-progress-v1'); snapshot = value; },
   };
   const { state, save } = createWorldSave(storage);
   assert.equal(state.fixtures['ice-switch'], true);

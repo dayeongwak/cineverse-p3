@@ -4,7 +4,7 @@ import { placeNearby } from './adventure-spatial.js';
 
 const LABELS={wizard:'고대 마법 룬',mario:'왕국의 숨은 코인 코어',frozen:'얼음 속의 기억 결정'};
 const COLORS={wizard:'#ddbd84',mario:'#ffda67',frozen:'#b0efff'};
-function readState(){try{return JSON.parse(globalThis.localStorage?.getItem('movie-worlds-progress-v1')||'{}');}catch{return {};}}
+function readState(){try{return JSON.parse(globalThis.localStorage?.getItem('cineverse-progress-v1')||'{}');}catch{return {};}}
 function sceneMaterial(world){return new THREE.MeshPhysicalMaterial({color:COLORS[world],metalness:world==='frozen'?0:.48,
   roughness:world==='frozen'?.18:.33,clearcoat:.78,clearcoatRoughness:.1,
   transmission:world==='frozen'?.23:0,ior:world==='frozen'?1.31:1.45,
@@ -16,7 +16,7 @@ export function createFilmRelicExploration({scene,player,portalTravel}){
   document.body.append(label);
   let scope='',root=null,artifact=null,ring=null,glow=null,scanEnd=0,elapsed=0,completed=false,hintUntil=0;
   let owned=readState();
-  globalThis.addEventListener?.('movie-worlds-progress-changed',()=>{owned=readState();});
+  globalThis.addEventListener?.('cineverse-progress-changed',()=>{owned=readState();});
   const clear=()=>{
     if(root){root.traverse(o=>{if(o.isMesh){o.geometry?.dispose?.();
       const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m?.dispose?.());}});

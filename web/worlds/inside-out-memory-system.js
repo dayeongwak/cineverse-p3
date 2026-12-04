@@ -3,7 +3,7 @@ import { RILEY_SHOT_TITLES } from './riley-view.js';
 
 // Memory orbs are small, saved snapshots of Riley's authored viewpoint scenes.
 // Their metadata survives reloads; the world screen replays the matching scene.
-export const MEMORY_STORAGE_KEY = 'movie-worlds-inside-out-orbs-v1';
+export const MEMORY_STORAGE_KEY = 'cineverse-inside-out-orbs-v1';
 export const MEMORY_SHOTS = RILEY_SHOT_TITLES;
 export const MEMORY_EMOTIONS = Object.freeze([
   { id: 'joy', label: '기쁨', color: '#ffd75d' },
@@ -249,7 +249,7 @@ export function closeMemoryPanel() {
   modal = null;
 }
 
-const STYLE_ID = 'movie-worlds-memory-orb-style';
+const STYLE_ID = 'cineverse-memory-orb-style';
 function ensurePanelStyle() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement('style');

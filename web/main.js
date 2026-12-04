@@ -1,3 +1,4 @@
+import './storage-migration.js';
 import './hud-layout.js';
 import './clean-hud.js';
 import './location-visuals.js';
@@ -921,7 +922,7 @@ renderer.domElement.addEventListener(
     // interiors the collision camera still prevents clipping through walls.
     let speed = 1;
     try {
-      const preferences = JSON.parse(localStorage.getItem('movie-worlds-settings-v1') ?? '{}');
+      const preferences = JSON.parse(localStorage.getItem('cineverse-settings-v1') ?? '{}');
       speed = THREE.MathUtils.clamp(Number(preferences.zoom) || 1, .5, 2);
     } catch { /* private browsing still works */ }
     cam.dist = THREE.MathUtils.clamp(
@@ -1072,7 +1073,7 @@ function step(dt) {
   const rewardArea = portalTravel.inWorld && !petContext.hidden
     ? `${petContext.world}:${petContext.area}` : '';
   if (rewardArea && rewardArea !== lastExplorationRewardArea) {
-    globalThis.dispatchEvent?.(new CustomEvent('movie-worlds-exploration-visit', {
+    globalThis.dispatchEvent?.(new CustomEvent('cineverse-exploration-visit', {
       detail:{world:petContext.world,area:petContext.area},
     }));
   }
@@ -1258,7 +1259,7 @@ let lastRuntimeErrorNotice = -Infinity;
 renderer.domElement.addEventListener('webglcontextlost', event => {
   event.preventDefault();
   showRuntimeNotice('그래픽 장치 연결이 끊어졌어. 브라우저 탭을 다시 열거나 그래픽 설정을 낮춰 줘.');
-  console.error('[Movie Worlds] WebGL 컨텍스트 손실 — 지도 이동 시 그래픽 메모리 점검 필요');
+  console.error('[CINEVERSE] WebGL 컨텍스트 손실 — 지도 이동 시 그래픽 메모리 점검 필요');
 });
 
 renderer.setAnimationLoop(() => {
@@ -1284,7 +1285,7 @@ renderer.setAnimationLoop(() => {
     }
   } catch (error) {
     consecutiveRuntimeErrors++;
-    console.error('[Movie Worlds] 일시적인 업데이트/렌더링 오류, 현재 위치 유지:', error);
+    console.error('[CINEVERSE] 일시적인 업데이트/렌더링 오류, 현재 위치 유지:', error);
     keys.clear();
     walkTarget = null;
     // Preserve room, player position, and camera; no automatic navigation during error recovery.

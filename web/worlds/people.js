@@ -746,7 +746,7 @@ export function createCast(s, worldId, routes, extras = [], managed = new Set(),
           approachActor = null;
           // A greeting is a gentle hint, not an interrupting modal.
           // E remains the only way to start the dialogue.
-          globalThis.dispatchEvent(new CustomEvent('movie-worlds-npc-invitation', {
+          globalThis.dispatchEvent(new CustomEvent('cineverse-npc-invitation', {
             detail: { actor, level }
           }));
         } else if (gap > 7.2 || !actor.model.parent) {

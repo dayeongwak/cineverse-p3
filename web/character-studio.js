@@ -47,7 +47,7 @@ function signatureVisible(root,choice){
 }
 function playerLook(world) {
   let progress={};
-  try {progress=JSON.parse(localStorage.getItem('movie-worlds-progress-v1')??'{}')??{};}catch{}
+  try {progress=JSON.parse(localStorage.getItem('cineverse-progress-v1')??'{}')??{};}catch{}
   const home={...defaultLook('lobby'),...progress.looks?.lobby};
   const wardrobe=world==='lobby'?home:{...defaultLook(world),...progress.looks?.[world]};
   for (const key of ['face','eyes','eyebrows','hair','skin','hairColor','eyeColor','shoeColor'])
@@ -185,7 +185,7 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=THREE.MathUtils.clam
 $('capture').addEventListener('click',()=>{
   renderer.render(scene,camera);
   const link=document.createElement('a');
-  link.download=`movie-worlds-${film.value}-${character.value}-${variant()}.png`;
+  link.download=`cineverse-${film.value}-${character.value}-${variant()}.png`;
   link.href=canvas.toDataURL('image/png');link.click();
 });
 $('reference').addEventListener('change',event=>{

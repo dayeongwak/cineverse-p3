@@ -841,7 +841,7 @@ export function createWardrobePanel(
           progress.save();
 
           window.dispatchEvent(
-            new Event('movie-worlds-bag-change')
+            new Event('cineverse-bag-change')
           );
           updatePreview();
         }
@@ -943,7 +943,7 @@ export function createWardrobePanel(
           );
       } catch (error) {
         console.warn(
-          '[Movie Worlds] 캐릭터 미리보기 WebGL 생성 실패:',
+          '[CINEVERSE] 캐릭터 미리보기 WebGL 생성 실패:',
           error
         );
 

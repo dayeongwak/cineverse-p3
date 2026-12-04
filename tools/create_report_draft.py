@@ -127,10 +127,10 @@ def on_page(canvas:Canvas,doc):
     w,h=A4
     canvas.setStrokeColor(colors.HexColor('#dbe3e9'));canvas.line(18*mm,h-17*mm,w-18*mm,h-17*mm)
     canvas.setFont('NanumBarun',8);canvas.setFillColor(steel)
-    canvas.drawString(18*mm,h-13*mm,'MOVIE WORLDS | Project3 · 보고서 초안')
+    canvas.drawString(18*mm,h-13*mm,'CINEVERSE | Project3 · 보고서 초안')
     canvas.drawRightString(w-18*mm,14*mm,f'{doc.page}')
     canvas.restoreState()
 
 SimpleDocTemplate(str(OUT),pagesize=A4,rightMargin=18*mm,leftMargin=18*mm,
-                  topMargin=22*mm,bottomMargin=22*mm,title='Movie Worlds Project3 Report Draft',author='Project3').build(s,onFirstPage=on_page,onLaterPages=on_page)
+                  topMargin=22*mm,bottomMargin=22*mm,title='CINEVERSE Project3 Report Draft',author='Project3').build(s,onFirstPage=on_page,onLaterPages=on_page)
 print(OUT)

@@ -1,5 +1,5 @@
 /**
- * Ground-plane collision primitives shared by cinema and movie worlds.
+ * Ground-plane collision primitives shared by cinema and CINEVERSE.
  * The solver keeps the player's radius outside solid AABBs and circles.
  * Small swept steps prevent fast movement from crossing a thin wall in one frame.
  * It does not replace 3D mesh colliders or vertical stair/floor physics.

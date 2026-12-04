@@ -1,6 +1,6 @@
-# Apply the current MOVIE WORLDS sources to an existing Git checkout.
+# Apply the current CINEVERSE sources to an existing Git checkout.
 # Usage:
-#   .\SYNC-TO-GITHUB.ps1 -RepoPath 'C:\path\to\movie-worlds' -Push
+#   .\SYNC-TO-GITHUB.ps1 -RepoPath 'C:\path\to\cineverse' -Push
 # Keeps .git and unrelated user files; does not rewrite commit history.
 param(
   [Parameter(Mandatory = $true)]

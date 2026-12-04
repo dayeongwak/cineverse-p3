@@ -55,7 +55,7 @@ export function createCinematicArrival({ camera, host = document.body, events = 
     elapsed = 0;
     active = true;
   }
-  events.addEventListener('movie-worlds-location', onLocation);
+  events.addEventListener('cineverse-location', onLocation);
 
   function update(dt, { photoActive = false, storyActive = false, controlsLocked = false, inWorld = true } = {}) {
     // Photograph mode owns camera FOV, and must never receive an animated override.
@@ -84,7 +84,7 @@ export function createCinematicArrival({ camera, host = document.body, events = 
   }
 
   function dispose() {
-    events.removeEventListener('movie-worlds-location', onLocation);
+    events.removeEventListener('cineverse-location', onLocation);
     bars.remove();
   }
 

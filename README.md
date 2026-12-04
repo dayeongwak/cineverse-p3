@@ -18,8 +18,8 @@ CINEVERSE는 영화관에서 영화를 고른 뒤, 그 영화 속 공간을 직�
 1. GitHub 저장소를 복제하거나 프로젝트 ZIP을 압축 해제한다. Git으로 받으려면 PowerShell에서 아래 명령을 실행한다.
 
    ```powershell
-   git clone https://github.com/dayeongwak/movie-worlds-p3.git
-   cd movie-worlds-p3
+   git clone https://github.com/dayeongwak/movie-worlds-p3.git cineverse
+   cd cineverse
    ```
 
    ZIP 파일을 받은 경우에는 압축을 풀고 **`package.json`과 `start-game.mjs`이 들어 있는 폴더**로 이동한다. 폴더 이름이 달라도 이 두 파일이 있는 위치에서 실행하면 된다.
@@ -115,7 +115,7 @@ GitHub의 **커밋 기록까지 제출하려면** Git 저장소를 복제한 폴
 ## 주요 코드
 
 ```text
-movie-worlds/
+cineverse/
 ├── index.html
 ├── web/
 │   ├── main.js                 # 프로그램 실행, 입력, 렌더링

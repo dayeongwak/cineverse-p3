@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Package a REAL P3 submission only when git, video and report all exist.
 
-Usage (run from movie-worlds project):
+Usage (run from cineverse project):
   python tools/make_p3_submission.py \
     --video path/to/video.mp4 --report path/to/report.pdf \
     --output ../202455500_곽다연_P3.zip

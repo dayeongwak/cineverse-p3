@@ -138,7 +138,7 @@ export function createConversationPanel(extraOptions = () => [], {
     const cue = setDialoguePerformance(dialogueActor, text, phase);
     if (cue && typeof CustomEvent !== 'undefined' &&
       typeof globalThis.dispatchEvent === 'function') {
-      globalThis.dispatchEvent(new CustomEvent('movie-worlds-dialogue-reaction', {
+      globalThis.dispatchEvent(new CustomEvent('cineverse-dialogue-reaction', {
         detail: listenerCue(cue),
       }));
     }
@@ -271,7 +271,7 @@ export function createConversationPanel(extraOptions = () => [], {
     return true;
   }
 
-  globalThis.addEventListener?.('movie-worlds-npc-invitation', event => {
+  globalThis.addEventListener?.('cineverse-npc-invitation', event => {
     const actor = event.detail?.actor;
     if (!actor || onClose || !card.hidden) return;
     invitation.textContent = friendshipInvitation(actor, Number(event.detail?.level) || 0);

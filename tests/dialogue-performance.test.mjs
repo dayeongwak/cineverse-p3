@@ -94,7 +94,7 @@ test('플레이어는 감정에 반응하되 목소리 연기·걷기·마법 �
   assert.deepEqual(listenerCue({mood:'surprised'}),{mood:'surprised',gesture:'startle',duration:1.5});
   assert.equal(listenerCue({mood:'focused'}).gesture,'ponder');
   const player=read('web/worlds/player-avatar.js');
-  assert.match(player,/movie-worlds-dialogue-reaction/);
+  assert.match(player,/cineverse-dialogue-reaction/);
   assert.match(player,/moving \? 'walk' : reaction\?\.gesture/);
   assert.match(player,/override \? null : listening/);
   const human=read('web/worlds/people.js');

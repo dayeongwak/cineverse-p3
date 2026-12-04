@@ -16,7 +16,7 @@ const FILMS = {
 };
 
 const clamp = THREE.MathUtils.clamp;
-const SAVE_KEY = 'movie-worlds-progress-v1';
+const SAVE_KEY = 'cineverse-progress-v1';
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',

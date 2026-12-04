@@ -32,7 +32,7 @@
 - 기존 의상·얼굴 커스터마이징·NPC 대화·일정·길찾기 시스템은 유지했습니다.
 
 ## 실행
-압축 해제 후 `movie-worlds` 폴더에서 `npm ci` → `npm run dev`.
+압축 해제 후 `cineverse` 폴더에서 `npm ci` → `npm run dev`.
 실시간 소스 갱신이 필요할 때만 `npm run dev:hot`.
 
 ## 검사

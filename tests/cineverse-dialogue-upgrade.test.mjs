@@ -70,8 +70,8 @@ test('NPC는 안내만 하고 자동으로 모달을 열지 않음 / 기존 시�
   const core = readFileSync(new URL('../web/portal-travel-core.js', import.meta.url), 'utf8');
   const story = readFileSync(new URL('../web/worlds/guided-story.js', import.meta.url), 'utf8');
   const main = readFileSync(new URL('../web/main.js', import.meta.url), 'utf8');
-  assert.match(people, /movie-worlds-npc-invitation/);
-  assert.doesNotMatch(people, /movie-worlds-proactive-npc/);
+  assert.match(people, /cineverse-npc-invitation/);
+  assert.doesNotMatch(people, /cineverse-proactive-npc/);
   assert.match(core, /const talkingTo = dialogue.openNow \? speaker : story.focusActor/);
   assert.match(core, /adjustCamera\(shot, focus\)/);
   assert.match(story, /cineverse-story-dialogue/);

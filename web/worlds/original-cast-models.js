@@ -159,7 +159,7 @@ export function applyOriginalCastModel(id, {
     figure.userData.originalCastAsset = `${actorId}.glb`;
     figure.userData.authored3DModel = true;
   }).catch(error => {
-    console.warn(`[movie-worlds] 3D character model fallback: ${actorId}`, error);
+    console.warn(`[cineverse] 3D character model fallback: ${actorId}`, error);
   });
   return true;
 }

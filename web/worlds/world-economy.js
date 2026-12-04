@@ -1097,7 +1097,7 @@ export function installEconomyUI(state, save) {
         1500
     );
     globalThis.addEventListener?.(
-        'movie-worlds-location', positionDock
+        'cineverse-location', positionDock
     );
 
     globalThis.addEventListener?.(
@@ -1270,17 +1270,17 @@ export function installEconomyUI(state, save) {
       document.body.append(popup);globalThis.setTimeout?.(()=>popup.remove(),2500);
     },true);
 
-    globalThis.addEventListener?.('movie-worlds-open-tools',event=>{
+    globalThis.addEventListener?.('cineverse-open-tools',event=>{
       const next=event.detail?.mode;
       if(['inventory','shop','pet','exhibits'].includes(next))open(next);
     });
     globalThis.addEventListener?.(
-        'movie-worlds-toggle-inventory',
+        'cineverse-toggle-inventory',
         () => toggle('inventory')
     );
 
     globalThis.addEventListener?.(
-        'movie-worlds-inventory-result',
+        'cineverse-inventory-result',
         event => {
             statusMessage =
                 event.detail?.message ?? '';
@@ -1378,7 +1378,7 @@ export function installEconomyUI(state, save) {
 
                     globalThis.dispatchEvent?.(
                         new Event(
-                            'movie-worlds-bag-change'
+                            'cineverse-bag-change'
                         )
                     );
 
@@ -1463,7 +1463,7 @@ export function installEconomyUI(state, save) {
                     // 실제 3D 소품을 손에 장착하도록 요청
                     globalThis.dispatchEvent?.(
                         new CustomEvent(
-                            'movie-worlds-equip-souvenir',
+                            'cineverse-equip-souvenir',
                             {
                                 detail: {
                                     id: item.id,

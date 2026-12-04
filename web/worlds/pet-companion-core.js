@@ -23,7 +23,7 @@ export const PET_COSTUMES = Object.freeze({
   frozen: { name: '아렌델 겨울 망토', base: '#70b2d1', trim: '#ebfaff' },
 });
 
-const STORAGE_KEY = 'movie-worlds-pet-v1';
+const STORAGE_KEY = 'cineverse-pet-v1';
 const V = () => new THREE.Vector3();
 const clamp = THREE.MathUtils.clamp;
 
@@ -192,11 +192,11 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
   const info = { ...saved };
   let economy = {};
   const refreshEconomy = () => {
-    try { economy = JSON.parse(globalThis.localStorage?.getItem('movie-worlds-progress-v1') || '{}') || {}; }
+    try { economy = JSON.parse(globalThis.localStorage?.getItem('cineverse-progress-v1') || '{}') || {}; }
     catch { economy = {}; }
   };
   refreshEconomy();
-  globalThis.addEventListener?.('movie-worlds-progress-changed', refreshEconomy);
+  globalThis.addEventListener?.('cineverse-progress-changed', refreshEconomy);
   const petLevel = () => Math.max(0,Math.min(4,Number(economy.petUpgradeLevel) || 0));
   const scanRange = () => (15+petLevel()*11)
     * (hasGear(economy,'explorerCompass') ? 1.35 : 1)
@@ -408,8 +408,8 @@ export async function createPetCompanion({ scene, player, dog, source = './asset
     if(!result)return;
     // Only a physically completed return counts as discovering a pickup.
     if ((economy.petBoostUses || 0) > 0)
-      globalThis.dispatchEvent?.(new Event('movie-worlds-pet-scan-charge'));
-    globalThis.dispatchEvent?.(new CustomEvent('movie-worlds-pet-discovery', {
+      globalThis.dispatchEvent?.(new Event('cineverse-pet-scan-charge'));
+    globalThis.dispatchEvent?.(new CustomEvent('cineverse-pet-discovery', {
       detail:{world:scope,area,name:result.name,kind:result.kind || 'place',
         x:result.x,z:result.z,floorY:currentContext?.floorY??0},
     }));

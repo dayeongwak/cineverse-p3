@@ -9,7 +9,7 @@ function setup() {
   globalThis.document = { createElement(tag) { return { tag, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() { this.removed = true; } }; } };
   const camera = { fov: 50, projections: 0, updateProjectionMatrix() { this.projections++; } };
   const director = createCinematicArrival({ camera, host, events, motionQuery: {matches: false} });
-  function arrive(world) { const event = new Event('movie-worlds-location'); event.detail = {world}; events.dispatchEvent(event); }
+  function arrive(world) { const event = new Event('cineverse-location'); event.detail = {world}; events.dispatchEvent(event); }
   function cleanup() { director.dispose(); globalThis.document = original; }
   return {camera, host, events, director, arrive, cleanup};
 }
@@ -73,7 +73,7 @@ test('reduced-motion preference suppresses lens and letterbox completely', () =>
   const camera = {fov:50,updateProjectionMatrix(){ throw new Error('unexpected'); }};
   const director = createCinematicArrival({camera,host:{append(){}},events,motionQuery:{matches:true}});
   try {
-    const e = new Event('movie-worlds-location'); e.detail={world:'spirit'}; events.dispatchEvent(e);
+    const e = new Event('cineverse-location'); e.detail={world:'spirit'}; events.dispatchEvent(e);
     director.update(.016);
     assert.equal(director.active,false);
     assert.equal(camera.fov,50);

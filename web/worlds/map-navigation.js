@@ -56,7 +56,7 @@ export function guardedRoomActivation(prepare, activate, rollback) {
     try {
       rollback();
     } catch (rollbackError) {
-      console.error('[Movie Worlds] 이전 장소 복구 오류', rollbackError);
+      console.error('[CINEVERSE] 이전 장소 복구 오류', rollbackError);
     }
     return { ok: false, error };
   }

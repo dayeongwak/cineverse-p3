@@ -10,7 +10,7 @@ if errorlevel 1 (
     exit /b 1
 )
 if not exist "node_modules\vite\bin\vite.js" (
-    echo [Movie Worlds] First launch: installing project dependencies...
+    echo [CINEVERSE] First launch: installing project dependencies...
     where npm.cmd >nul 2>nul
     if errorlevel 1 (
         echo npm.cmd is not available. Install Node.js LTS and try again.
@@ -27,7 +27,7 @@ if not exist "node_modules\vite\bin\vite.js" (
     )
 )
 node "%~dp0start-game.mjs" --open
-set "MOVIE_WORLDS_EXIT=%ERRORLEVEL%"
-if not "%MOVIE_WORLDS_EXIT%"=="0" pause
+set "CINEVERSE_EXIT=%ERRORLEVEL%"
+if not "%CINEVERSE_EXIT%"=="0" pause
 popd
-exit /b %MOVIE_WORLDS_EXIT%
+exit /b %CINEVERSE_EXIT%

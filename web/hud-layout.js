@@ -1,5 +1,5 @@
 /**
- * Screen-space HUD layout for Movie Worlds.
+ * Screen-space HUD layout for CINEVERSE.
  *
  * Fixed-position HUDs are created independently by different game systems.
  * This manager assigns them lanes and measures their *actual* sizes so a

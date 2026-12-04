@@ -25,7 +25,7 @@
 ## 실행 방법 (PowerShell)
 
 ```powershell
-cd movie-worlds
+cd cineverse
 npm ci
 npm run dev
 ```

@@ -115,7 +115,7 @@ test('is wired to main render loop and first-run launcher', async () => {
   assert.match(main,/photoMode\.update\(camera, dt/);
   assert.match(main,/locked = portalTravel\.controlsLocked \|\| portalTravel\.screeningRoomOpen \|\| companion\.openNow \|\| photoMode\.active/);
   assert.match(main,/e\.code === 'KeyO'/);
-  const launcher=await readFile(new URL('../START-MOVIE-WORLDS.cmd',import.meta.url),'utf8');
+  const launcher=await readFile(new URL('../START-CINEVERSE.cmd',import.meta.url),'utf8');
   assert.match(launcher,/call npm\.cmd ci/);
   const runner=await readFile(new URL('../start-game.mjs',import.meta.url),'utf8');
   assert.match(runner,/'scene\.json'/);

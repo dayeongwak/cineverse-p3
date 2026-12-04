@@ -1,4 +1,4 @@
-/* Movie Worlds / visual hierarchy pass.
+/* CINEVERSE / visual hierarchy pass.
    Keeps the 3D scene visible and the same calm surfaces across all worlds. */
 :root {
   --mw-surface: rgba(28,32,44,0.92);

@@ -146,7 +146,7 @@ export function createCinemaMemoryGallery(lobby) {
     diorama.visible=false;
   }
   function readShowcase(){
-    try{return JSON.parse(globalThis.localStorage?.getItem('movie-worlds-progress-v1')||'{}');}
+    try{return JSON.parse(globalThis.localStorage?.getItem('cineverse-progress-v1')||'{}');}
     catch{return {};}
   }
   function refresh(force=false){

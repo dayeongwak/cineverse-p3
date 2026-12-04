@@ -1,12 +1,12 @@
 
 /**
- * Movie Worlds — adaptive render resolution and user-selectable quality.
+ * CINEVERSE — adaptive render resolution and user-selectable quality.
  *
  * Only the WebGL pixel ratio is changed. Models, materials, shadow settings,
  * portal render targets, NPC routines, and saved game data are left intact.
  * In the browser the setting is connected to #graphics-quality in index.html.
  */
-const QUALITY_KEY = 'movie-worlds-graphics-quality';
+const QUALITY_KEY = 'cineverse-graphics-quality';
 const MODES = new Set(['auto', 'quality', 'performance']);
 
 export function initialPixelRatio(devicePixelRatio = 1, deviceMemory = 8) {

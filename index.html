@@ -597,7 +597,7 @@
 
     // 지도 이동 이후 페이지가 재시작되었는지 확인
     try {
-      const key = 'movie-worlds-map-transition';
+      const key = 'cineverse-map-transition';
 
       const previous = JSON.parse(
         sessionStorage.getItem(key) ?? 'null'
@@ -610,7 +610,7 @@
         Date.now() - previous.at < 120000
       ) {
         console.warn(
-          '[Movie Worlds] 지도 이동 중 페이지 재시작 감지:',
+          '[CINEVERSE] 지도 이동 중 페이지 재시작 감지:',
           previous
         );
 
@@ -634,7 +634,7 @@
     if (location.protocol === 'file:') {
 
       showStartupError(
-        'START-MOVIE-WORLDS.cmd를 실행해 영화관을 열어 주세요.'
+        'START-CINEVERSE.cmd를 실행해 영화관을 열어 주세요.'
       );
 
     } else {
@@ -642,7 +642,7 @@
       addEventListener('error', event => {
 
         console.error(
-          '[Movie Worlds] 실행 중 리소스/스크립트 오류:',
+          '[CINEVERSE] 실행 중 리소스/스크립트 오류:',
           event.message ||
           event.target?.src ||
           event.target?.href ||

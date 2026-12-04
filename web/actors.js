@@ -73,7 +73,7 @@ export class Player {
     this.movementMultiplier = readMovementSpeed();
     // Settings may be changed while exploring any film world. Apply immediately.
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('movie-worlds-movement-speed-changed', event => {
+      window.addEventListener('cineverse-movement-speed-changed', event => {
         this.movementMultiplier = normalizeMovementSpeed(event.detail?.movementSpeed);
       });
     }

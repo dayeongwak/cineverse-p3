@@ -204,7 +204,7 @@ try {
 } catch (error) {
   if (error.code === 'EADDRINUSE') {
     console.error(
-      '[Movie Worlds] 5173 포트를 다른 서버가 사용 중이야.'
+      '[CINEVERSE] 5173 포트를 다른 서버가 사용 중이야.'
     );
     console.error(
       '기존 Vite/npm 서버를 Ctrl+C로 종료한 후 다시 실행해 줘.'

@@ -5,7 +5,7 @@ import { PEACH_CASTLE, nearPeachCastleDoor } from '../web/worlds/peach-castle-en
 
 const read = (name) => readFileSync(new URL('../web/' + name, import.meta.url), 'utf8');
 
-test('all movie worlds use the same on-screen wardrobe, no unclear 3D booths', () => {
+test('all CINEVERSE use the same on-screen wardrobe, no unclear 3D booths', () => {
   const wardrobe = read('worlds/wardrobe-panel.js');
   assert.match(wardrobe, /'lobby', 'wizard', 'spirit', 'emotion', 'mario', 'frozen'/);
   assert.match(wardrobe, /area: 'screen-only'/);

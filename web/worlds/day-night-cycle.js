@@ -3,7 +3,7 @@ import { filmLookFor } from './graphics-director.js';
 import { filmNightBlend } from './film-color-bible.js';
 import { setWorldGlowStrength } from './material-library.js';
 
-export const TIME_SAVE_KEY = 'movie-worlds-clock-v1';
+export const TIME_SAVE_KEY = 'cineverse-clock-v1';
 export const DEFAULT_DAY_SECONDS = 720; // 12 real minutes per full in-game day.
 export const formatClock = hour => {
   const minutes = Math.floor(THREE.MathUtils.euclideanModulo(hour, 24) * 60);

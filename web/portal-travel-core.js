@@ -128,7 +128,7 @@ function buildSafeRoom(group, area, world, error) {
   }
   const lighting=createFilmLighting(group,area,theme);
   const cast={actors:[],update(){},setVisitors(){},findClosest(){return null;},speak(){},close(){}};
-  console.error(`[Movie Worlds] ${world.id}/${area.id} 장면 오류, 기본 공간으로 이동 가능하게 복구`,error);
+  console.error(`[CINEVERSE] ${world.id}/${area.id} 장면 오류, 기본 공간으로 이동 가능하게 복구`,error);
   return {area,s,theme,group,colliders,lighting,trainBoards:[],trainRoutes:[],
     features:[],interactables:[],stairs:null,cast,emergency:true};
 }
@@ -236,7 +236,7 @@ function buildWorld(scene, portal, missions, npcBonds = null) {
 
   world.majorByArea = world.routines.roster;
   const routes = inspectWorldRoutes(layout);
-  if (routes.problems.length) console.warn(`[Movie Worlds] ${portal.id} 지도 연결 검사`, routes);
+  if (routes.problems.length) console.warn(`[CINEVERSE] ${portal.id} 지도 연결 검사`, routes);
   world.routeReport = routes;
   world.entry = getRoom(world, layout.entry);
   world.entry.group.visible = true;
@@ -331,7 +331,7 @@ export function createPortalTravel({
   });
 
   let fixtureFocus = null;
-  const MAP_TRACE_KEY = 'movie-worlds-map-transition';
+  const MAP_TRACE_KEY = 'cineverse-map-transition';
   const markMapTravel = (id) => {
     try {
       sessionStorage.setItem(MAP_TRACE_KEY, JSON.stringify({
@@ -986,7 +986,7 @@ export function createPortalTravel({
         player.pos.set(arrival.x, arrival.floorY, arrival.z);
         // Ground the initial Rainbow Road spawn before the first rendered frame.
         settleRainbowFooting();
-        if (!arrival.safe) console.warn(`[Movie Worlds] ${next.area.name}: 모든 진입 후보에 장애물, 지도 이동은 허용`);
+        if (!arrival.safe) console.warn(`[CINEVERSE] ${next.area.name}: 모든 진입 후보에 장애물, 지도 이동은 허용`);
         lastTransitionContinuous = !!continuousArrival;
         cameraYaw = fromPeachCastleDoor
           ? Math.PI // camera behind player, looking from castle towards plaza (+Z)
@@ -1017,7 +1017,7 @@ export function createPortalTravel({
         });
         missionPanel.show(active.id, progress.state);
         document.body.dataset.filmWorld = active.id;
-        window.dispatchEvent(new CustomEvent('movie-worlds-location', {
+        window.dispatchEvent(new CustomEvent('cineverse-location', {
           detail: { world: active.id, title: active.label, area: next.area.name, recovered: !!next.emergency }
         }));
       },
@@ -1052,7 +1052,7 @@ export function createPortalTravel({
               deck: () => room?.stairs?.decks?.[floor],
             });
           } catch (recoveryError) {
-            console.error('[Movie Worlds] 아이템/환경 복원 오류', recoveryError);
+            console.error('[CINEVERSE] 아이템/환경 복원 오류', recoveryError);
           }
         }
       }
@@ -1076,7 +1076,7 @@ export function createPortalTravel({
       } catch (error) {
         // Broken NPC schedules must not block an entire film entrance.
         world.routinesBroken = true;
-        console.error(`[Movie Worlds] ${world.id} NPC 시간표 준비 실패`, error);
+        console.error(`[CINEVERSE] ${world.id} NPC 시간표 준비 실패`, error);
         missionPanel.message(`${world.label}: NPC 일부가 멈췄지만 장소 탐험은 계속 가능해.`);
       }
       lobby.visible = false;
@@ -1091,12 +1091,12 @@ export function createPortalTravel({
       story.leave();
       return true;
     } catch (error) {
-      console.error(`[Movie Worlds] ${world.label} 입장 실패:`, error);
+      console.error(`[CINEVERSE] ${world.label} 입장 실패:`, error);
       // Roll back as a single transaction; do not leave an invalid active
       // world which causes the subsequent frames to crash repeatedly.
       try { returnToCinema(); }
       catch (recoveryError) {
-        console.error('[Movie Worlds] 영화관 복귀 중 추가 오류:', recoveryError);
+        console.error('[CINEVERSE] 영화관 복귀 중 추가 오류:', recoveryError);
         active = room = null;
         lobby.visible = true;
         world.group.visible = false;
@@ -1413,7 +1413,7 @@ export function createPortalTravel({
   }
 
   function failMapTravel(error) {
-    console.error('[Movie Worlds] 지도 장소 이동 실패:', error);
+    console.error('[CINEVERSE] 지도 장소 이동 실패:', error);
     passage = null;
     clearMapTravel();
     cover.hidden = true;
@@ -2393,7 +2393,7 @@ export function createPortalTravel({
           world.routines.update(current, dt, time, speaker, nearPlayer);
         } catch (error) {
           world.routinesBroken = true;
-          console.error(`[Movie Worlds] ${world.id} NPC 갱신 중단`, error);
+          console.error(`[CINEVERSE] ${world.id} NPC 갱신 중단`, error);
           missionPanel.message('NPC 이동 오류를 건너뛰고 탐험을 계속할게.');
         }
       }
@@ -2427,7 +2427,7 @@ export function createPortalTravel({
           current.cast.update(dt, time, nearPlayer, floor, { busy: ambientBusy });
         } catch (error) {
           current.castBroken = true;
-          console.error(`[Movie Worlds] ${world.id}/${current.area.id} 등장인물 오류`, error);
+          console.error(`[CINEVERSE] ${world.id}/${current.area.id} 등장인물 오류`, error);
         }
       }
       // Ambient moments run only in the active, visible room. Dialogue,
@@ -2448,7 +2448,7 @@ export function createPortalTravel({
         try { effect(time); }
         catch (error) {
           effect.disabled = true;
-          console.error(`[Movie Worlds] ${world.id}/${current.area.id} 장식 효과 오류`, error);
+          console.error(`[CINEVERSE] ${world.id}/${current.area.id} 장식 효과 오류`, error);
         }
       }
 
@@ -2456,7 +2456,7 @@ export function createPortalTravel({
         try { current.wandLesson.update(dt, time); }
         catch (error) {
           current.wandLesson.cancel();
-          console.error('[Movie Worlds] 호그와트 지팡이 마법 연출 오류', error);
+          console.error('[CINEVERSE] 호그와트 지팡이 마법 연출 오류', error);
         }
       }
 
@@ -2464,7 +2464,7 @@ export function createPortalTravel({
         try { spellbook.update(dt, time); }
         catch (error) {
           spellbook.cancel();
-          console.error('[Movie Worlds] 배우고 쓰는 지팡이 주문 오류',error);
+          console.error('[CINEVERSE] 배우고 쓰는 지팡이 주문 오류',error);
         }
       }
 

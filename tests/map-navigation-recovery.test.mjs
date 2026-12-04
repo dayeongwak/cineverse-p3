@@ -254,7 +254,7 @@ test(
 
     assert.match(
       app,
-      /\[Movie Worlds\] 일시적인 업데이트\/렌더링 오류/
+      /\[CINEVERSE\] 일시적인 업데이트\/렌더링 오류/
     );
 
     assert.match(

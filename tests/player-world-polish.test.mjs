@@ -114,8 +114,8 @@ test('인벤토리의 사용하기가 손에 든 음료와 동일한 F 행동을
     const ui = readFileSync(new URL('../web/worlds/game-progression.js', import.meta.url), 'utf8');
     const items = readFileSync(new URL('../web/worlds/player-items.js', import.meta.url), 'utf8');
     const main = readFileSync(new URL('../web/main.js', import.meta.url), 'utf8');
-    assert.match(ui, /movie-worlds-use-souvenir/);
-    assert.match(items, /movie-worlds-use-souvenir/);
+    assert.match(ui, /cineverse-use-souvenir/);
+    assert.match(items, /cineverse-use-souvenir/);
     assert.match(items, /if \(!use\(\)\)/);
     assert.match(main, /cam\.dist \* 0\.9/);
 });

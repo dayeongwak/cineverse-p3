@@ -44,7 +44,7 @@ npm run dev
 ```
 
 ## GitHub
-저장소 내부 파일을 이번 ZIP의 `movie-worlds` 폴더 내용으로 교체한 후:
+저장소 내부 파일을 이번 ZIP의 `cineverse` 폴더 내용으로 교체한 후:
 ```powershell
 git add .
 git commit -m "Refine lobby sofa layout, Mario colors, glasses and NPC selfies"

@@ -126,10 +126,10 @@ export function createPlayerAvatar(player, original) {
     backpack.update(state?.bagStyle ?? 'canvas');
     backpack.setHeight(player.cameraHeight ?? 1.5);
   };
-  globalThis.addEventListener?.('movie-worlds-bag-change', refreshBackpack);
+  globalThis.addEventListener?.('cineverse-bag-change', refreshBackpack);
   // NPC dialogue is still controlled by the existing interaction panel.
   // Listening never stops walking, magic or any other player-controlled action.
-  globalThis.addEventListener?.('movie-worlds-dialogue-reaction', event => {
+  globalThis.addEventListener?.('cineverse-dialogue-reaction', event => {
     const cue = event?.detail;
     if (!cue || typeof cue.gesture !== 'string') return;
     listening = {

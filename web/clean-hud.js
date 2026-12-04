@@ -358,7 +358,7 @@ window.addEventListener('keydown', event => {
   if (!event.shiftKey && document.activeElement === last) {event.preventDefault();first.focus();}
 }, true);
 
-window.addEventListener('movie-worlds-progress-changed', () => {
+window.addEventListener('cineverse-progress-changed', () => {
   if (!overlay.hidden) refresh();
 });
 
@@ -368,7 +368,7 @@ document.addEventListener('toggle', event => {
     event.target.classList.remove('mw-mission-peek');
 }, true);
 
-window.addEventListener('movie-worlds-location', () => {
+window.addEventListener('cineverse-location', () => {
   const mission = document.querySelector('.mission-panel');
   mission?.classList.remove('mw-mission-peek');
 });
